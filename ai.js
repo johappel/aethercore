@@ -1,0 +1,92 @@
+/* Einfache KI: bewertet alle möglichen Aktionen und nimmt die beste. */
+(function (root) {
+  'use strict';
+  const A = typeof module !== 'undefined' ? require('./engine.js') : root.Aether;
+
+  function cityValue(G, pi, o) {
+    const P = G.players[pi];
+    const [kind, arg] = o.id.split(':');
+    if (kind === 'public') {
+      const mine = 1 + G.flags[pi];
+      const theirs = G.flags.reduce((s, f, i) => s + (i === pi ? 0 : f), 0);
+      return 20 + mine * 8 - theirs * 4;
+    }
+    if (kind === 'order') return 12 + G.orders[+arg].fame * 3;
+    if (kind === 'build') return arg === 'haus' ? 24 : arg === 'werk' ? 26 : 22;
+    if (kind === 'track') return 9 + (G.round > 8 ? 10 : 0);
+    if (kind === 'cannon') return 11;
+    if (kind === 'hire') return 18;
+    if (kind === 'market') return P.stock.wood + P.stock.stone > 8 && P.gold < 4 ? 8 : 0;
+    return 0;
+  }
+
+  /* Wie lohnend ist eine Position? */
+  function spotValue(G, pi, n, value) {
+    const P = G.players[pi];
+    const load = A.cargoUsed(P);
+    const wantHome = load >= 3 || P.towed.length || P.damage >= 2;
+    let v = 0;
+    const dHome = A.dist(n, { q: 0, r: 0 }) - 2;
+    if (wantHome) v += A.inPort(n) ? 30 + load * 2 + P.towed.length * 6 : 14 - dHome * 4;
+    if (A.cargoFree(P)) {
+      for (const i of G.islands) {
+        const d = A.dist(i, n);
+        if (!i.barren) {
+          if (d === 1 && i.level === n.level) v = Math.max(v, wantHome ? v : 22);
+          else v = Math.max(v, wantHome ? v : 16 - d * 2 - Math.abs(i.level - n.level));
+        } else if (d === 1 && P.towed.length < P.harpoons && P.plots < 2 && value >= i.resist) v = Math.max(v, 18);
+      }
+    }
+    for (const b of G.beasts) if (A.dist(b, n) === 1 && value + P.cannons + 2 >= b.power) v = Math.max(v, b.boss ? 24 : 17);
+    return v;
+  }
+
+  function choose(G) {
+    const pi = G.current, P = G.players[pi];
+    let best = { type: 'pass' }, bestV = 0;
+    const offer = (v, a) => { if (v > bestV) { bestV = v; best = a; } };
+
+    for (const w of A.workersFor(G, pi, 'city')) {
+      const value = P.workers[w].city;
+      for (const o of A.cityOptions(G, pi, value)) if (o.ok) offer(cityValue(G, pi, o), { type: 'city', worker: w, id: o.id });
+    }
+    const ether = A.workersFor(G, pi, 'ether');
+    // schwache Arbeiter zuerst fürs Fliegen, starke für Kampf und Entern
+    for (const w of ether) {
+      const value = P.workers[w].ether;
+      for (const t of A.targets(G, pi)) {
+        const target = t.type === 'beast' ? G.beasts.find((b) => b.q === t.q && b.r === t.r) : null;
+        const need = target ? target.power : 3 + G.players[t.index].cannons;
+        const edge = value + P.cannons + 1.5 - need;
+        const prize = target ? (target.boss ? 34 : 23) : 6 + A.cargoUsed(G.players[t.index]) * 4;
+        if (edge >= 0) offer(prize + edge, { type: 'fight', worker: w, q: t.q, r: t.r });
+      }
+      if (A.cargoFree(P)) for (const i of A.harvestable(G, pi)) offer(25 + value, { type: 'harvest', worker: w, q: i.q, r: i.r });
+      if (P.plots < 3) for (const i of A.boardable(G, pi, w)) offer(21 - value * 0.5, { type: 'board', worker: w, q: i.q, r: i.r });
+      const here = spotValue(G, pi, P, value);
+      for (const n of A.reachable(G, pi, w)) {
+        const gain = spotValue(G, pi, n, value);
+        if (gain > here + 1) offer(gain * 0.75 - n.cost * 0.1 - value * 0.2, { type: 'fly', worker: w, q: n.q, r: n.r, level: n.level });
+      }
+    }
+    return best;
+  }
+
+  /* Ereignis entscheiden: riskieren, wenn der Schaden verkraftbar ist */
+  function chooseEvent(G) {
+    const pd = G.pending, P = G.players[pd.player];
+    const worth = (fx) => (fx.res || 0) + (fx.gold || 0) + (fx.lore || 0) * 3 + (fx.fame || 0) * 2 - (fx.dmg || 0) * (P.damage >= 2 ? 6 : 2);
+    let best = [0, false], bestV = -1e9;
+    pd.events.forEach((e, i) => {
+      const ev = A.EVENTS[e];
+      const s = worth(ev.safe[1]), r = (worth(ev.risk[1]) + worth(ev.risk[2])) / 2;
+      if (s > bestV) { bestV = s; best = [i, false]; }
+      if (r > bestV) { bestV = r; best = [i, true]; }
+    });
+    return best;
+  }
+
+  const api = { choose, chooseEvent };
+  root.AetherAI = api;
+  if (typeof module !== 'undefined') module.exports = api;
+})(typeof window !== 'undefined' ? window : globalThis);

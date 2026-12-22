@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aethercore – Krone der Splitterwelt</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Aethercore <small>Krone der Splitterwelt</small></h1>
+  <div id="round"></div>
+  <div id="wind"></div>
+  <button id="help">Regeln</button>
+  <button id="restart">Neu</button>
+</header>
+<main>
+  <aside id="left"></aside>
+  <section id="boardwrap">
+    <canvas id="board"></canvas>
+    <div id="camera">
+      <button data-view="over">Übersicht</button><button data-view="top">Von oben</button><button data-view="city">🏰 Stadt</button><button data-ship="1">🎈 Mein Schiff</button>
+      <span>Ebene:</span><button data-f="" class="on">Alle</button><button data-f="2" style="border-color:#ff7ad9">Oben</button><button data-f="1" style="border-color:#3fe0ff">Mitte</button><button data-f="0" style="border-color:#ff9f43">Unten</button>
+    </div>
+    <div id="tip"></div>
+    <div id="hint"></div>
+  </section>
+  <aside id="right">
+    <div id="pixel"></div>
+    <div id="actions"></div>
+    <div id="log"></div>
+  </aside>
+</main>
+<dialog id="dlg"></dialog>
+<script src="engine.js"></script>
+<script src="ai.js"></script>
+<script src="companion.js"></script>
+<script src="story.js"></script>
+<script src="view3d.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>
