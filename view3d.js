@@ -93,13 +93,13 @@
         });
     }
 
-    function ship(s, i, c, y) {
+    function ship(s, i, c, y, ghost) {
       const color = PLAYER_COLOR[i];
       prism(c, y - 0.3, y + 0.02, 0.3, 0.62, '#6b4630', { stroke: color, width: 2 });
       const balloon = [[0.62, 0.3], [0.82, 0.55], [1.02, 0.62], [1.22, 0.5], [1.38, 0.22]];
       for (let k = 1; k < balloon.length; k++)
         prism(c, y + balloon[k - 1][0] - 0.2, y + balloon[k][0] - 0.2, balloon[k - 1][1], balloon[k][1], color, { n: 10, turn: 0 });
-      text(i === 0 ? '▼ DU' : A.HEROES[s.hero].name, { ...c, y: y + 1.6 }, color, 0.38, 12);
+      if (!ghost) text(i === 0 ? '▼ DU' : A.HEROES[s.hero].name, { ...c, y: y + 1.6 }, color, 0.38, 12);
     }
 
     function city(G, c, p) {
@@ -154,17 +154,32 @@
       const { G, marks, mode, hover, next, focus, goal: aim, signs } = scene;
 
       for (const p of A.ALL) {
-        if (A.isCity(p)) continue;
+        if (A.isCity(p) || !scene.ground) continue;
         poly(flat(world(p), 0, 0.97), A.inPort(p) ? '#e9b95b1c' : '#ffffff05', A.inPort(p) ? '#e9b95b88' : '#8d7fd04d');
+      }
+      // Hafen: eine Linie auf Stadthöhe um alle Hafenfelder; er gilt auf jeder Ebene
+      const lit = hover && A.inPort(hover);
+      const inner = A.ALL.filter((p) => A.isCity(p) || A.inPort(p)).map((p) => world(p));
+      for (const p of A.ALL.filter(A.inPort)) {
+        const c = world(p), k = ring(c, HEIGHT[0], 1, 6, -Math.PI / 6);
+        for (let i = 0; i < 6; i++) {
+          const a = k[i], b = k[(i + 1) % 6];
+          if (inner.some((o) => Math.hypot(o.x - (a.x + b.x - c.x), o.z - (a.z + b.z - c.z)) < 0.4)) continue;
+          const pa = project(a), pb = project(b);
+          ctx.beginPath(); ctx.moveTo(pa.x, pa.y); ctx.lineTo(pb.x, pb.y);
+          ctx.strokeStyle = lit ? '#ffe08a' : '#e9b95b99'; ctx.lineWidth = lit ? 4 : 2; ctx.lineCap = 'round'; ctx.stroke();
+        }
       }
       // Schatten in Ebenenfarbe und Lot zum Boden
       const flying = [...G.islands, ...G.players, ...G.beasts];
       for (const o of flying) {
+        // ohne Bodengitter nur für das eigene Schiff und das Objekt unter der Maus
+        if (!(scene.ground || o === G.players[0] || (hover && o.q === hover.q && o.r === hover.r))) continue;
         const c = world(o);
         poly(flat(c, 0, 0.6), LEVEL_COLOR[o.level] + '40', LEVEL_COLOR[o.level], 1.5);
         dashed(project(c), project({ ...c, y: HEIGHT[o.level] - 0.5 }), LEVEL_COLOR[o.level] + 'aa', 1.5);
       }
-      for (const m of marks) poly(flat(world(m), 0, 0.9), mode === 'fly' ? '#6fe3ff2e' : '#ff7a5c55', '#9ff0ff99');
+      if (scene.ground) for (const m of marks) poly(flat(world(m), 0, 0.9), mode === 'fly' ? '#6fe3ff2e' : '#ff7a5c55', '#9ff0ff99');
 
       const things = [];
       A.ALL.filter(A.isCity).forEach((p) => things.push({ p, y: 0.5, draw: (c) => city(G, c, p) }));
@@ -174,6 +189,18 @@
         text(b.boss ? '🐉' : '🦑', { ...c, y: y + 0.25 }, '#fff', b.boss ? 1.6 : 1.0);
         text(`Stärke ${b.power}${b.boss ? ' ♥' + b.hp : ''}`, { ...c, y: y - 0.45 }, '#ff9b8a', 0.3);
       } }));
+      A.DIRS.forEach((d) => {                                // Holzstege von der Stadt in den Hafen
+        const from = world({ q: d[0], r: d[1] }), to = world({ q: d[0] * 2, r: d[1] * 2 });
+        const ux = to.x - from.x, uz = to.z - from.z, len = Math.hypot(ux, uz);
+        const at = (s, side, y) => ({ x: from.x + ux / len * s - uz / len * side, y, z: from.z + uz / len * s + ux / len * side });
+        things.push({ p: { q: d[0] * 1.6, r: d[1] * 1.6 }, y: HEIGHT[0], draw: () => {
+          poly([at(0.8, -0.16, HEIGHT[0]), at(1.75, -0.16, HEIGHT[0]), at(1.75, 0.16, HEIGHT[0]), at(0.8, 0.16, HEIGHT[0])].map(project), '#a87b4f', '#5a3f2a', 1);
+          for (const side of [-0.16, 0.16]) {
+            const top = project(at(1.75, side, HEIGHT[0] + 0.2)), low = project(at(1.75, side, HEIGHT[0] - 0.45));
+            ctx.beginPath(); ctx.moveTo(top.x, top.y); ctx.lineTo(low.x, low.y); ctx.strokeStyle = '#6b4b31'; ctx.lineWidth = 3; ctx.stroke();
+          }
+        } });
+      });
       things.forEach((t) => { t.depth = project(world(t.p, t.y)).depth; });
       things.sort((a, b) => b.depth - a.depth);
       for (const t of things) {
@@ -185,7 +212,9 @@
       ctx.globalAlpha = 1;
 
       for (const m of marks) {
-        poly(flat(world(m), HEIGHT[m.level], 0.9), null, '#9ff0ff', 2);
+        // Flugziele bleiben unsichtbar; die Reichweite leuchtet nur, solange die Maus auf dem eigenen Schiff liegt
+        if (mode !== 'fly') poly(flat(world(m), HEIGHT[m.level], 0.9), null, '#9ff0ff', 2);
+        else if (scene.reach) poly(flat(world(m), HEIGHT[m.level], 0.9), '#9ff0ff26', '#9ff0ff66', 1);
       }
       for (const i of G.islands) {                         // Windpfeile
         const n = next && next.islands.find((x) => x.id === i.id);
@@ -207,9 +236,19 @@
         poly(flat(world(aim), HEIGHT[aim.level], 1.05), null, '#ffe95c', 4);
         text('✨ hier', world(aim, HEIGHT[aim.level] + 0.9), '#ffe95c', 0.4, 13);
       }
+      const over = hover && marks.find((m) => m.q === hover.q && m.r === hover.r);
+      if (over && mode === 'fly') {                         // Geisterschiff mit Kurs
+        const P = G.players[0], to = world(over);
+        dashed(project(world(P, HEIGHT[P.level])), project({ ...to, y: HEIGHT[over.level] }), '#ffffffcc', 2);
+        poly(flat(to, HEIGHT[over.level] - 0.3, 0.95), '#9ff0ff22', '#ffffffaa', 1.5);
+        ctx.globalAlpha = 0.5;
+        ship(P, 0, to, HEIGHT[over.level], true);
+        ctx.globalAlpha = 1;
+      } else if (over) poly(flat(world(over), HEIGHT[over.level], 0.95), '#9ff0ff33', '#fff', 2.5);
       if (hover) {
-        poly(flat(world(hover), 0, 0.97), null, '#fff', 2);
         const o = flying.find((x) => x.q === hover.q && x.r === hover.r);
+        // Bodenfeld unter Schwebendem ist abschaltbar; ohne Objekt darüber bleibt es die einzige Markierung
+        if (scene.ground || (!o && !over && !A.inPort(hover))) poly(flat(world(hover), 0, 0.97), null, '#fff', 2);
         if (o) poly(flat(world(o), HEIGHT[o.level], 0.95), null, '#fff', 2);
       }
       // Kompass: die Himmelsrichtungen drehen mit

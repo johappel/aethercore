@@ -21,9 +21,14 @@
     return A.targets(G, 0).map((t) => ({ ...t, level: t.type === 'ship' ? G.players[t.index].level : G.beasts.find((b) => b.q === t.q && b.r === t.r).level }));
   }
 
+  let reach = false;
+  const flying = () => human() && mode === 'fly' && sel !== null && A.workersFor(G, 0, 'ether').includes(sel);
+  let ground = localStorage.getItem('aether.ground') === '1';
+  $('ground').classList.toggle('on', ground);
+
   function draw() {
     if (!G) return;
-    view.set({ G, marks: marks(), mode, hover, focus, goal, next: G.over ? null : A.forecast(G),
+    view.set({ G, marks: marks(), mode, hover, ground, reach, focus, goal, next: G.over ? null : A.forecast(G),
       signs: St.PLACES.map((p) => ({ slot: p.slot, mark: { offer: '❗', ready: '✔' }[St.status(quests, G.players[0], p)] })).filter((s) => s.mark) });
   }
 
@@ -172,7 +177,7 @@
   function hint() {
     if (!human() || sel === null) return '';
     if (!A.workersFor(G, 0, 'ether').includes(sel)) return 'Wähle rechts eine Stadtaktion.';
-    return { fly: 'Klicke auf ein markiertes Feld. Der goldene Ring um den Turm ist der Hafen: dort wird entladen und repariert.',
+    return { fly: 'Zeig auf ein Feld: Das Geisterschiff zeigt, wo du landest. Über deinem Schiff siehst du die Reichweite. Der goldene Ring um den Turm ist der Hafen: dort wird entladen und repariert.',
       harvest: 'Ernten: bewachsene Insel direkt neben dir auf derselben Ebene.',
       board: 'Entern: kahle Insel neben dir, Arbeiterwert mindestens so hoch wie ihr Widerstand ⬡.',
       fight: 'Kämpfen: Bestie oder Rivalenschiff auf einem Nachbarfeld.' }[mode];
@@ -284,15 +289,42 @@
     if (b) return `${b.name}, Stärke ${b.power}\nEbene: ${A.LEVELS[b.level]}`;
     const s = G.players.find(same);
     if (s) return `Schiff: ${s.name}\nEbene: ${A.LEVELS[s.level]}`;
-    return A.inPort(p) ? 'Hafen' : '';
+    return A.inPort(p) ? 'Hafen: entladen und reparieren' : '';
   }
 
-  const hideTip = () => { hover = null; $('tip').style.display = 'none'; };
+  // Nur Zielfelder zählen: getroffen wird der angehobene Punkt oder, bei sichtbarem Gitter, das Bodenfeld
+  function markAt(e) {
+    const m = mouse(e);
+    let p = null, bd = 0.9;
+    for (const t of marks()) {
+      const d = Math.min(near(m, view.screen(t, t.level)), ground ? near(m, view.screen(t)) + 0.05 : Infinity);
+      if (d < bd) { bd = d; p = t; }
+    }
+    // Beim Fliegen geht eine genauer getroffene Insel oder Bestie vor, sonst verdeckt das Ziel ihre Beschreibung
+    if (p && mode === 'fly' && [...G.islands, ...G.beasts, ...G.players].some((o) => near(m, view.screen(o, o.level)) < bd)) p = null;
+    return { p, bd };
+  }
+
+  /* Was liegt beim Fliegen unter der Maus: ein Ziel, das eigene Schiff oder nichts Erreichbares? */
+  function flyHint(e) {
+    const m = mouse(e), P = G.players[0];
+    if (near(m, view.screen(P, P.level)) < 0.9) return { reach: true, text: 'Deine Reichweite' };
+    const { p } = markAt(e);
+    if (p) return { p, text: `Hierher fliegen: ${p.cost} von ${P.workers[sel].ether + 1} Schritten\nEbene: ${A.LEVELS[p.level]}` };
+    const taken = [...G.islands, ...G.beasts, ...G.players].some((o) => near(m, view.screen(o, o.level)) < 0.9);
+    const empty = !taken && A.ALL.some((c) => !A.isCity(c) && near(m, view.screen(c, level)) < 0.9);
+    return empty ? { text: 'Nicht erreichbar' } : {};
+  }
+
+  const hideTip = () => { hover = null; reach = false; $('tip').style.display = 'none'; };
   cv.addEventListener('mousemove', (e) => {
     if (!G || view.dragging()) return hideTip();
-    hover = pickHex(e);
+    const fly = flying() ? flyHint(e) : {};
+    reach = !!fly.reach;
+    hover = (human() && sel !== null && markAt(e).p) || pickHex(e);
     const spot = placeAt(e);
-    const text = spot ? `${spot.icon} ${spot.who} · ${spot.place}\nKlicken zum Besuchen` : hover ? describe(hover) : '';
+    const text = spot ? `${spot.icon} ${spot.who} · ${spot.place}\nKlicken zum Besuchen` : fly.text || (hover ? describe(hover) : '');
+    cv.style.cursor = spot || fly.p ? 'pointer' : '';
     const tip = $('tip');
     tip.style.display = text ? 'block' : 'none';
     tip.textContent = text;
@@ -304,16 +336,10 @@
     if (view.wasDrag() || !G) return;
     const spot = placeAt(e);
     if (!human() || sel === null) { if (spot) visit(spot.id); return; }
-    // Nur Zielfelder zählen: getroffen wird der angehobene Umriss oder das Bodenfeld
-    const m = mouse(e);
-    let p = null, bd = 0.9;
-    for (const t of marks()) {
-      const d = Math.min(near(m, view.screen(t, t.level)), near(m, view.screen(t)) + 0.05);
-      if (d < bd) { bd = d; p = t; }
-    }
+    const { p, bd } = markAt(e);
     // Ein Ort der Stadt hat Vorrang, außer ein Zielfeld liegt näher am Klick
     if (spot && !(p && bd < spot.d)) return visit(spot.id);
-    if (p) doAct({ type: mode, worker: sel, q: p.q, r: p.r, level });
+    if (p) { hideTip(); doAct({ type: mode, worker: sel, q: p.q, r: p.r, level }); }
   });
 
   $('left').addEventListener('click', (e) => {
@@ -324,7 +350,12 @@
   $('camera').addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b) return;
-    if (b.dataset.view) view.preset(b.dataset.view);
+    if (b.id === 'ground') {
+      ground = !ground;
+      localStorage.setItem('aether.ground', ground ? '1' : '0');
+      b.classList.toggle('on', ground);
+      draw();
+    } else if (b.dataset.view) view.preset(b.dataset.view);
     else if (b.dataset.ship) view.focusOn(G.players[0]);
     else if (b.dataset.f !== undefined) {
       focus = b.dataset.f === '' ? null : +b.dataset.f;
