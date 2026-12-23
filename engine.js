@@ -14,8 +14,17 @@
     gideon: { name: 'Gideon', title: 'der Eiserne Admiral', city: 1, ether: 3, color: '#ff6b5e',
       text: 'Taktik: zieht im Kampf 4 Schicksalsmarken und verwirft die schlechteste.' },
     rox: { name: 'Rox', title: 'der Maschinist', city: 1, ether: 3, color: '#5ab4ff',
-      text: 'Schlepper: 2 Harpunen, geenterte Stücke gehen nie verloren, und ihr schnelles Schiff fliegt 1 Schritt weiter.' },
+      text: 'Schlepper: 2 Harpunen, geenterte Stücke gehen nie verloren, und das schnelle Schiff fliegt 1 Schritt weiter.' },
   };
+  /* Jeden Champion gibt es weiblich und männlich; die Fähigkeit bleibt dieselbe */
+  const LOOKS = {
+    kaelen: { f: {}, m: { title: 'der Windreiter' } },
+    gideon: { m: {}, f: { name: 'Vesper', title: 'die Eiserne Admiralin' } },
+    rox: { m: {}, f: { title: 'die Maschinistin' } },
+  };
+  const USUAL = { kaelen: 'f', gideon: 'm', rox: 'm' };
+  const heroOf = (P) => ({ ...HEROES[P.hero], ...LOOKS[P.hero][P.look || USUAL[P.hero]] });
+  const faceOf = (P) => `${P.hero}-${P.look || USUAL[P.hero]}`;
 
   const WINDS = [
     ['Totenstille', 1, 0, 0], ['Sanfte Drift', 1, 1, 0], ['Hochwind', 2, 0, 0], ['Grundströmung', 0, 1, 1],
@@ -100,7 +109,7 @@
       warehouse: { wood: 2, stone: 2 }, flags: [0, 0], built: {}, broken: {}, players: [] };
     G.game = G.seed;                  // feste Kennung der Partie; seed selbst ändert sich mit jedem Zufall
     G.players = heroes.map((h, i) => ({
-      hero: h, name: i === 0 ? 'Du' : HEROES[h].name, q: i === 0 ? -2 : 2, r: 0, level: 1,
+      hero: h, look: opts.looks?.[i] || USUAL[h], name: i === 0 ? 'Du' : heroOf({ hero: h, look: opts.looks?.[i] }).name, q: i === 0 ? -2 : 2, r: 0, level: 1,
       damage: 0, cargo: { wood: 0, stone: 0 }, stock: { wood: 1, stone: 1 }, gold: 2, lore: 0, fame: 0,
       broken: { haus: 0, werk: 0, labor: 0 }, used: { shield: 0, gun: 0 }, cannons: 0, harpoons: h === 'rox' ? 2 : 1, towed: [], plots: 1, houses: 0, works: 0, labs: 0,
       sailors: [2, 3], clerks: [2], tracks: { militaer: 0, wirtschaft: 0, forschung: 0 },
@@ -723,7 +732,7 @@
     return s;
   }
 
-  const api = { R, HULL, MAX_ROUND, FAME_GOAL, DIRS, DIR_NAMES, LEVELS, HEROES, EVENTS, BUILDINGS, PUBLIC, TRACKS, ALL,
+  const api = { R, HULL, MAX_ROUND, FAME_GOAL, DIRS, DIR_NAMES, LEVELS, HEROES, heroOf, faceOf, EVENTS, BUILDINGS, PUBLIC, TRACKS, ALL,
     dist, isCity, inPort, inBoard, newGame, act, odds, resolve, forecast, range, reachable, harvestable, boardable, targets,
     workersFor, cityOptions, cargoUsed, cargoFree, score, factors, intact, works, threats, interceptable, repairable, shieldLeft, gunLeft, SIDES };
   root.Aether = api;

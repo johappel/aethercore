@@ -33,6 +33,10 @@
     const under = models ? floor.getContext('2d') : top;
     if (!models) { floor.remove(); solid.remove(); }
     const cam = { ...PRESETS.over };
+    /* Der Äther liegt als eigene Fläche ganz unten und bewegt sich von selbst */
+    const backdrop = document.createElement('canvas');
+    cv.parentNode.insertBefore(backdrop, cv.parentNode.firstChild);
+    const sky = window.AetherSky && window.AetherSky.create(backdrop, cam);
     let goal = null, w = 0, h = 0, raf = 0, scene = null, onFrame = null;
 
     /* ---------- Animation ----------
@@ -188,10 +192,18 @@
     function text(str, v, color, scale, min) {
       const p = project(v);
       const px = Math.max(min || 9, p.s * scale);
-      ctx.font = `700 ${px}px system-ui, "Segoe UI Emoji"`;
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.lineWidth = 3; ctx.strokeStyle = '#000c'; ctx.strokeText(str, p.x, p.y);
-      ctx.fillStyle = color || '#fff'; ctx.fillText(str, p.x, p.y);
+      ctx.font = `700 ${px}px Alegreya, "Palatino Linotype", Georgia, serif`;
+      ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.lineWidth = 3; ctx.strokeStyle = '#000c'; ctx.fillStyle = color || '#fff';
+      /* Emojis werden zu den eigenen Zeichen; das Ganze steht mittig über dem Punkt */
+      const parts = window.AetherIcons ? window.AetherIcons.parts(str) : [{ text: str }], size = px * 1.35;
+      const widths = parts.map((q) => (q.img ? size : ctx.measureText(q.text).width));
+      let x = p.x - widths.reduce((a, b) => a + b, 0) / 2;
+      parts.forEach((q, n) => {
+        if (!q.img) { ctx.strokeText(q.text, x, p.y); ctx.fillText(q.text, x, p.y); }
+        else if (q.img.complete) ctx.drawImage(q.img, x, p.y - size / 2, size, size);
+        x += widths[n];
+      });
     }
 
     function dashed(a, b, color, width) {
@@ -224,7 +236,7 @@
       for (let k = 1; k < balloon.length; k++)
         prism(c, y + balloon[k - 1][0] - 0.2, y + balloon[k][0] - 0.2, balloon[k - 1][1], balloon[k][1], color, { n: 10, turn: 0 });
       }
-      if (!ghost) text(i === 0 ? '▼ DU' : A.HEROES[s.hero].name, { ...c, y: y + 1.6 }, color, 0.38, 12);
+      if (!ghost) text(i === 0 ? '▼ DU' : A.heroOf(s).name, { ...c, y: y + 1.6 }, color, 0.38, 12);
     }
 
     function city(G, c, p) {
@@ -274,9 +286,6 @@
         c.setTransform(dpr, 0, 0, dpr, 0, 0);
       }
       ctx = under;
-      const bg = ctx.createRadialGradient(w / 2, h / 2, 20, w / 2, h / 2, Math.max(w, h) * 0.65);
-      bg.addColorStop(0, '#3b2175'); bg.addColorStop(0.55, '#1c1247'); bg.addColorStop(1, '#0d0a1f');
-      ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
       if (!scene) return;
       const { marks, mode, hover, next: forecast, focus, goal: aim, signs, folk } = scene;
       const now = performance.now(), G = shown(scene.G, now);
@@ -468,7 +477,13 @@
     const screen = (p, level) => project(world(p, level === undefined ? 0 : HEIGHT[level]));
 
     return {
-      set(s) { scene = s; blowing = !!s.blowing; track(s.G); render(); if (moving(performance.now())) queue(); },
+      set(s) {
+        scene = s; blowing = !!s.blowing; track(s.G); render();
+        if (sky) {
+          const d = A.DIRS[s.G.wind.dir], v = world({ q: d[0], r: d[1] });
+          sky.set(v.x, v.z, s.G.wind.moves.reduce((a, b) => a + b, 0) / 6, s.G.beasts.some((b) => b.boss));
+        }
+        if (moving(performance.now())) queue(); },
       redraw: render,
       preset: (name) => fly(PRESETS[name]),
       focusOn: (p) => fly({ x: world(p).x, z: world(p).z, y: (HEIGHT[p.level] || 0) + 0.3, dist: 8 }),

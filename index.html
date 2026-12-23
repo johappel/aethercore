@@ -5,35 +5,64 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Aethercore – Krone der Splitterwelt</title>
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="dialogs.css">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+SC:wght@700&family=Alegreya:ital,wght@0,400;0,600;0,700;1,400&display=swap">
+<link rel="stylesheet" href="material.css">
 </head>
 <body>
-<header>
-  <h1>Aethercore <small>Krone der Splitterwelt</small></h1>
-  <div id="round"></div>
-  <div id="wind"></div>
-  <button id="mute" title="Ton ein- oder ausschalten"></button>
-  <button id="report">Lagebericht</button>
-  <button id="help">Regeln</button>
-  <button id="restart">Neu</button>
-</header>
 <main>
-  <aside id="left"></aside>
   <section id="boardwrap">
     <canvas id="board"></canvas>
-    <div id="camera">
-      <button data-view="over">Übersicht</button><button data-view="top">Von oben</button><button data-view="city">🏰 Stadt</button><button data-ship="1">🎈 Mein Schiff</button>
-      <span>Ebene:</span><button data-f="" class="on">Alle</button><button data-f="2" style="border-color:#ff7ad9">Oben</button><button data-f="1" style="border-color:#3fe0ff">Mitte</button><button data-f="0" style="border-color:#ff9f43">Unten</button>
-      <button id="ground" title="Gitter, Schatten und Lote am Boden ein- oder ausblenden">⬡ Boden</button>
-    </div>
     <div id="news" aria-live="polite"></div>
     <div id="tip"></div>
-    <div id="hint"></div>
   </section>
-  <aside id="right">
-    <div id="pixel"></div>
-    <div id="actions"></div>
-    <div id="log"></div>
-  </aside>
+  <div id="hud">
+    <header>
+      <h1>
+        <svg class="emblem" viewBox="0 0 64 64" aria-hidden="true">
+          <circle cx="32" cy="34" r="27" fill="#1c1247" stroke="#c99a4e" stroke-width="4"/>
+          <ellipse cx="32" cy="34" rx="30" ry="10" fill="none" stroke="#7fe3ee" stroke-width="1.6" transform="rotate(-24 32 34)"/>
+          <path d="M32 15l12 19-12 19-12-19z" fill="#8ff0f5"/><path d="M32 15v38l-12-19z" fill="#3fb6cf"/><path d="M20 34h24l-12 5z" fill="#d9fdff"/>
+          <path d="M19 11l6 5 7-12 7 12 6-5-3 12H22z" fill="#f0c468" stroke="#6b4716" stroke-width="1.2"/>
+        </svg>
+        <span class="title">Aethercore<small>Krone der Splitterwelt</small></span>
+      </h1>
+      <div id="round"></div>
+      <div id="wind"></div>
+      <button id="logbook" aria-expanded="false" title="Menschen, Stadt und Protokoll">📖 Logbuch</button>
+      <button id="report">Lagebericht</button>
+      <button id="help">Regeln</button>
+      <button id="mute" title="Ton ein- oder ausschalten"></button>
+      <button id="restart">Neu</button>
+    </header>
+    <div id="middle">
+      <div id="camera">
+        <div class="views" role="group" aria-label="Ansicht">
+          <button data-view="over"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12q10-11 20 0-10 11-20 0z"/><circle cx="12" cy="12" r="3.5"/></svg><small>Übersicht</small></button>
+          <button data-view="top"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><circle cx="12" cy="12" r="2.5"/></svg><small>Von oben</small></button>
+          <button data-view="city"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V9h3v2h2V5l3-3 3 3v6h2V9h3v12zM10 21v-5h4v5"/></svg><small>Stadt</small></button>
+          <button data-ship="1"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="8" rx="10" ry="6"/><path d="M8 14l1 4M16 14l-1 4M8 18h8l-2 4h-4z"/></svg><small>Mein Schiff</small></button>
+        </div>
+        <div class="levels" role="group" aria-label="Ebene">
+          <button data-f="" class="on"><i></i>Alle Ebenen</button>
+          <button data-f="2" style="--level:#ff7ad9"><i></i>Oben</button>
+          <button data-f="1" style="--level:#3fe0ff"><i></i>Mitte</button>
+          <button data-f="0" style="--level:#ff9f43"><i></i>Unten</button>
+        </div>
+        <button id="ground" title="Gitter, Schatten und Lote am Boden ein- oder ausblenden"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l9 5-9 5-9-5zM3 14l9 5 9-5"/></svg>Bodengitter</button>
+      </div>
+      <div id="side">
+        <div id="rival"></div>
+        <aside id="book" hidden><div id="people"></div><div id="town"></div><div id="log"></div></aside>
+      </div>
+    </div>
+    <div id="dock">
+      <div id="me"></div>
+      <div id="turn"><div id="hint"></div><div id="actions"></div></div>
+      <div id="pixel"></div>
+    </div>
+  </div>
 </main>
 <dialog id="dlg"></dialog>
 <script src="engine.js"></script>
@@ -43,8 +72,11 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="models3d.js"></script>
 <script src="sound.js"></script>
+<script src="aether.js"></script>
 <script src="view3d.js"></script>
+<script src="art.js"></script>
 <script src="card.js"></script>
+<script src="icons.js"></script>
 <script src="ui.js"></script>
 </body>
 </html>

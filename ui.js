@@ -62,31 +62,50 @@
       signs: !A.inPort(G.players[0]) ? [] : St.PLACES.map((p) => ({ slot: p.slot, mark: { active: '⏳', ready: '✔' }[St.status(quests, G.players[0], p)] })).filter((s) => s.mark) });
   }
 
+  /* Pixel wohnt am unteren Fensterrand: eingeklappt schaut nur der Kopf heraus.
+     Warnungen öffnen ihn nicht, sondern stellen ein Alarmzeichen neben ihn. */
+  let pixelOpen = localStorage.getItem('aether.pixel') !== '0';
+  let pixelSeen = '';                                      // zuletzt gelesene Warnung
+  const PIXEL_HEAD = `<svg viewBox="0 0 80 62" aria-hidden="true">
+    <path class="flame" d="M40 2c7 6 8 11 3 16h-7c-5-5-2-8 1-9 0 3 1 4 3 4 2-3 2-7 0-11z" fill="#7ff3ff"/>
+    <path d="M14 34L2 26l4 18zM66 34l12-8-4 18z" fill="#c99a4e"/>
+    <circle cx="40" cy="45" r="28" fill="#1f8f95"/><circle cx="40" cy="47" r="23" fill="#8ff5ee"/>
+    <path d="M17 29c11-15 35-15 46 0l-3 4c-12-8-28-8-40 0z" fill="#c99a4e" stroke="#6b4a26" stroke-width="1.5"/>
+    <g class="eyes" fill="#123047"><ellipse cx="31" cy="44" rx="5" ry="7"/><ellipse cx="50" cy="44" rx="5" ry="7"/></g>
+    <g fill="#fff"><circle cx="33" cy="41" r="2"/><circle cx="52" cy="41" r="2"/></g>
+    <path d="M35 57q5 4 11 0" stroke="#123047" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>`;
+
   /* Pixel erinnert an die Leute in der Stadt */
   function errands() {
     const P = G.players[0];
     const ready = St.PLACES.find((p) => St.status(quests, P, p) === 'ready');
     if (ready) return `<p class="tipline">${ready.who} wartet: „${St.current(quests, ready).title}“ ist erfüllt.${A.inPort(P) ? ' Besuch die Person!' : ' Flieg in den Hafen.'}</p>`;
     if (!Object.keys(quests.active).length && St.PLACES.some((p) => St.status(quests, P, p) === 'offer'))
-      return `<p class="dim">In der Stadt hat jemand ein Anliegen. ${A.inPort(P) ? 'Klick im Turmviertel auf eine Person oder links auf einen Namen.' : 'Flieg in den Hafen, um mit den Leuten zu sprechen.'}</p>`;
+      return `<p class="dim">In der Stadt hat jemand ein Anliegen. ${A.inPort(P) ? 'Klick im Turmviertel auf eine Person oder öffne das Logbuch.' : 'Flieg in den Hafen, um mit den Leuten zu sprechen.'}</p>`;
     return '';
   }
 
   function companion() {
     const box = $('pixel');
     if (G.over) { box.innerHTML = ''; return; }
+    const warn = C.warning(G);
     let body;
-    if (!human() && (acting || G.current !== 0)) body = `<p>${A.HEROES[G.players[1].hero].name} überlegt … ich behalte das im Auge.</p>`;
+    if (!human() && (acting || G.current !== 0)) body = `<p>${A.heroOf(G.players[1]).name} überlegt … ich behalte das im Auge.</p>`;
     else {
       const first = G.round === 1 && G.players[0].workers.every((w) => !w.used);
-      const warn = C.warning(G);
       body = `<p>${first ? C.INTRO : C.place(G, G.players[0])}</p>` +
         (news.length ? `<p class="dim">Neulich: ${news.join('<br>')}</p>` : '') +
         (warn ? `<p class="warn">${warn}</p>` : '') +
         errands() +
         (tipShown ? `<p class="tipline">${tipShown}</p>` : '<button data-tip="1">Was soll ich tun?</button>');
     }
-    box.innerHTML = `<div class="card pixel"><h3>✨ Pixel</h3>${body}</div>`;
+    if (pixelOpen) pixelSeen = warn;
+    else if (!warn) pixelSeen = '';
+    const alarm = !pixelOpen && warn;
+    const label = pixelOpen ? 'Pixel ausblenden' : alarm ? `Pixel hat eine Warnung: ${warn}` : 'Pixel einblenden';
+    box.classList.toggle('open', pixelOpen);
+    box.innerHTML = (pixelOpen ? `<div class="card pixel"><h3>Pixel</h3>${body}</div>` : '') +
+      `<button class="sprite${alarm && warn !== pixelSeen ? ' fresh' : ''}" data-peek="1" aria-expanded="${pixelOpen}" aria-label="${label}" title="${label}">${PIXEL_HEAD}${alarm ? '<b class="alarm">!</b>' : ''}</button>`;
   }
 
   /* Große Charakterkarte; jeder Platz erklärt sich beim Antippen */
@@ -114,27 +133,37 @@
     return `<div class="card"><h3>Menschen der Stadt</h3>${rows}</div>`;
   }
 
+  /* Gespräch: Porträt links, Worte rechts, Antworten darunter; die Stadt bleibt sichtbar */
+  function talk(p, words, replies, onClick) {
+    modal(`<div class="stage">${Card.portrait(p.id, true)}<div class="words"><h2>${p.who}</h2><div class="dim">${p.place}</div>${words}<div class="replies">${replies}</div></div></div>`, onClick, 'talk');
+    dlg.style.setProperty('--who', window.AetherArt.FOLK[p.id].ring);
+    dlg.querySelector('.replies button')?.focus();
+  }
+
   function visit(id, said) {
     const p = St.byId(id), P = G.players[0];
     const st = St.status(quests, P, p), q = St.current(quests, p);
     const home = A.inPort(P), mine = !G.over && !G.pending && G.current === 0 && !busy;
     if (!home) {                                          // ansprechen nur im Hafen; von unterwegs bloß der Überblick
-      const task = st === 'active' || st === 'ready' ? `<p><b>${q.title}</b><br><span class="dim">Stand: ${St.progress(quests, P, p).text}</span></p>` : '';
-      return modal(`<h2>${p.icon} ${p.who}</h2><p class="dim">${p.place}</p>${task}<p class="warn">Zum Sprechen muss dein Schiff im Hafen liegen.</p><button data-q="close">Schließen</button>`, () => dlg.close());
+      const task = st === 'active' || st === 'ready' ? `<div class="quest"><h3>${q.title}</h3><p class="dim">Stand: ${St.progress(quests, P, p).text}</p></div>` : '';
+      return talk(p, `${task}<p class="warn">Zum Sprechen muss dein Schiff im Hafen liegen.</p>`, '<button data-q="close">Schließen</button>', () => dlg.close());
     }
-    let body = `<p class="dim">${p.place}</p><p><i>„${said || p.greet}“</i></p>`;
-    if (p.id === 'kai') body += `<p>„${St.gossip(G)}“</p>`;
-    else if (!q) body += '<p class="dim">Hier gibt es gerade nichts mehr zu tun.</p>';
+    let words = `<blockquote>„${said || p.greet}“</blockquote>`, replies = '';
+    if (p.id === 'kai') words += `<blockquote>„${St.gossip(G)}“</blockquote>`;
+    else if (!q) words += '<p class="dim">Hier gibt es gerade nichts mehr zu tun.</p>';
     else {
-      body += `<div class="card"><h3>${q.title}</h3><p>${q.story}</p><div class="dim">Belohnung: ${St.rewardText(q.reward)}</div>`;
-      if (st === 'offer') body += '<button data-q="accept">Ich helfe</button>';
+      words += `<div class="quest"><h3>${q.title}</h3><p>${q.story}</p><div class="dim">Belohnung: ${St.rewardText(q.reward)}</div>`;
+      if (st === 'offer') replies += '<button data-q="accept">Ich helfe.</button>';
       else {
-        body += `<p>Stand: ${St.progress(quests, P, p).text}</p>`;
-        if (st === 'ready') body += mine ? '<button data-q="done">Abgeben</button>' : '<p class="warn">Bereit! Zum Abgeben musst du am Zug sein.</p>';
+        words += `<p>Stand: ${St.progress(quests, P, p).text}</p>`;
+        if (st === 'ready') {
+          if (mine) replies += '<button data-q="done">Hier, ich habe es erledigt. (Abgeben)</button>';
+          else words += '<p class="warn">Bereit! Zum Abgeben musst du am Zug sein.</p>';
+        }
       }
-      body += '</div>';
+      words += '</div>';
     }
-    modal(`<h2>${p.icon} ${p.who}</h2>${body}<button data-q="close">Weiterziehen</button>`, (b) => {
+    talk(p, words, replies + '<button data-q="close">Weiterziehen</button>', (b) => {
       if (b.dataset.q === 'accept') { St.accept(quests, P, p); visit(id); render(); }
       else if (b.dataset.q === 'done') {
         const done = St.complete(quests, P, p, A.inPort(P));
@@ -186,12 +215,15 @@
       .filter((o) => BUILT_ACTIONS[spot.pub].includes(o.id.split(':')[0]));
     const body = list.map((o) => `<button class="opt" data-c="${o.id}" ${o.ok ? '' : 'disabled'}><b>${o.label}</b><br><span class="dim">${o.detail}</span></button>`).join('') ||
       `<p class="dim">${BUILT_ACTIONS[spot.pub].length ? 'Dafür brauchst du gerade einen freien Arbeiter für die Stadt.' : 'Hier gibt es nichts zu tun.'}</p>`;
-    const person = spot.place ? `<button data-visit="${spot.place.id}">${spot.place.icon} ${spot.place.who} besuchen</button>` : '';
-    modal(`<h2>${b.name}</h2><p class="dim">${b.text}</p>${body}${person}<button data-x="1">Schließen</button>`, (btn) => {
+    const person = spot.place ? `<button data-visit="${spot.place.id}">${spot.place.who} ansprechen</button>` : '';
+    const act = (btn) => {
       dlg.close();
       if (btn.dataset.c) doAct({ type: 'city', worker, id: btn.dataset.c });
       else if (btn.dataset.visit) visit(btn.dataset.visit);
-    });
+    };
+    const replies = `${body}${person}<button data-x="1">Schließen</button>`;
+    if (spot.place) talk({ ...spot.place, who: b.name, place: b.text }, '', replies, act);
+    else modal(`<h2>${b.name}</h2><p class="dim">${b.text}</p><div class="replies">${replies}</div>`, act, 'talk');
   }
   function openCity(spot) {
     if (!spot.person && spot.pub && G.built[spot.pub]) enter(spot);
@@ -226,39 +258,44 @@
 
   function renderActions() {
     const box = $('actions'), P = G.players[0];
-    if (G.over) { box.innerHTML = '<b>Partie beendet.</b>'; return; }
+    if (G.over) { box.innerHTML = '<div class="card"><b>Partie beendet.</b></div>'; return; }
     if (!human() && !acting && !G.pending && G.current === 0) { box.innerHTML = '<div class="card">…</div>'; return; }
-    if (!human()) { box.innerHTML = `<div class="card">${A.HEROES[G.players[1].hero].name} ist am Zug …</div>`; return; }
+    if (!human()) { box.innerHTML = `<div class="card">${A.heroOf(G.players[1]).name} ist am Zug …</div>`; return; }
     const usable = new Set([...A.workersFor(G, 0, 'ether'), ...A.workersFor(G, 0, 'city')]);
     if (!usable.has(sel)) sel = [...usable].sort((a, b) => (P.workers[b].kind === 'sailor') - (P.workers[a].kind === 'sailor'))[0] ?? null;
-    const names = { hero: '★ Anführer', sailor: '⚓ Matrose', clerk: '🏛 Angestellter' };
-    let html = '<b>Dein Zug</b> <span class="dim">– wähle einen Arbeiter</span><div class="workers">';
-    P.workers.forEach((w, i) => {
-      const val = w.kind === 'hero' ? `${w.ether}/${w.city}` : (w.ether ?? w.city);
-      html += `<button data-w="${i}" class="${i === sel ? 'on' : ''}" ${usable.has(i) ? '' : 'disabled'}>${names[w.kind]} ${val}</button>`;
-    });
-    html += '</div>';
+    const names = { hero: ['★', 'Anführer'], sailor: ['⚓', 'Matrose'], clerk: ['🏛', 'Angestellter'] };
     const ether = sel !== null && A.workersFor(G, 0, 'ether').includes(sel);
     const city = sel !== null && A.workersFor(G, 0, 'city').includes(sel);
+    let html = '';
     if (ether) {
       const counts = { harvest: A.cargoFree(P) ? A.harvestable(G, 0).length : 0, board: A.boardable(G, 0, sel).length, fight: A.targets(G, 0).length, intercept: A.interceptable(G, 0, sel).length };
-      html += '<div class="workers">' + [['fly', '✈ Fliegen'], ['harvest', '🌿 Ernten'], ['board', '🪝 Entern'], ['fight', '⚔ Kämpfen'], ['intercept', '🛡 Abfangen']]
-        .map(([m, t]) => `<button data-m="${m}" class="${mode === m ? 'on' : ''}">${t}${m === 'fly' ? '' : ` (${counts[m]})`}</button>`).join('') + '</div>';
       if (mode !== 'fly') html += targetButtons(P);
+      /* nur zeigen, was gerade geht (und was gewählt ist) */
+      html += '<div class="bar">' + [['fly', '✈ Fliegen'], ['harvest', '🌿 Ernten'], ['board', '🪝 Entern'], ['fight', '⚔ Kämpfen'], ['intercept', '🛡 Abfangen']]
+        .filter(([m]) => m === 'fly' || m === mode || counts[m])
+        .map(([m, t]) => `<button data-m="${m}" class="round ${mode === m ? 'on' : ''}">${t}${counts[m] > 1 ? ` (${counts[m]})` : ''}</button>`).join('') + '</div>';
     }
     if (city) {
-      const opts = A.cityOptions(G, 0, P.workers[sel].city).sort((a, b) => b.ok - a.ok);
-      html += '<div class="dim">Stadtaktionen</div>' + opts.map((o) =>
-        `<button class="opt" data-c="${o.id}" ${o.ok ? '' : 'disabled'}><b>${o.label}</b><br><span class="dim">${o.detail}</span></button>`).join('');
+      const opts = A.cityOptions(G, 0, P.workers[sel].city);
+      const button = (o) => `<button class="opt" data-c="${o.id}" ${o.ok ? '' : 'disabled'}><b>${o.label}</b><br><span class="dim">${o.detail}</span></button>`;
+      const no = opts.filter((o) => !o.ok);
+      html += `<div class="choices">${opts.filter((o) => o.ok).map(button).join('')}</div>` +
+        (no.length ? `<details><summary>Noch nicht möglich (${no.length})</summary><div class="choices">${no.map(button).join('')}</div></details>` : '');
     }
-    html += '<button data-pass="1">Runde passen</button>';
+    html += '<div class="bar">';
+    P.workers.forEach((w, i) => {
+      const val = w.kind === 'hero' ? `${w.ether}/${w.city}` : (w.ether ?? w.city);
+      const [icon, name] = names[w.kind];
+      html += `<button data-w="${i}" class="token ${i === sel ? 'on' : ''}" ${usable.has(i) ? '' : 'disabled'}><span>${icon}</span><small>${name}</small><b>${val}</b></button>`;
+    });
+    html += '<button data-pass="1" class="round">Runde passen</button></div>';
     box.innerHTML = html;
   }
 
   function hint() {
     if (!human() || sel === null) return '';
-    if (!A.workersFor(G, 0, 'ether').includes(sel)) return 'Wähle rechts eine Stadtaktion.';
-    return { fly: `Zielebene: ${forced === null ? 'automatisch' : A.LEVELS[forced]} (Taste T wechselt). Klick auf ein Feld, eine Insel oder eine Bestie: Das Geisterschiff zeigt, wo du landest. Über deinem Schiff siehst du die Reichweite. Der goldene Ring um den Turm ist der Hafen: dort wird entladen und repariert (1 Material je Schaden).`,
+    if (!A.workersFor(G, 0, 'ether').includes(sel)) return 'Wähle unten eine Stadtaktion.';
+    return { fly: `Zielebene: ${forced === null ? 'automatisch' : A.LEVELS[forced]} (Taste T). Klick auf Feld, Insel oder Bestie.`,
       harvest: 'Ernten: bewachsene Insel direkt neben dir auf derselben Ebene.',
       board: 'Entern: kahle Insel neben dir, Arbeiterwert mindestens so hoch wie ihr Widerstand ⬡.',
       fight: 'Kämpfen: Bestie oder Rivalenschiff auf einem Nachbarfeld.',
@@ -308,10 +345,10 @@
     if (dlg.open) dlg.append(box); else $('news').replaceChildren(box);
     /* die Karte links behält den alten Stand, bis gezählt wird */
     const card = (pulse) => {
-      const old = document.querySelector('#left [data-card="0"]');
+      const old = document.querySelector('#me [data-card="0"]');
       if (!old) return;
       old.outerHTML = Card.small(G, 0, !acting, shown);
-      if (pulse) document.querySelector(`#left [data-card="0"] [data-stat="${pulse}"]`)?.classList.add('counting');
+      if (pulse) document.querySelector(`#me [data-card="0"] [data-stat="${pulse}"]`)?.classList.add('counting');
     };
     shown = { ...now }; changed.forEach(([k]) => { shown[k] = was[k]; });
     card();
@@ -381,9 +418,10 @@
     $('round').innerHTML = `Runde <b>${G.round}</b>/${A.MAX_ROUND} · Ziel: Denkmal und ${A.FAME_GOAL} Ruf`;
     $('wind').innerHTML = `💨 Nächster Wind: <b>${G.wind.name}</b> nach <b>${A.DIR_NAMES[G.wind.dir]}</b> <span class="dim">(Oben ${G.wind.moves[2]} · Mitte ${G.wind.moves[1]} · Unten ${G.wind.moves[0]})</span>`;
     const built = Object.entries(A.PUBLIC).map(([id, b]) => `<div class="${A.works(G, id) ? '' : 'dim'}">${G.broken[id] ? '⚠️' : G.built[id] ? '✅' : '🏚️'} ${b.name}${G.broken[id] ? ' (beschädigt)' : G.built[id] ? '' : ` (${b.wood}/${b.stone})`}</div>`).join('');
-    $('left').innerHTML = Card.small(G, 0, !acting, shown) + Card.small(G, 1, acting) +
-      questCard() +
-      `<div class="card"><h3>Stadt</h3><div>Lagerhaus: 🌲${G.warehouse.wood} ⛰️${G.warehouse.stone}</div>${built}</div>`;
+    $('me').innerHTML = Card.small(G, 0, !acting, shown);
+    $('rival').innerHTML = Card.small(G, 1, acting);
+    $('people').innerHTML = questCard();
+    $('town').innerHTML = `<div class="card"><h3>Stadt</h3><div>Lagerhaus: 🌲${G.warehouse.wood} ⛰️${G.warehouse.stone}</div>${built}</div>`;
     renderActions();
     companion();
     $('log').innerHTML = [...G.log].reverse().map((l) => `<div>${l}</div>`).join('');
@@ -391,11 +429,13 @@
     draw();
   }
 
-  function modal(html, onClick) {
+  function modal(html, onClick, kind = '') {
     dlg.innerHTML = html;
-    dlg.className = '';
+    dlg.className = kind;
+    dlg.style.removeProperty('--who');
     dlg.onclick = (e) => { const b = e.target.closest('button'); if (b) onClick(b); };
     if (!dlg.open) dlg.showModal();
+    dlg.scrollTop = 0;                                     // lange Seiten beginnen oben
   }
 
   /* Was eine Wahl bringt: Ernte samt Zu- oder Abschlag (begrenzt durch den Frachtraum), dann die Extras */
@@ -409,28 +449,31 @@
     return parts.join(', ');
   }
   function showEvent() {
-    const pd = G.pending, two = pd.events.length > 1;
+    const Art = window.AetherArt, pd = G.pending, two = pd.events.length > 1;
     const cards = pd.events.map((e, i) => {
       const ev = A.EVENTS[e];
-      return `<div class="card"><h3>${ev.name}</h3><p>${ev.text}</p>
+      return `<article class="playcard">${Art.scene(e)}<h3>${ev.name}</h3><p>${ev.text}</p>
         <button class="choice" data-e="${i}" data-r="0"><b>Sicher: ${ev.safe[0]}</b><span>${outcome(pd, ev.safe[1])}</span></button>
-        <button class="choice" data-e="${i}" data-r="1"><b>🎲 Riskant: ${ev.risk[0]}</b><span>Würfel 4–6: ${outcome(pd, ev.risk[1])}</span><span>Würfel 1–3: ${outcome(pd, ev.risk[2])}</span></button></div>`;
+        <button class="choice" data-e="${i}" data-r="1"><b>🎲 Riskant: ${ev.risk[0]}</b><span>Würfel 4–6: ${outcome(pd, ev.risk[1])}</span><span>Würfel 1–3: ${outcome(pd, ev.risk[2])}</span></button></article>`;
     }).join('');
     const lead = two ? '<b>Wähle eine einzige Möglichkeit.</b> Kaelen sieht zwei Ereignisse, das andere verfällt.' : '<b>Wähle eine Möglichkeit.</b>';
     const P = G.players[pd.player];
-    const state = `Frachtraum: <b>${A.cargoFree(P)}</b> Plätze frei · Schaden: <b class="${P.damage ? 'bad' : ''}">${P.damage}</b> (Absturz ab ${A.HULL - 1})`;
-    modal(`<h2>Ereignis</h2><p>${lead}</p><div class="eventcols"><aside>${Card.small(G, pd.player, true)}<p>${state}</p></aside><div>${cards}</div></div>`, (b) => {
+    const state = `<div class="hold-strip">${Card.portrait(A.faceOf(P))}<span>Frachtraum: <b>${A.cargoFree(P)}</b> Plätze frei</span><span>Schaden: <b class="${P.damage ? 'bad' : ''}">${P.damage}</b> (Absturz ab ${A.HULL - 1})</span></div>`;
+    modal(`<h2>Ereignis</h2><div>${lead}</div><div class="draw">${cards}</div>${state}`, (b) => {
+      const drawn = pd.events[+b.dataset.e];
       const text = A.resolve(G, +b.dataset.e, b.dataset.r === '1');
-      modal(`<h2>Ergebnis</h2><p>${text}</p><button>Weiter</button>`, () => { dlg.close(); advance(true); });
-    });
-    dlg.className = 'event';
+      const roll = /^Würfel (\d)/.exec(text);
+      modal(`<div class="result"><h2>${A.EVENTS[drawn].name}</h2>${Art.scene(drawn)}${roll ? Art.die(+roll[1]) : ''}<div><p>${text}</p></div><button>Weiter</button></div>`,
+        () => { dlg.close(); advance(true); }, 'event');
+    }, 'event');
   }
 
   function showEnd() {
     const s = G.players.map(A.score);
     const rows = Object.keys(s[0].parts).map((k) => `<div class="row"><span>${k}</span><span>${s[0].parts[k]} : ${s[1].parts[k]}</span></div>`).join('');
-    const title = s[0].total > s[1].total ? 'Du führst den Stadtrat!' : s[0].total < s[1].total ? `${A.HEROES[G.players[1].hero].name} übernimmt den Vorsitz` : 'Unentschieden';
-    modal(`<h2>${title}</h2>${rows}<hr><div class="row"><b>Gesamt</b><b>${s[0].total} : ${s[1].total}</b></div><p><button>Neue Partie</button></p>`, start);
+    const title = s[0].total > s[1].total ? 'Du führst den Stadtrat!' : s[0].total < s[1].total ? `${A.heroOf(G.players[1]).name} übernimmt den Vorsitz` : 'Unentschieden';
+    const duel = G.players.map((P, i) => `<div class="${s[i].total < s[1 - i].total ? 'lost' : ''}">${Card.portrait(A.faceOf(P), true)}<span>${i ? A.heroOf(P).name : 'Du'}</span><b>${s[i].total}</b></div>`).join('');
+    modal(`<h2>${title}</h2><div class="duel">${duel}</div>${rows}<p><button>Neue Partie</button></p>`, start, 'end');
   }
 
   /* Lagebericht: einmal je Runde vor dem ersten eigenen Zug, dazu auf Knopfdruck */
@@ -450,8 +493,7 @@
         localStorage.setItem('aether.report', autoReport ? '1' : '0');
         b.textContent = autoReport ? 'Nicht mehr jede Runde zeigen' : 'Jede Runde zeigen';
       } else { story = []; dlg.close(); }
-    });
-    dlg.className = 'report';
+    }, 'report');
   }
   function roundReport() {
     if (G.round === reported || !human()) return;
@@ -464,7 +506,7 @@
     const game = G;
     busy = true;
     if (!(await play({ quiet }))) return;
-    const rival = A.HEROES[G.players[1].hero].name;
+    const rival = A.heroOf(G.players[1]).name;
     let waited = false;
     while (!G.over && !(G.pending && G.pending.player === 0) && G.current !== 0) {
       if (!waited) {                                        // nur vor der ersten Aktion einer Reihe
@@ -606,6 +648,7 @@
   cv.addEventListener('mouseleave', () => { lastMove = null; hideTip(); draw(); });
   /* T wechselt die Zielebene: automatisch → Oben → Mitte → Unten */
   window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') openBook(false);
     if (e.key.toLowerCase() !== 't' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || dlg.open || !G || !flying()) return;
     forced = forced === null ? 2 : forced === 0 ? null : forced - 1;
     $('hint').textContent = hint();
@@ -621,16 +664,19 @@
     if (p) { hideTip(); doAct({ type: mode, worker: sel, q: p.q, r: p.r, level: p.level }); }
   });
 
-  $('left').addEventListener('click', (e) => {
+  const panels = ['me', 'rival', 'book'].map($);
+  const openBook = (open) => { $('book').hidden = !open; $('logbook').setAttribute('aria-expanded', open); };
+  $('logbook').onclick = () => openBook($('book').hidden);
+  panels.forEach((el) => el.addEventListener('click', (e) => {
     const b = e.target.closest('[data-place]');
     if (b) visit(b.dataset.place);
     const c = e.target.closest('[data-card]');
     if (c) openCard(+c.dataset.card);
-  });
-  $('left').addEventListener('keydown', (e) => {
+  }));
+  panels.forEach((el) => el.addEventListener('keydown', (e) => {
     const c = (e.key === 'Enter' || e.key === ' ') && e.target.closest('[data-card]');
     if (c) { e.preventDefault(); openCard(+c.dataset.card); }
-  });
+  }));
 
   $('camera').addEventListener('click', (e) => {
     const b = e.target.closest('button');
@@ -650,6 +696,13 @@
   });
 
   $('pixel').addEventListener('click', (e) => {
+    if (e.target.closest('[data-peek]')) {
+      pixelOpen = !pixelOpen;
+      localStorage.setItem('aether.pixel', pixelOpen ? '1' : '0');
+      companion();
+      $('pixel').querySelector('.sprite').focus();
+      return;
+    }
     if (!e.target.closest('[data-tip]') || !human()) return;
     const t = C.advice(G), a = t.action;
     tipShown = t.text;
@@ -662,36 +715,48 @@
   });
 
   const RULES = `<h2>So spielst du</h2>
+    <h4>Am Zug</h4>
     <p>Ihr setzt abwechselnd je einen Arbeiter ein. <b>Matrosen</b> handeln im Äther, <b>Angestellte</b> in der Stadt. Dein <b>Anführer</b> arbeitet dort, wo dein Schiff ist.</p>
+    <h4>Fliegen und Ernten</h4>
     <p><b>Fliegen:</b> Wert + 1 Bewegungspunkte, auch ein Ebenenwechsel kostet einen. Die Ebene wählt sich selbst, mit <b>Taste T</b> legst du sie fest; klick auf eine Insel, um auf ihrer Höhe daneben zu landen. <b>Ernten</b> füllt den Frachtraum, die Insel wird kahl. Kahle Inseln kannst du <b>entern</b> und in den Hafen schleppen: Das sind deine Bauplätze. Sie docken als Plattformen am Stadtrand an (Fähnchen: noch frei), dort stehen auch deine Bauten.</p>
+    <h4>Bauen</h4>
     <p>Mit Holz und Stein baust du privat oder <b>lieferst Aufträge</b>. Lieferungen füllen das Lagerhaus und bringen ein Fähnchen. Wird ein öffentliches Gebäude errichtet, kassieren Bauherr und alle Fähnchen.</p>
+    <h4>Kamera und Stadt</h4>
     <p><b>Kamera:</b> nur mit der rechten Maustaste: Ziehen dreht, Umschalt + Ziehen verschiebt, das Mausrad zoomt. Die Ebenen haben Farben: <b style="color:#ff9f43">Unten</b>, <b style="color:#3fe0ff">Mitte</b>, <b style="color:#ff7ad9">Oben</b>.</p>
     <p><b>Stadt:</b> Klick auf den Turm oder die Felder darum. Die Bewohner stehen vor ihren Gebäuden und haben Geschichten und Aufgaben (angenommene Aufgaben – goldener Ring: läuft, grüner Ring: bereit zum Abgeben). Ansprechen kannst du sie, wenn dein Schiff im Hafen liegt. Annehmen und Zuhören kostet keinen Arbeiter.</p>
+    <h4>Wind und Einschläge</h4>
     <p>Die Pfeile zeigen, wohin der Wind die Inseln am Rundenende treibt. Rammen sie dein Schiff, gibt es Schaden. In Runde 7 erwacht der Schlundwyrm.</p>
     <p><b>Einschläge:</b> Eine Insel, die in die Stadt treibt, zerbricht dort und beschädigt so viele Gebäude, wie ihre Wucht angibt (Widerstand 1–2: 1, 3: 2, 4: 3; bis Runde 3 immer 1). Je nach Turmseite trifft es dein Viertel, das des Rivalen oder die öffentlichen Gebäude. Beschädigte Gebäude wirken und zählen nicht; ein Treffer auf ein Viertel, in dem schon alles beschädigt ist, zerstört eines. <b>Abfangen</b> mit dem Schiff verhindert den Einschlag (Arbeiterwert + Kanonen mindestens Wucht + 1). <b>Reparieren</b> ist eine Stadtaktion: je Gebäude 1 Holz oder Stein, mit jeder heilen Werkstatt eines mehr. Abfangen und öffentliche Reparatur bringen Fähnchen.</p>
+    <h4>Schutz</h4>
     <p><b>Schiff reparieren</b> geschieht im Hafen von selbst und kostet 1 Material je Schaden; jede heile Werkstatt macht einen kostenlos. Ohne Material bleiben höchstens 2 Schäden.</p>
     <p><b>Ätherschild:</b> Mit einem heilen Labor fängt er 1 Schaden am Schiff oder 1 Wucht gegen dein Viertel ab (ab Forschung Stufe 2: zwei). <b>Stadtgeschütz:</b> Steht der Regierungssitz, senkt deine Militärstufe die Wucht gegen dein Viertel oder die öffentlichen Gebäude. Beide laden sich mit jedem Wind neu. Beschädigte Gebäude geben keinen Bonus, bis sie repariert sind.</p>
+    <h4>Ende</h4>
     <p>Ende: Kriegsdenkmal steht und jemand hat ${A.FAME_GOAL} Ruf, spätestens nach Runde ${A.MAX_ROUND}.</p>`;
 
   function start() {
     busy = false;
-    const heroes = Object.entries(A.HEROES).map(([id, h]) =>
-      `<button data-h="${id}"><b style="color:${h.color}">${h.name}</b><br><span class="dim">${h.title}<br>Äther ${h.ether} · Stadt ${h.city}<br>${h.text}</span></button>`).join('');
+    const heroes = Object.entries(A.HEROES).map(([id, h]) => {
+      const faces = ['f', 'm'].map((look) => {
+        const v = A.heroOf({ hero: id, look });
+        return `<button data-h="${id}" data-look="${look}" aria-label="${v.name}, ${v.title}, ${look === 'f' ? 'weiblich' : 'männlich'}">${Card.portrait(`${id}-${look}`, true)}<b style="color:${h.color}">${v.name}</b><span class="dim">${v.title}</span></button>`;
+      }).join('');
+      return `<section style="--who:${h.color}"><div class="looks">${faces}</div><p>Äther ${h.ether} · Stadt ${h.city}<br>${h.text}</p></section>`;
+    }).join('');
     $('news').replaceChildren(); Snd.stop(); staged = null; calmWind = false; shown = null; skip();
-    modal(`<h2>Aethercore</h2><p>Die Welt ist zerbrochen. Wer führt künftig den Rat der Turmstadt? Wähle deinen Anführer.</p><div class="heroes">${heroes}</div>`, (b) => {
+    modal(`<h2>Aethercore</h2><p>Die Welt ist zerbrochen. Wer führt künftig den Rat der Turmstadt? Wähle deinen Champion.</p><div class="heroes">${heroes}</div>`, (b) => {
       const mine = b.dataset.h;
       const others = Object.keys(A.HEROES).filter((h) => h !== mine);
-      G = A.newGame({ heroes: [mine, others[Math.floor(Math.random() * others.length)]] });
+      G = A.newGame({ heroes: [mine, others[Math.floor(Math.random() * others.length)]], looks: [b.dataset.look, Math.random() < 0.5 ? 'f' : 'm'] });
       quests = St.log(); sel = null; mode = 'fly'; forced = null; tipShown = null; goal = null; news = []; seenLog = G.log[0]; told = G.logged || 0; busy = acting = false; staged = null; calmWind = false;
       view.preset('over');
       reported = 0; seenMoments = new Set(); story = [];
       dlg.close();
       shown = scores(G.players[0]);
       advance();
-    });
+    }, 'pick');
   }
 
-  $('help').onclick = () => { if (!dlg.open) modal(RULES + '<button>Zurück</button>', () => dlg.close()); };
+  $('help').onclick = () => { if (!dlg.open) modal(RULES + '<button>Zurück</button>', () => dlg.close(), 'rules'); };
   const speaker = () => { $('mute').textContent = Snd.muted() ? '🔇 Ton aus' : '🔊 Ton an'; };
   $('mute').onclick = () => { Snd.setMuted(!Snd.muted()); speaker(); Snd.play('turn'); };
   speaker();

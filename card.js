@@ -4,21 +4,62 @@
   'use strict';
   const A = root.Aether;
 
-  /* Gezeichnete Porträts: Haut, Haar, Mantel und ein Merkmal je Figur */
-  const FACE = {
-    kaelen: { skin: '#e8b58c', hair: '#a4432c', coat: '#2f7d5c',
-      back: '<path d="M20 34C8 44 14 66 4 74c14 2 24-6 28-20z" fill="#a4432c"/>',
-      front: '<path d="M24 36c0-14 8-20 17-20 10 0 16 8 15 19-6-2-10-7-12-11-4 7-11 11-20 12z" fill="#a4432c"/><g stroke="#3a2a1c" stroke-width="2" fill="#7ff3ff"><path d="M25 26h30"/><circle cx="33" cy="25" r="5"/><circle cx="47" cy="25" r="5"/></g>' },
-    gideon: { skin: '#d9a27c', hair: '#c9c6d4', coat: '#8f2f34',
-      back: '',
-      front: '<path d="M28 44c2 16 8 21 12 21s11-5 12-21c-6 4-8 2-12 2s-6 2-12-2z" fill="#c9c6d4"/><path d="M17 27c6-14 40-14 46 0l-4 4H21z" fill="#2a2233"/><path d="M22 29h36" stroke="#e9b95b" stroke-width="3"/><circle cx="40" cy="20" r="3.5" fill="#e9b95b"/><path d="M45 34l9 8" stroke="#8a4a3a" stroke-width="1.6"/>' },
-    rox: { skin: '#c98d68', hair: '#2b2350', coat: '#2b5d94',
-      back: '<circle cx="58" cy="22" r="8" fill="#2b2350"/>',
-      front: '<path d="M24 37c-2-16 7-22 16-22s18 6 16 22c-3-9-6-12-9-13-6 6-15 9-23 13z" fill="#2b2350"/><circle cx="48" cy="37" r="7" fill="#9fd8ff55" stroke="#e9b95b" stroke-width="2.5"/><path d="M55 36h5M24 34l17 1" stroke="#e9b95b" stroke-width="2"/><path d="M31 47l5-2" stroke="#3a2a1c" stroke-width="2.5"/>' },
+  /* Champions: harte Gesichter aus einer kaputten Zeit, mit Narben, Implantaten und Neonlicht.
+     Gezeichnet wird: Hinterkopf, Mantel, Hals, Gesicht mit Schlagschatten, dann alles Eigene. */
+  const JAW = { m: 'M24 22Q40 12 56 22L57 42L50 55L43 59H37L30 55L23 42Z', f: 'M25 23Q40 13 55 23L55 41L47 53L40 57L33 53L25 41Z' };
+  const eye = (x) => `<path d="M${x - 5} 36l5-2 5 2-5 2.6z" fill="#efe6d2"/><circle cx="${x}" cy="36.2" r="1.8" fill="#161019"/>`;
+  const cyber = (x, c) => `<circle cx="${x}" cy="36" r="5.6" fill="#14101c" stroke="#9a94a8" stroke-width="1.6"/><circle cx="${x}" cy="36" r="2.4" fill="${c}"/><circle cx="${x}" cy="36" r="4" fill="none" stroke="${c}" opacity=".5"/>`;
+  const brows = (c, w) => `<path d="M25 30l12 2.6M55 30l-12 2.6" stroke="${c}" stroke-width="${w}"/>`;
+  const nose = '<path d="M40 36l-2.6 10 4.6 1" stroke="#00000055" stroke-width="1.5" fill="none"/>';
+  const mouth = (c) => `<path d="M34 51.5l4-1.2h6l3 1.6" stroke="${c}" stroke-width="2" fill="none"/>`;
+  const stubble = '<path d="M25 43l5 12 7 4h6l7-4 5-12-7 5-8-1-8 1z" fill="#1d1620" opacity=".3"/>';
+
+  const HERO = {
+    'kaelen-f': { skin: '#c99274', coat: '#1f4a3c', neon: '#5fffc0', jaw: 'f',
+      back: '<path d="M54 20c16 6 12 26 22 38-12-2-18-10-20-20z" fill="#8c2f24"/>',
+      face: eye(32) + cyber(48, '#5fffc0') + brows('#3c120e', 2.4) + nose + mouth('#6d2a2c')
+        + '<path d="M23 34C20 14 34 9 46 11c9 2 14 9 12 22l-5-12c-9 3-17 2-22-3l-4 8z" fill="#b23a2a"/><path d="M29 14l-4 14M36 12l-3 9" stroke="#e06a3c" stroke-width="1.6"/>'
+        + '<path d="M27 41l8 9" stroke="#f0c4b4" stroke-width="1.4"/><path d="M55 36l3 1v9l-6 4" stroke="#5fffc0" stroke-width="1.2" fill="none"/>' },
+    'kaelen-m': { skin: '#c08a68', coat: '#1f4a3c', neon: '#5fffc0', jaw: 'm', back: '',
+      face: stubble + eye(32) + cyber(48, '#5fffc0') + brows('#3c120e', 3.2) + nose + mouth('#5a2a24')
+        + '<path d="M23 27c1-7 5-10 9-11l-2 9zM57 27c-1-7-5-10-9-11l2 9z" fill="#5a2418" opacity=".6"/><path d="M33 22L31 6l6 8 2-11 5 10 7-6-4 15c-5-3-10-2-14 0z" fill="#b23a2a"/>'
+        + '<path d="M28 24l6 16" stroke="#f0c4b4" stroke-width="1.4"/><path d="M55 36l3 1v9l-7 6" stroke="#5fffc0" stroke-width="1.2" fill="none"/>' },
+    'gideon-m': { skin: '#b88a70', coat: '#5c1d25', neon: '#ff5a4a', jaw: 'm', back: '',
+      face: cyber(32, '#ff5a4a') + eye(48) + brows('#d9d6e4', 3.4) + nose + mouth('#4a2420')
+        + '<path d="M23 30c-1-13 7-18 17-18s18 5 17 18l-4-9c-8-3-18-3-26 0z" fill="#a9a6b8"/>'
+        + '<path d="M26 45l8 3 6-2 6 2 8-3-4 12-6 6h-8l-6-6z" fill="#cfccdc"/><path d="M33 52h14" stroke="#6a667a" stroke-width="1.8"/>'
+        + '<path d="M51 26l-3 8M50 39l-2 7" stroke="#8a3a34" stroke-width="1.8"/><path d="M23 33h4v12l-3-2z" fill="#6d6a7c"/>' },
+    'gideon-f': { skin: '#8a5f4a', coat: '#5c1d25', neon: '#ff5a4a', jaw: 'f',
+      back: '<path d="M22 30c-8 10-6 24-2 30l8-6zM58 30c8 10 6 24 2 30l-8-6z" fill="#a9a6b8"/>',
+      face: cyber(32, '#ff5a4a') + eye(48) + brows('#2a1c1c', 2.4) + nose + mouth('#4a1c24')
+        + '<path d="M24 32c-3-15 6-21 16-21s19 6 16 21c-3-9-8-12-16-12s-13 3-16 12z" fill="#cfccdc"/><path d="M29 17c7-4 15-4 22 0M32 13c5-2 11-2 16 0" stroke="#8a869c" fill="none"/>'
+        + '<path d="M51 27l-3 7M50 39l-4 9" stroke="#d9a090" stroke-width="1.6"/><path d="M23 38l5 1v10l-3-3z" fill="#6d6a7c"/><circle cx="25.5" cy="42" r="1.3" fill="#ff5a4a"/>' },
+    'rox-m': { skin: '#a8765a', coat: '#1d3a5e', neon: '#5ab4ff', jaw: 'm', back: '',
+      face: stubble + brows('#1a1230', 3) + nose
+        + '<path d="M22 31h36v10l-7 1-5-3h-12l-5 3-7-1z" fill="#14101c" stroke="#8a86a0" stroke-width="1.4"/><path d="M26 36h10M44 36h10" stroke="#5ab4ff" stroke-width="3"/>'
+        + '<path d="M29 47l11-3 11 3-3 11-8 3-8-3z" fill="#3a3748" stroke="#8a86a0" stroke-width="1.4"/><circle cx="34" cy="52" r="3" fill="#14101c"/><circle cx="46" cy="52" r="3" fill="#14101c"/><path d="M31 54c-6 4-8 10-8 16M49 54c6 4 8 10 8 16" stroke="#55516a" stroke-width="3" fill="none"/>'
+        + '<path d="M26 21c4-9 24-9 28 0" stroke="#3a2c52" stroke-width="3" fill="none"/><path d="M34 16l-1 8M40 15v9M46 16l1 8" stroke="#5ab4ff" stroke-width="1"/>' },
+    'rox-f': { skin: '#d3a184', coat: '#1d3a5e', neon: '#5ab4ff', jaw: 'f',
+      back: '<path d="M54 18c14 4 16 22 12 36-8-6-12-16-14-26z" fill="#2b2350"/>',
+      face: eye(32) + cyber(48, '#5ab4ff') + brows('#1a1230', 2.4) + nose + mouth('#3c2a6a')
+        + '<path d="M22 44C18 18 30 9 43 11c12 2 17 10 14 21-8-2-17-8-20-14-3 8-8 16-15 26z" fill="#2b2350"/><path d="M38 14c4 7 10 11 17 13M28 19c-3 5-5 11-5 17" stroke="#5ab4ff" stroke-width="1.6" fill="none"/>'
+        + '<path d="M26 45h10l2 4" stroke="#5ab4ff" stroke-width="1.2" fill="none"/><path d="M29 49l7 2" stroke="#2c2430" stroke-width="2.6"/><circle cx="56" cy="44" r="2.6" fill="none" stroke="#e9b95b" stroke-width="1.4"/>' },
   };
-  function portrait(hero) {
-    const f = FACE[hero], c = A.HEROES[hero].color;
-    return `<svg class="face" viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="38" fill="#241c48"/>${f.back}
+
+  function champion(f, big) {
+    const jaw = JAW[f.jaw];
+    return `<svg class="face${big ? ' big' : ''}" viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="38" fill="#17122a"/><path d="M8 26h64M4 36h72" stroke="${f.neon}" opacity=".16" stroke-width="3"/>${f.back}
+      <path d="M10 76c2-17 14-22 30-22s28 5 30 22z" fill="${f.coat}"/><path d="M33 46h14v14l-7 5-7-5z" fill="${f.skin}"/><path d="M33 50l7 6 7-6v5l-7 6-7-6z" fill="#00000055"/>
+      <path d="${jaw}" fill="${f.skin}"/><path d="M40 17Q50 17 56 23L56 42L49 54L40 58Z" fill="#00000030"/>${f.face}
+      <path d="M17 72l3-20 13 10zM63 72l-3-20-13 10z" fill="${f.coat}" stroke="${f.neon}" stroke-width="1"/>
+      <circle cx="40" cy="40" r="38" fill="none" stroke="${f.neon}" stroke-width="2.5"/></svg>`;
+  }
+
+  /* Leute der Turmstadt: Haut, Mantel und ein Merkmal je Figur */
+  function portrait(who, big) {
+    if (HERO[who]) return champion(HERO[who], big);
+    const f = root.AetherArt.FOLK[who], c = f.ring;
+    return `<svg class="face${big ? ' big' : ''}" viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="38" fill="#241c48"/>${f.back}
       <path d="M12 76c2-18 14-24 28-24s26 6 28 24z" fill="${f.coat}"/><path d="M33 53l7 11 7-11z" fill="#efe6d2"/>
       <rect x="35" y="45" width="10" height="10" fill="${f.skin}"/><ellipse cx="40" cy="36" rx="15" ry="17" fill="${f.skin}"/>
       <g fill="#2c2430"><circle cx="34" cy="37" r="2"/><circle cx="47" cy="37" r="2"/></g><path d="M36 47q4 3 8 0" stroke="#7a3f34" stroke-width="1.6" fill="none"/>
@@ -47,12 +88,12 @@
 
   /* seen: angezeigte Wertung, solange noch gezählt wird */
   function small(G, i, turn, seen) {
-    const P = G.players[i], h = A.HEROES[P.hero];
+    const P = G.players[i], h = A.heroOf(P);
     const cargo = seen ? { wood: seen.cargoWood, stone: seen.cargoStone } : P.cargo;
     const stock = seen ? { wood: seen.stockWood, stone: seen.stockStone } : P.stock;
     const left = P.workers.filter((w) => !w.used).length;
     return `<div class="card hero ${turn ? (i ? 'acting' : 'mine') : 'idle'}" data-card="${i}" role="button" tabindex="0" style="--who:${h.color}" title="Anklicken: große Ansicht">
-      <div class="head">${portrait(P.hero)}<div><h3>${i === 0 ? 'Du · ' : ''}${h.name}</h3><div class="dim">${h.title}</div>${turn ? `<div class="turn">${i ? '⏳' : '▶'} am Zug</div>` : ''}</div></div>
+      <div class="head">${portrait(A.faceOf(P))}<div><h3>${i === 0 ? 'Du · ' : ''}${h.name}</h3><div class="dim">${h.title}</div>${turn ? `<div class="turn">${i ? '⏳' : '▶'} am Zug</div>` : ''}</div></div>
       ${stats(seen || P)}
       <div class="line"><span>Schiff</span><span class="mini">${hold({ cargo, damage: P.damage }).map((x) => `<i class="${x ? 'full' : ''}">${x}</i>`).join('')}</span></div>
       <div class="line"><span>Lager</span><span>🌲 ${stock.wood} · ⛰️ ${stock.stone}</span></div>
@@ -63,7 +104,7 @@
 
   /* ---------- Große Ansicht ---------- */
   function sheet(G, i) {
-    const P = G.players[i], h = A.HEROES[P.hero], own = i === 0;
+    const P = G.players[i], h = A.heroOf(P), own = i === 0;
     const info = [];
     /* state: full = gefüllt, open = jetzt ausbaubar, locked = Voraussetzung fehlt */
     const slot = (state, icon, label, title, text, needs = []) => {
@@ -135,7 +176,7 @@
     });
 
     const html = `<div class="sheet" style="--who:${h.color}">
-      <div class="head">${portrait(P.hero)}<div><h2>${own ? 'Du · ' : ''}${h.name}</h2><div class="dim">${h.title}</div><p>${h.text}</p></div>${stats(P)}</div>
+      <div class="head">${portrait(A.faceOf(P))}<div><h2>${own ? 'Du · ' : ''}${h.name}</h2><div class="dim">${h.title}</div><p>${h.text}</p></div>${stats(P)}</div>
       <div class="cols">
         <section><h4>🎈 Luftschiff <span class="dim">${A.cargoFree(P)} Frachtplätze frei</span></h4>
           <div class="ship" style="--cloth:${i ? '#6d2f9e' : '#a8262a'}">${balloon}
