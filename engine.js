@@ -187,9 +187,14 @@
     if (!inPort(P)) return;
     P.stock.wood += P.cargo.wood; P.stock.stone += P.cargo.stone;
     P.cargo = { wood: 0, stone: 0 };
+    dock(G, P);
+    P.damage = 0;
+  }
+
+  /* Geschleppte Bruchstücke werden zu Bauplätzen */
+  function dock(G, P) {
     if (P.towed.length) log(G, `⚓ ${P.name}: ${P.towed.length} Bruchstück(e) ans Viertel angedockt.`);
     P.plots += P.towed.length; P.towed = [];
-    P.damage = 0;
   }
 
   /* ---------- Wind ---------- */
@@ -533,6 +538,7 @@
       P.deeds.boards++;
       G.islands.splice(G.islands.indexOf(isl), 1);
       log(G, `🪝 ${P.name} entert ein Bruchstück und nimmt es in Schlepp.`);
+      if (inPort(P)) dock(G, P);                          // schon im Hafen: sofort andocken
     } else if (a.type === 'fight') {
       const t = targets(G, pi).find((x) => x.q === a.q && x.r === a.r);
       if (!t) return false;

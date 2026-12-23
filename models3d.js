@@ -303,6 +303,21 @@ function island(i) {
   });
 }
 
+/* Geentertes Bruchstück im Schlepp: hängt am Seil hinter dem Heck (side: Richtung des Hecks entlang x) */
+function tow(count, side) {
+  return build(() => {
+    let from = V(side * 0.75, 0.25, 0);
+    for (let n = 0; n < count; n++) {
+      const x = side * (1.45 + n * 0.75), y = -0.12 - n * 0.08;
+      cyl(0.34, 0.12, 0.3, mat('#6b4f3a', { flatShading: true }), x, y - 0.19, 0, into, 6);
+      cyl(0.36, 0.34, 0.09, mat('#8d877a', { flatShading: true }), x, y, 0, into, 6);
+      add(new T.DodecahedronGeometry(0.08), mat('#77706a', { flatShading: true }), x + 0.1, y + 0.09, 0.08);
+      strut(from, V(x - side * 0.25, y + 0.05, 0), 0.02, rope);
+      from = V(x + side * 0.25, y + 0.05, 0);
+    }
+  });
+}
+
 /* ---------- Stadt ---------- */
 function roofGeo(w, h, d) {                                        // Satteldach
   const s = new T.Shape([new T.Vector2(-w / 2, 0), new T.Vector2(w / 2, 0), new T.Vector2(0, h)]);
@@ -344,8 +359,7 @@ function publicBuilding(pub, p, top) {
 function cityTile(G, p) {
   const slot = A.DIRS.findIndex((d) => d[0] === p.q && d[1] === p.r);
   const pub = { 0: 'handel', 2: 'taverne', 3: 'rat', 5: 'denkmal' }[slot];
-  const P = slot === 1 || slot === 4 ? G.players[slot === 1 ? 0 : 1] : null;
-  const key = `city|${slot}|${pub ? !!G.built[pub] : ''}|${P ? [P.houses, P.works, P.labs].join() : ''}`;
+  const key = `city|${slot}|${pub ? !!G.built[pub] : ''}`;
   return [key, () => build(() => {
     cyl(0.98, 0.55, 1.25, mat('#6f5a44', { flatShading: true }), 0, -0.3, 0, into, 6);
     cyl(0.95, 0.97, 0.08, mat('#8d8272', { flatShading: true }), 0, 0.33, 0, into, 6);
@@ -372,13 +386,35 @@ function cityTile(G, p) {
     }
     if (pub) {
       if (G.built[pub]) publicBuilding(pub, p, top);
-    } else {                                                        // die Spielerviertel
-      const colors = [...Array(P.houses).fill('#f0e0c0'), ...Array(P.works).fill('#c77d3a'), ...Array(P.labs).fill('#7fd6c2')];
-      const roof = slot === 1 ? '#b5862f' : '#7c3aa8';
-      const spots = [[-0.4, -0.3], [0.35, -0.3], [-0.45, 0.2], [0.4, 0.2], [0, 0.45], [0, -0.55], [0, 0]];
-      colors.slice(0, 7).forEach((c, k) => house(spots[k][0], top, spots[k][1], 0.3, 0.27, 0.27, c, roof, (k % 3 - 1) * 0.35));
-    }
+    }                                        // Spielerviertel: die Bauten stehen auf den Plattformen (docks)
   })];
+}
+
+/* Angedockte Bruchstücke eines Spielers: je Bau oder freiem Bauplatz eine Plattform in den Buchten am Stadtrand.
+   Je drei Buchten pro Spieler, deine vorn (sonst verdeckt sie der Turm); was nicht passt, kommt in eine zweite, tiefere Reihe. */
+function docks(P, k) {
+  const items = [...Array(P.houses).fill('haus'), ...Array(P.works).fill('werk'), ...Array(P.labs).fill('labor'), ...Array(P.plots).fill('frei')];
+  const q = A.DIRS[k ? 1 : 4], home = Math.atan2(world({ q: q[0], r: q[1] }).x, world({ q: q[0], r: q[1] }).z);
+  const own = mat(k ? '#7c3aa8' : '#b5862f'), rock = mat('#6b4f3a', { flatShading: true });
+  return build(() => items.slice(0, 9).forEach((kind, n) => {
+    const row = Math.floor(n / 3), a = home + [-1, 1, 3][n % 3] * Math.PI / 6, r = 2.3 + row * 0.62;
+    const g = new T.Group(); g.position.set(Math.sin(a) * r, 0.12 - row * 0.28, Math.cos(a) * r); g.rotation.y = a; into.add(g);
+    cyl(0.42, 0.14, 0.5, rock, 0, -0.29, 0, g, 6);
+    cyl(0.45, 0.42, 0.08, mat('#8d8272', { flatShading: true }), 0, 0, 0, g, 6);
+    torus(0.45, 0.028, own, 0, 0.04, 0, g, 6).rotation.set(Math.PI / 2, 0, Math.PI / 6);
+    box(0.14, 0.03, 0.4, mat('#a87b4f'), 0, 0.03, -0.5, g);          // Steg zur Stadt
+    if (kind === 'frei') {                                           // Fähnchen: hier ist noch Platz
+      cyl(0.012, 0.012, 0.42, mat('#4a3020'), 0, 0.25, 0, g, 6);
+      box(0.18, 0.11, 0.012, own, 0.09, 0.4, 0, g);
+      return;
+    }
+    const wall = { haus: '#f0e0c0', werk: '#c77d3a', labor: '#7fd6c2' }[kind];
+    const outer = into; into = g;
+    house(0, 0.04, 0, 0.36, 0.3, 0.32, wall, k ? '#7c3aa8' : '#b5862f', 0);
+    into = outer;
+    if (kind === 'werk') cyl(0.05, 0.06, 0.42, iron, -0.2, 0.25, -0.12, g, 8);
+    if (kind === 'labor') ball(0.09, gem, -0.22, 0.14, 0.14, g);
+  }));
 }
 
 function pier(d) {
@@ -453,12 +489,14 @@ function render(G, cam, w, h, alphaOf, ghost, folk) {
     const pub = { 0: 'handel', 2: 'taverne', 3: 'rat', 5: 'denkmal' }[A.DIRS.findIndex((d) => d[0] === p.q && d[1] === p.r)];
     if (pub && !G.built[pub]) place(node('g' + pub, 'ghost-' + pub, () => build(() => publicBuilding(pub, p, 0.36))), p, 0, 0.42);
   });
+  G.players.forEach((s, k) => node('d' + k, `docks|${[s.houses, s.works, s.labs, s.plots].join()}`, () => docks(s, k)));
   A.DIRS.forEach((d, k) => { const n = node('p' + k, 'pier', () => pier(d)); fade(n, 1); });
   G.islands.forEach((i) => place(node('i' + i.id, `${i.type}|${i.barren}|${i.level}`, () => island(i)), i, HEIGHT[i.level], alphaOf(i)));
   G.players.forEach((s, k) => {
     const n = node('s' + k, 'ship', () => ship(k));
     n.scale.setScalar(SHIP); n.rotation.y = k ? Math.PI : 0;
     place(n, s, HEIGHT[s.level] - 0.25, alphaOf(s));
+    if (s.towed.length) place(node('t' + k, `tow|${s.towed.length}`, () => tow(s.towed.length, k ? -1 : 1)), s, HEIGHT[s.level] - 0.25, alphaOf(s));
   });
   if (ghost) {
     const n = node('ghost', 'ship', () => ship(0));
