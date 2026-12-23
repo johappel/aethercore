@@ -211,7 +211,13 @@
       const what = mode === 'harvest' ? `${isl.type === 'wood' ? 'Waldinsel' : 'Felsinsel'} abernten`
         : mode === 'board' ? 'Bruchstück entern'
         : `${t.type === 'ship' ? G.players[t.index].name : G.beasts.find((b) => b.q === t.q && b.r === t.r).name} angreifen`;
-      return `<button class="opt on" data-t="${t.q},${t.r}">▶ ${what} (${where})</button>`;
+      let odds = '';
+      if (mode === 'fight') {
+        const p = C.preview(G, t, P.workers[sel].ether);
+        odds = `<div class="odds ${p.chance >= 66 ? 'good' : p.chance >= 40 ? 'even' : 'poor'}"><b>${p.chance} %</b> <span>${p.strength}</span>
+          <span>Sieg: ${p.win}</span><span>Niederlage: ${p.lose}</span></div>`;
+      }
+      return `<button class="opt on" data-t="${t.q},${t.r}">▶ ${what} (${where})</button>${odds}`;
     }).join('');
   }
 
@@ -423,6 +429,32 @@
     modal(`<h2>${title}</h2>${rows}<hr><div class="row"><b>Gesamt</b><b>${s[0].total} : ${s[1].total}</b></div><p><button>Neue Partie</button></p>`, start);
   }
 
+  /* Lagebericht: einmal je Runde vor dem ersten eigenen Zug, dazu auf Knopfdruck */
+  let reported = 0, seenMoments = new Set();
+  let autoReport = localStorage.getItem('aether.report') !== '0';
+  let story = [];
+  function showReport() {
+    const r = C.report(G), list = (items) => `<ul>${items.map((x) => `<li>${x}</li>`).join('')}</ul>`;
+    story.push(...C.moments(G, seenMoments));
+    modal(`<h2>Lagebericht · Runde ${G.round}</h2>${story.map((t) => `<p class="moment">${t}</p>`).join('')}
+      <h4>Worum es geht</h4>${list(r.goal)}<h4>Zeit</h4><p>${r.time}</p>
+      <h4>Deine Optionen jetzt</h4>${r.options.length ? list(r.options) : '<p>Diese Runde ist nichts mehr zu tun.</p>'}
+      <h4>Worauf du achten solltest</h4>${list(r.watch)}
+      <button data-r="go">Weiter</button> <button data-r="auto">${autoReport ? 'Nicht mehr jede Runde zeigen' : 'Jede Runde zeigen'}</button>`, (b) => {
+      if (b.dataset.r === 'auto') {
+        autoReport = !autoReport;
+        localStorage.setItem('aether.report', autoReport ? '1' : '0');
+        b.textContent = autoReport ? 'Nicht mehr jede Runde zeigen' : 'Jede Runde zeigen';
+      } else { story = []; dlg.close(); }
+    });
+    dlg.className = 'report';
+  }
+  function roundReport() {
+    if (G.round === reported || !human()) return;
+    reported = G.round;
+    if (autoReport) showReport();
+  }
+
   /* KI-Züge nacheinander abspielen */
   async function advance(quiet) {
     const game = G;
@@ -454,6 +486,7 @@
       Snd.play('event');
       return showEvent();
     }
+    roundReport();
   }
 
   function doAct(a) {
@@ -505,6 +538,16 @@
     return A.inPort(p) ? 'Hafen: entladen und reparieren' : '';
   }
 
+  function oddsTip(p) {
+    if (!human() || sel === null || !A.workersFor(G, 0, 'ether').includes(sel)) return '';
+    const b = G.beasts.find((x) => x.q === p.q && x.r === p.r);
+    const i = G.players.findIndex((x, n) => n && x.q === p.q && x.r === p.r && !A.inPort(x));
+    if (!b && i < 0) return '';
+    const next = A.dist(p, G.players[0]) === 1;
+    const t = b ? { type: 'beast', q: p.q, r: p.r } : { type: 'ship', q: p.q, r: p.r, index: i };
+    return `\n\n${next ? 'Angriff' : 'Von hier aus gerechnet'}: ${C.preview(G, t, G.players[0].workers[sel].ether).text}`;
+  }
+
   // Nur Zielfelder zählen: getroffen wird der angehobene Punkt oder, bei sichtbarem Gitter, das Bodenfeld
   function markAt(e) {
     const m = mouse(e);
@@ -546,7 +589,9 @@
     reach = !!fly.reach;
     hover = spot ? null : fly.p || (human() && sel !== null && markAt(e).p) || pickHex(e);
     citySlot = spot ? spot.slot : null;
-    const text = spot ? cityText(spot) : fly.text || (hover ? describe(hover) : '');
+    let text = spot ? cityText(spot) : fly.text || (hover ? describe(hover) : '');
+    const at = !spot && (fly.text ? pickHex(e) : hover);
+    if (text && at) text += oddsTip(at);
     cv.style.cursor = spot || fly.p ? 'pointer' : '';
     const tip = $('tip');
     tip.style.display = text ? 'block' : 'none';
@@ -632,6 +677,7 @@
       G = A.newGame({ heroes: [mine, others[Math.floor(Math.random() * others.length)]] });
       quests = St.log(); sel = null; mode = 'fly'; forced = null; tipShown = null; goal = null; news = []; seenLog = G.log[0]; told = G.logged || 0; busy = acting = false; staged = null; calmWind = false;
       view.preset('over');
+      reported = 0; seenMoments = new Set(); story = [];
       dlg.close();
       shown = scores(G.players[0]);
       advance();
@@ -642,6 +688,7 @@
   const speaker = () => { $('mute').textContent = Snd.muted() ? '🔇 Ton aus' : '🔊 Ton an'; };
   $('mute').onclick = () => { Snd.setMuted(!Snd.muted()); speaker(); Snd.play('turn'); };
   speaker();
+  $('report').onclick = () => { if (!dlg.open && G && !G.over) showReport(); };
   $('restart').onclick = () => { if (!dlg.open) start(); };
   // Escape darf keine Entscheidung überspringen
   dlg.addEventListener('cancel', (e) => e.preventDefault());

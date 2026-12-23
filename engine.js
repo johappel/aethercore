@@ -317,12 +317,46 @@
     return out;
   };
 
+  const BAG = [-2, -1, -1, 0, 0, 1, 1, 2, 2, 3];
+
   function fate(G, hero) {
-    const bag = [-2, -1, -1, 0, 0, 1, 1, 2, 2, 3];
+    const bag = BAG.slice();
     const drawn = [];
     for (let n = 0; n < (hero === 'gideon' ? 4 : 3); n++) drawn.push(bag.splice(int(G, bag.length), 1)[0]);
     if (hero === 'gideon') drawn.splice(drawn.indexOf(Math.min(...drawn)), 1);
     return { drawn, sum: drawn.reduce((a, b) => a + b, 0) };
+  }
+
+  /* Alle gleich wahrscheinlichen Züge aus dem Beutel, als Liste ihrer Summen */
+  const sumCache = {};
+  function fateSums(hero) {
+    const n = hero === 'gideon' ? 4 : 3;
+    if (!sumCache[n]) {
+      sumCache[n] = [];
+      (function draw(from, drawn) {
+        if (drawn.length < n) { for (let i = from; i < BAG.length; i++) draw(i + 1, [...drawn, BAG[i]]); return; }
+        const sum = drawn.reduce((a, b) => a + b, 0);
+        sumCache[n].push(n === 4 ? sum - Math.min(...drawn) : sum);
+      })(0, []);
+    }
+    return sumCache[n];
+  }
+
+  /* Kampfvorschau: exakte Siegchance und Einsatz, ohne den Zustand oder den Zufall zu verändern */
+  function odds(G, pi, t, value) {
+    const P = G.players[pi], mine = fateSums(P.hero);
+    if (t.type === 'beast') {
+      const b = beastAt(G, t);
+      const base = value + P.cannons + (P.level > b.level ? 1 : 0);
+      const chance = mine.filter((s) => base + s >= b.power).length / mine.length;
+      return { chance, base, foe: b.power, name: b.name, hp: b.hp, fame: b.boss ? 10 : 3, lore: b.boss ? 2 : 1, gold: 1, dmg: b.boss ? 2 : 1 };
+    }
+    const O = G.players[t.index], theirs = fateSums(O.hero);
+    const base = value + P.cannons + (P.level > O.level ? 1 : 0);
+    const foe = 2 + O.cannons + (O.level > P.level ? 1 : 0);
+    let wins = 0;
+    for (const a of mine) for (const d of theirs) if (base + a > foe + d) wins++;
+    return { chance: wins / (mine.length * theirs.length), base, foe, name: O.name, fame: 1, dmg: 1 };
   }
 
   function fight(G, pi, t, value) {
@@ -478,10 +512,13 @@
   }
 
   /* ---------- Zugfolge ---------- */
+  // Womit die Einflussstufen in der Endwertung malgenommen werden
+  const factors = (P) => ({ militaer: P.cannons + 1, wirtschaft: Math.min(Math.floor(P.gold / 2), 5), forschung: P.labs * 3 + P.lore });
+
   function score(P) {
-    const t = P.tracks;
-    const parts = { Ruf: P.fame, Wohnhäuser: 2 * P.houses, Militär: t.militaer * (P.cannons + 1),
-      Wirtschaft: t.wirtschaft * Math.floor(P.gold / 3), Forschung: t.forschung * (P.labs * 2 + P.lore) };
+    const t = P.tracks, f = factors(P);
+    const parts = { Ruf: P.fame, Wohnhäuser: 2 * P.houses, Militär: t.militaer * f.militaer,
+      Wirtschaft: t.wirtschaft * f.wirtschaft, Forschung: t.forschung * f.forschung };
     return { parts, total: Object.values(parts).reduce((a, b) => a + b, 0) };
   }
 
@@ -576,8 +613,8 @@
   }
 
   const api = { R, HULL, MAX_ROUND, FAME_GOAL, DIRS, DIR_NAMES, LEVELS, HEROES, EVENTS, BUILDINGS, PUBLIC, TRACKS, ALL,
-    dist, isCity, inPort, inBoard, newGame, act, resolve, forecast, reachable, harvestable, boardable, targets,
-    workersFor, cityOptions, cargoUsed, cargoFree, score };
+    dist, isCity, inPort, inBoard, newGame, act, odds, resolve, forecast, reachable, harvestable, boardable, targets,
+    workersFor, cityOptions, cargoUsed, cargoFree, score, factors };
   root.Aether = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -55,9 +55,94 @@
     return lines.filter((l) => /💨|🪨|🌪️|🏰|🐉|🏛️|💥|⚔️|🏆/.test(l)).slice(-3);
   }
 
+  /* Was ein Kampf bringt und kostet, in Worten */
+  function preview(G, t, value) {
+    const P = G.players[0], o = A.odds(G, 0, t, value);
+    const chance = Math.round(o.chance * 100);
+    const win = t.type === 'ship' ? '+1 Ruf und Beute'
+      : o.hp > 1 ? `ein Treffer (noch ${o.hp} nötig, dann +${o.fame} Ruf)` : `+${o.fame} Ruf, ${o.lore} Wissen, ${o.gold} Gold`;
+    let lose = `${o.dmg} Schaden`;
+    if (P.damage + o.dmg >= A.HULL - 1) lose += ' – Absturz!';
+    else {
+      const lost = Math.max(0, A.cargoUsed(P) - (A.HULL - P.damage - o.dmg));
+      if (lost) lose += `, ${lost} Fracht geht verloren`;
+    }
+    const strength = t.type === 'ship' ? `Du ${o.base} gegen ${o.foe}, beide ziehen Marken`
+      : `Du ${o.base} gegen Stärke ${o.foe}, ${o.foe > o.base ? `die Marken müssen +${o.foe - o.base} bringen` : `die Marken dürfen ${o.base - o.foe} kosten`}`;
+    return { chance, strength, win, lose, text: `Chance ${chance} % · ${strength}\nSieg: ${win}\nNiederlage: ${lose}` };
+  }
+
+  /* Bis zu drei Wege, die in dieser Runde jetzt schon offenstehen */
+  function options(G) {
+    const P = G.players[0], out = [];
+    const city = A.workersFor(G, 0, 'city').map((i) => P.workers[i]);
+    const ether = A.workersFor(G, 0, 'ether').map((i) => ({ w: P.workers[i], i }));
+    const list = city.length ? A.cityOptions(G, 0, Math.max(...city.map((w) => w.city))).filter((o) => o.ok) : [];
+    const pub = list.find((o) => o.id.startsWith('public:'));
+    if (pub) {
+      const b = A.PUBLIC[pub.id.split(':')[1]];
+      out.push(`🏛️ ${b.name} errichten: +${b.fame * Math.min(1 + G.flags[0], 3)} Ruf für dich` +
+        (G.flags[1] ? `, aber auch ${G.players[1].name} kassiert` : ''));
+    }
+    const order = list.filter((o) => o.id.startsWith('order:')).map((o) => G.orders[+o.id.split(':')[1]]).sort((a, b) => b.fame - a.fame)[0];
+    if (order) out.push(`📦 „${order.name}“ liefern: +${order.fame} Ruf, ${order.gold} Gold, 1 Fähnchen. Sicher.`);
+    if (ether.length && !A.inPort(P) && (A.cargoUsed(P) || P.towed.length || P.damage >= 3))
+      out.push('⚓ Heimfliegen: Fracht entladen, Schlepp andocken, Schäden reparieren');
+    if (ether.length) {
+      const strong = Math.max(...ether.map(({ w }) => w.ether));
+      const fights = A.targets(G, 0).map((t) => ({ t, p: preview(G, t, strong) })).sort((a, b) => b.p.chance - a.p.chance);
+      if (fights.length) {
+        const { t, p } = fights[0];
+        const name = t.type === 'ship' ? G.players[t.index].name : G.beasts.find((b) => b.q === t.q && b.r === t.r).name;
+        out.push(`⚔️ ${name} angreifen: ${p.chance} % auf ${p.win}, sonst ${p.lose}`);
+      }
+      if (A.cargoFree(P) && A.harvestable(G, 0).length) out.push('🌿 Die Insel nebenan ernten: Holz oder Stein, dazu ein Ereignis mit Wahl');
+      if (ether.some(({ i }) => A.boardable(G, 0, i).length)) out.push('🪝 Das kahle Stück entern: Im Hafen wird daraus ein Bauplatz');
+    }
+    const build = list.find((o) => o.id.startsWith('build:'));
+    if (build) out.push(`🔨 ${build.label}: ${A.BUILDINGS[build.id.split(':')[1]].text}`);
+    if (!out.length && ether.length) out.push('✈️ Zu einer bewachsenen Insel fliegen und dort ernten');
+    return out.slice(0, 3);
+  }
+
+  /* Lagebericht zum Rundenbeginn: worum es geht, wie viel Zeit bleibt, was offensteht, was droht */
+  function report(G) {
+    const P = G.players[0], R = G.players[1];
+    const missing = Object.entries(A.PUBLIC).filter(([id]) => !G.built[id]).map(([, b]) => b.name);
+    const fame = Math.max(0, A.FAME_GOAL - P.fame);
+    const mine = A.score(P).total, theirs = A.score(R).total;
+    const goal = [
+      missing.length ? `Der Stadt fehlen noch: ${missing.join(', ')}.` : 'Das Denkmal steht, die Stadt ist wieder ganz.',
+      fame ? `Dir fehlen noch ${fame} von ${A.FAME_GOAL} Ruf.` : `Du hast die ${A.FAME_GOAL} Ruf erreicht.`,
+      `Würde jetzt gewertet: du ${mine}, ${R.name} ${theirs}.`,
+    ];
+    const left = A.MAX_ROUND - G.round;
+    const time = `Runde ${G.round} von ${A.MAX_ROUND}, ${left ? `danach noch ${left}` : 'es ist die letzte'}.` +
+      (G.round < 7 ? ` Der Schlundwyrm erwacht in Runde 7.` : '');
+    const watch = [];
+    const w = warning(G);
+    if (w) watch.push(w);
+    if (G.round === 6) watch.push('Nächste Runde steigt der Schlundwyrm auf. Halte Abstand oder rüste dich.');
+    if (G.flags[1] && missing.length) watch.push(`${R.name} hat ${G.flags[1]} Fähnchen am Lagerhaus und kassiert beim nächsten öffentlichen Bau mit.`);
+    if (R.cannons > P.cannons) watch.push(`${R.name} hat mehr Kanonen als du.`);
+    if (!watch.length) watch.push('Nichts Dringendes. Gute Zeit, um vorzubauen.');
+    return { goal, time, options: options(G), watch: watch.slice(0, 3) };
+  }
+
+  /* Erzählmomente an Wendepunkten, jeder genau einmal (seen merkt sich, was schon erzählt ist) */
+  const MOMENTS = [
+    ['start', (G) => G.round === 1, 'Drei Jahre nach dem Krieg steht nur der Turm. Wer die Stadt wieder aufbaut, wird den Rat führen.'],
+    ['wall', (G) => Object.keys(G.built).length > 0, 'Zum ersten Mal seit dem Krieg steht ein neues Haus für alle. In der Turmstadt brennt abends Licht.'],
+    ['wyrm', (G) => G.round >= 7, 'Halbzeit. Der Schlundwyrm ist erwacht, und die Alten holen die Kinder von den Stegen.'],
+    ['last', (G) => G.round >= A.MAX_ROUND - 2, 'Die letzten drei Runden. Der Rat wird bald gewählt: Was jetzt nicht gebaut ist, zählt nicht mehr.'],
+  ];
+  function moments(G, seen) {
+    return MOMENTS.filter(([id, when]) => !seen.has(id) && when(G)).map(([id, , text]) => { seen.add(id); return text; });
+  }
+
   const INTRO = 'Ich bin Pixel, dein Lotsenfunke! Unser Ziel: Ruf sammeln, die Stadt wieder aufbauen und am Ende den Rat führen. Fang so an: Flieg zu einer grünen oder blaugrauen Insel auf gleicher Höhe und ernte sie.';
 
-  const api = { place, warning, advice, news, INTRO };
+  const api = { place, warning, advice, news, preview, report, moments, INTRO };
   root.AetherCompanion = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

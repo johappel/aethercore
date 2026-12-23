@@ -126,7 +126,7 @@
       [has(P.towed.length, 'Ein kahles Bruchstück entern'), has(false, 'Mit dem Bruchstück in den Hafen fliegen')]));
 
     /* Einfluss */
-    const factor = { militaer: ['⚔️', `Kanonen + 1 = ${P.cannons + 1}`], wirtschaft: ['💰', `je 3 Gold 1 = ${Math.floor(P.gold / 3)}`], forschung: ['🔬', `Labore × 2 + Wissen = ${P.labs * 2 + P.lore}`] };
+    const factor = { militaer: ['⚔️', `Kanonen + 1 = ${P.cannons + 1}`], wirtschaft: ['💰', `je 2 Gold 1, höchstens 5 = ${A.factors(P).wirtschaft}`], forschung: ['🔬', `Labore × 3 + Wissen = ${A.factors(P).forschung}`] };
     const tracks = Object.entries(A.TRACKS).map(([id, name]) => {
       const n = P.tracks[id], [icon, how] = factor[id];
       return slot(n ? 'full' : G.built.rat ? 'open' : 'locked', icon, `${name} ${'●'.repeat(n)}${'○'.repeat(3 - n)}`, `Einfluss: ${name}`,

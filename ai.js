@@ -13,7 +13,7 @@
     }
     if (kind === 'order') return 12 + G.orders[+arg].fame * 3;
     if (kind === 'build') return arg === 'haus' ? 24 : arg === 'werk' ? 26 : 22;
-    if (kind === 'track') return 9 + (G.round > 8 ? 10 : 0);
+    if (kind === 'track') return 9 + (G.round > 8 ? 10 : 0) + A.factors(P)[arg] * 0.5;
     if (kind === 'cannon') return 11;
     if (kind === 'harpoon') return 10;
     if (kind === 'hire') return 18;

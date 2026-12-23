@@ -2,6 +2,7 @@
 const assert = require('assert');
 const A = require('../engine.js');
 const AI = require('../ai.js');
+const C = require('../companion.js');
 
 const ids = Object.keys(A.HEROES);
 const stats = { games: 0, rounds: 0, monument: 0, boss: 0, wins: {}, score: 0, actions: {} };
@@ -13,6 +14,16 @@ for (let seed = 1; seed <= 300; seed++) {
   while (!G.over) {
     assert(n++ < 1500, `Endlosschleife bei Seed ${seed}`);
     if (G.pending) { A.resolve(G, ...AI.chooseEvent(G)); continue; }
+    // Vorschau und Lagebericht dürfen den Spielstand nicht verändern
+    const before = JSON.stringify(G);
+    const me = G.players[G.current];
+    for (const t of A.targets(G, G.current)) {
+      const o = A.odds(G, G.current, t, me.sailors[0]);
+      assert(o.chance >= 0 && o.chance <= 1, `Chance außerhalb, Seed ${seed}`);
+    }
+    const rep = C.report(G);
+    assert(rep.goal.length && rep.watch.length && rep.options.length <= 3, `Lagebericht, Seed ${seed}`);
+    assert.strictEqual(JSON.stringify(G), before, `Zustand verändert, Seed ${seed}`);
     const a = AI.choose(G);
     const kind = a.type === 'city' ? a.id.split(':')[0] : a.type;
     stats.actions[kind] = (stats.actions[kind] || 0) + 1;
@@ -55,4 +66,19 @@ for (const place of St.PLACES) {
   }
 }
 console.log('Stadtaufgaben erfüllt:', solved);
+for (const hero of ids) {
+  let wins = 0, chance = 0;
+  const N = 20000;
+  for (let seed = 1; seed <= N; seed++) {
+    const F = A.newGame({ seed, heroes: [hero, ids.find((h) => h !== hero)] });
+    const b = F.beasts[0], me = F.players[0];
+    Object.assign(me, { q: b.q, r: b.r + (b.r > 0 ? -1 : 1), level: b.level, cannons: 0 });
+    const t = { type: 'beast', q: b.q, r: b.r };
+    chance += A.odds(F, 0, t, 3).chance;
+    const hp = b.hp;
+    assert(A.act(F, { type: 'fight', worker: me.workers.findIndex((w) => w.ether === 3), q: b.q, r: b.r }) || me.hero === 'kaelen', 'Kampf ' + seed);
+    if (b.hp < hp) wins++;
+  }
+  console.log(hero, 'Vorschau', (chance / N).toFixed(3), 'gespielt', (wins / N).toFixed(3));
+}
 console.log({ ...stats, rounds: stats.rounds / stats.games, score: stats.score / stats.games / 2 });

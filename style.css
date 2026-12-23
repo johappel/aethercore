@@ -32,6 +32,16 @@ dialog.event { width: min(760px, 94vw); max-width: 94vw; }
 .eventcols { display: grid; grid-template-columns: 230px 1fr; gap: 12px; align-items: start; }
 .eventcols .card.hero { cursor: default; }
 @media (max-width: 640px) { .eventcols { grid-template-columns: 1fr; } }
+/* Kampfvorschau und Lagebericht */
+.odds { margin: -1px 0 8px; padding: 5px 10px; border-left: 3px solid var(--gold); background: #0005; font-size: 12px; }
+.odds b { font-size: 18px; margin-right: 6px; }
+.odds span + span { display: block; color: var(--dim); }
+.odds.good { border-color: #4dff7a; } .odds.poor { border-color: #ff6b5e; }
+dialog.report h4 { margin: 12px 0 2px; font: 700 14px Georgia, serif; color: var(--gold); }
+dialog.report ul { margin: 2px 0; padding-left: 18px; }
+dialog.report p { margin: 4px 0; }
+dialog.report .moment { font: italic 15px Georgia, serif; color: #7ff3ff; margin: 0 0 6px; }
+
 /* Wertung zählt hoch oder runter */
 .tally { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; transition: opacity .6s; }
 #news .tally { background: none; border: 0; padding: 0; animation: none; max-width: 100%; }
