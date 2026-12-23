@@ -21,8 +21,9 @@
   function warning(G) {
     const next = A.forecast(G), P = G.players[0];
     if (next.players[0].damage > P.damage) return '⚠️ Achtung: Bleiben wir hier, rammt uns beim nächsten Wind eine Insel!';
-    if (next.players[0].plots < P.plots) return '⚠️ Eine Insel wird gegen den Turm krachen und uns einen Bauplatz kosten.';
-    if (P.damage >= 3) return '⚠️ Der Rumpf ächzt. Ab in den Hafen, dort wird repariert.';
+    const hit = next.hits.find((h) => h.city && h.city.owner !== 1);
+    if (hit) return `⚠️ Beim nächsten Wind trifft eine Insel (Wucht ${hit.city.force}) ${hit.city.owner === 0 ? 'unser Viertel' : 'die öffentlichen Gebäude'}. Fangen wir sie ab?`;
+    if (P.damage >= 3) return '⚠️ Der Rumpf ächzt. Ab in den Hafen und reparieren, das kostet Material.';
     if (!A.cargoFree(P)) return 'Der Frachtraum ist voll. Entladen können wir nur im Hafen.';
     if (P.towed.length) return 'Wir haben ein Bruchstück im Schlepp. Erst im Hafen gehört es uns.';
     return '';
@@ -52,7 +53,7 @@
 
   /* Was seit dem letzten eigenen Zug passiert ist (nur das Wichtige) */
   function news(lines) {
-    return lines.filter((l) => /💨|🪨|🌪️|🏰|🐉|🏛️|💥|⚔️|🏆/.test(l)).slice(-3);
+    return lines.filter((l) => /💨|🪨|🌪️|🏰|🐉|🏛️|💥|⚔️|🏆|☄️|🏚️|🔥|🔮/.test(l)).slice(-3);
   }
 
   /* Was ein Kampf bringt und kostet, in Worten */
@@ -61,7 +62,7 @@
     const chance = Math.round(o.chance * 100);
     const win = t.type === 'ship' ? '+1 Ruf und Beute'
       : o.hp > 1 ? `ein Treffer (noch ${o.hp} nötig, dann +${o.fame} Ruf)` : `+${o.fame} Ruf, ${o.lore} Wissen, ${o.gold} Gold`;
-    let lose = `${o.dmg} Schaden`;
+    let lose = o.dmg ? `${o.dmg} Schaden` : 'der Ätherschild hält';
     if (P.damage + o.dmg >= A.HULL - 1) lose += ' – Absturz!';
     else {
       const lost = Math.max(0, A.cargoUsed(P) - (A.HULL - P.damage - o.dmg));
@@ -78,6 +79,10 @@
     const city = A.workersFor(G, 0, 'city').map((i) => P.workers[i]);
     const ether = A.workersFor(G, 0, 'ether').map((i) => ({ w: P.workers[i], i }));
     const list = city.length ? A.cityOptions(G, 0, Math.max(...city.map((w) => w.city))).filter((o) => o.ok) : [];
+    const saver = ether.map(({ i }) => A.interceptable(G, 0, i)[0]).find(Boolean);
+    if (saver && saver.owner !== 1) out.push(`🛡️ Insel abfangen (Wucht ${saver.force}): schützt ${saver.owner === 0 ? 'dein Viertel' : 'die Stadtgebäude'}, 1 Fähnchen`);
+    const fix = list.find((o) => o.id.startsWith('repair:'));
+    if (fix) out.push(`🛠️ ${fix.label}: ${fix.detail}`);
     const pub = list.find((o) => o.id.startsWith('public:'));
     if (pub) {
       const b = A.PUBLIC[pub.id.split(':')[1]];
@@ -87,7 +92,7 @@
     const order = list.filter((o) => o.id.startsWith('order:')).map((o) => G.orders[+o.id.split(':')[1]]).sort((a, b) => b.fame - a.fame)[0];
     if (order) out.push(`📦 „${order.name}“ liefern: +${order.fame} Ruf, ${order.gold} Gold, 1 Fähnchen. Sicher.`);
     if (ether.length && !A.inPort(P) && (A.cargoUsed(P) || P.towed.length || P.damage >= 3))
-      out.push('⚓ Heimfliegen: Fracht entladen, Schlepp andocken, Schäden reparieren');
+      out.push('⚓ Heimfliegen: Fracht entladen, Schlepp andocken, Schäden reparieren (1 Material je Schaden)');
     if (ether.length) {
       const strong = Math.max(...ether.map(({ w }) => w.ether));
       const fights = A.targets(G, 0).map((t) => ({ t, p: preview(G, t, strong) })).sort((a, b) => b.p.chance - a.p.chance);

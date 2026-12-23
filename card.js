@@ -56,7 +56,7 @@
       ${stats(seen || P)}
       <div class="line"><span>Schiff</span><span class="mini">${hold({ cargo, damage: P.damage }).map((x) => `<i class="${x ? 'full' : ''}">${x}</i>`).join('')}</span></div>
       <div class="line"><span>Lager</span><span>🌲 ${stock.wood} · ⛰️ ${stock.stone}</span></div>
-      <div class="line"><span>Viertel</span><span class="plates">${[...Array(P.houses).fill('haus'), ...Array(P.works).fill('werk'), ...Array(P.labs).fill('labor'), ...Array(P.plots).fill('frei')].map(plate).join('')}</span></div>
+      <div class="line"><span>Viertel</span><span class="plates">${[...Array(P.houses).fill('haus'), ...Array(P.works).fill('werk'), ...Array(P.labs).fill('labor'), ...Array(P.plots).fill('frei')].map(plate).join('')}${Object.values(P.broken).some(Boolean) ? ` <span title="beschädigte Gebäude">⚠️ ${Object.values(P.broken).reduce((a, b) => a + b, 0)} beschädigt</span>` : ''}${A.shieldLeft(P) ? ` <span title="Ätherschild">🔮 ${A.shieldLeft(P)}</span>` : ''}${A.gunLeft(G, P) ? ` <span title="Stadtgeschütz">💥 ${A.gunLeft(G, P)}</span>` : ''}</span></div>
       <div class="dim">${A.inPort(P) ? 'im Hafen' : 'im Äther'} · Ebene ${A.LEVELS[P.level]} · Arbeiter frei ${left} 🔍</div>
     </div>`;
   }
@@ -76,7 +76,7 @@
     /* Schiff */
     const cargo = hold(P).map((x) => {
       if (x === '💥') return slot('broken', '💥', 'Schaden', 'Beschädigter Laderaum',
-        `Jeder Schaden kostet einen Frachtplatz. Ab ${A.HULL - 1} Schaden stürzt das Schiff ab.`, [has(A.inPort(P), 'In den Hafen fliegen: dort wird alles repariert')]);
+        `Jeder Schaden kostet einen Frachtplatz. Ab ${A.HULL - 1} Schaden stürzt das Schiff ab.`, [has(A.inPort(P), 'In den Hafen fliegen: 1 Material je Schaden, je Werkstatt einer frei')]);
       if (x) return slot('full', x, x === '🌲' ? 'Holz' : 'Stein', x === '🌲' ? 'Holz an Bord' : 'Stein an Bord',
         'Zählt erst, wenn es entladen ist. Im Hafen wandert die Fracht ins Lager.', [has(A.inPort(P), 'Zum Entladen in den Hafen fliegen')]);
       return slot('open', '+', 'frei', 'Freier Frachtplatz', 'Hier passt ein Holz oder Stein hinein.',
@@ -130,7 +130,7 @@
     const tracks = Object.entries(A.TRACKS).map(([id, name]) => {
       const n = P.tracks[id], [icon, how] = factor[id];
       return slot(n ? 'full' : G.built.rat ? 'open' : 'locked', icon, `${name} ${'●'.repeat(n)}${'○'.repeat(3 - n)}`, `Einfluss: ${name}`,
-        `Endwertung: Stufe × (${how}).`,
+        `Endwertung: Stufe × (${how}).${id === 'militaer' ? ` Stadtgeschütz: ${A.gunLeft(G, P)} Ladung.` : id === 'forschung' ? ` Ätherschild (braucht ein Labor): ${A.shieldLeft(P)} Ladung.` : ''}`,
         n >= 3 ? [] : [has(G.built.rat, 'Der Regierungssitz steht'), has(P.gold >= 2 || P.lore >= 1, '2 Gold oder 1 Wissen'), has(false, `Stadtaktion „Einfluss: ${name}“`)]);
     });
 

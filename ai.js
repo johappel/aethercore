@@ -6,6 +6,7 @@
   function cityValue(G, pi, o) {
     const P = G.players[pi];
     const [kind, arg] = o.id.split(':');
+    if (kind === 'repair') return (arg === 'own' ? 30 : 24) + A.repairable(G, pi, arg === 'own').n * 4;
     if (kind === 'public') {
       const mine = 1 + G.flags[pi];
       const theirs = G.flags.reduce((s, f, i) => s + (i === pi ? 0 : f), 0);
@@ -25,7 +26,7 @@
   function spotValue(G, pi, n, value) {
     const P = G.players[pi];
     const load = A.cargoUsed(P);
-    const wantHome = load >= 3 || P.towed.length || P.damage >= 2;
+    const wantHome = load >= 3 || P.towed.length || P.damage >= 3;
     let v = 0;
     const dHome = A.dist(n, { q: 0, r: 0 }) - 2;
     if (wantHome) v += A.inPort(n) ? 30 + load * 2 + P.towed.length * 6 : 14 - dHome * 4;
@@ -52,6 +53,12 @@
       for (const o of A.cityOptions(G, pi, value)) if (o.ok) offer(cityValue(G, pi, o), { type: 'city', worker: w, id: o.id });
     }
     const ether = A.workersFor(G, pi, 'ether');
+    // Abfangen lohnt, wenn der Einschlag mich oder alle träfe
+    for (const w of ether) for (const t of A.interceptable(G, pi, w)) {
+      if (t.owner !== null && t.owner !== pi) continue;
+      const atStake = t.owner === pi ? P.houses + P.works + P.labs + P.plots : Object.keys(G.built).length;
+      if (atStake) offer(22 + t.force * 5 - P.workers[w].ether, { type: 'intercept', worker: w, q: t.q, r: t.r });
+    }
     // schwache Arbeiter zuerst fürs Fliegen, starke für Kampf und Entern
     for (const w of ether) {
       const value = P.workers[w].ether;

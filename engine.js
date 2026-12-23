@@ -56,7 +56,7 @@
     handel: { name: 'Handelshaus', wood: 3, stone: 3, fame: 3, gold: 2, text: 'Ermöglicht Handel, Kanonen und eine zweite Harpune' },
     taverne: { name: 'Taverne', wood: 4, stone: 2, fame: 3, gold: 2, text: 'Ermöglicht das Anheuern' },
     rat: { name: 'Regierungssitz', wood: 2, stone: 4, fame: 4, gold: 1, text: 'Ermöglicht Einfluss für die Endwertung' },
-    denkmal: { name: 'Kriegsdenkmal', wood: 6, stone: 6, fame: 8, gold: 0, text: 'Leitet das Spielende ein' },
+    denkmal: { name: 'Kriegsdenkmal', wood: 5, stone: 5, fame: 8, gold: 0, text: 'Leitet das Spielende ein' },
   };
   const TRACKS = { militaer: 'Militär', wirtschaft: 'Wirtschaft', forschung: 'Forschung' };
 
@@ -97,12 +97,12 @@
     const heroes = opts.heroes || ['kaelen', 'gideon'];
     const G = { seed: opts.seed ?? (Math.random() * 1e9) | 0, round: 1, start: 0, current: 0, nextId: 1,
       islands: [], beasts: [], log: [], pending: null, over: false, lastRound: false, orders: [],
-      warehouse: { wood: 2, stone: 2 }, flags: [0, 0], built: {}, players: [] };
+      warehouse: { wood: 2, stone: 2 }, flags: [0, 0], built: {}, broken: {}, players: [] };
     G.game = G.seed;                  // feste Kennung der Partie; seed selbst ändert sich mit jedem Zufall
     G.players = heroes.map((h, i) => ({
       hero: h, name: i === 0 ? 'Du' : HEROES[h].name, q: i === 0 ? -2 : 2, r: 0, level: 1,
       damage: 0, cargo: { wood: 0, stone: 0 }, stock: { wood: 1, stone: 1 }, gold: 2, lore: 0, fame: 0,
-      cannons: 0, harpoons: h === 'rox' ? 2 : 1, towed: [], plots: 1, houses: 0, works: 0, labs: 0,
+      broken: { haus: 0, werk: 0, labor: 0 }, used: { shield: 0, gun: 0 }, cannons: 0, harpoons: h === 'rox' ? 2 : 1, towed: [], plots: 1, houses: 0, works: 0, labs: 0,
       sailors: [2, 3], clerks: [2], tracks: { militaer: 0, wirtschaft: 0, forschung: 0 },
       workers: [], passed: false,
       deeds: { harvest: 0, high: 0, low: 0, boards: 0, kills: 0 },
@@ -143,11 +143,84 @@
       : { q: p.q, r: p.r, level: int(G, 3), boss: false, name: pick(G, ['Ätherqualle', 'Sturmrochen', 'Rostharpyie']), power: 4 + int(G, 2), hp: 1 });
   }
 
+  /* ---------- Gebäude, Schäden, Abwehr ---------- */
+  const KINDS = ['haus', 'labor', 'werk'];                  // in dieser Reihenfolge trifft es
+  const COUNT = { haus: 'houses', labor: 'labs', werk: 'works' };
+  const CIVIC = ['handel', 'taverne', 'rat', 'denkmal'];
+  const SIDES = [0, 0, null, 1, 1, null];                   // welche Turmseite wem gehört (null: öffentliche Gebäude)
+  const intact = (P, kind) => P[COUNT[kind]] - P.broken[kind];
+  const works = (G, id) => !!G.built[id] && !G.broken[id];
+  const forceOf = (G, isl) => (G.round < 4 || isl.resist <= 2 ? 1 : isl.resist === 3 ? 2 : 3);
+
+  /* Ätherschild (heiles Labor, ab Forschung 2 doppelt) und Stadtgeschütz (Militärstufe, braucht den Regierungssitz):
+     Ladungen, die sich mit jedem Wind erneuern */
+  const shieldLeft = (P) => Math.max(0, (intact(P, 'labor') > 0 ? (P.tracks.forschung >= 2 ? 2 : 1) : 0) - P.used.shield);
+  const gunLeft = (G, P) => (works(G, 'rat') ? Math.max(0, P.tracks.militaer - P.used.gun) : 0);
+
+  /* Wie viel Wucht nach Geschütz und Schild übrig bleibt */
+  function defend(G, owner, force) {
+    const crew = owner === null ? [G.players[G.start], G.players[1 - G.start]] : [G.players[owner]];
+    for (const P of crew) {
+      const n = Math.min(force, gunLeft(G, P));
+      if (!n) continue;
+      P.used.gun += n; force -= n;
+      if (owner === null) G.flags[G.players.indexOf(P)]++;
+      log(G, `💥 Stadtgeschütz (${P.name}) nimmt dem Einschlag ${n} Wucht.`);
+    }
+    if (owner !== null) {
+      const n = Math.min(force, shieldLeft(G.players[owner]));
+      if (n) { G.players[owner].used.shield += n; force -= n; log(G, `🔮 Ätherschild (${G.players[owner].name}) fängt ${n} Wucht ab.`); }
+    }
+    return force;
+  }
+
+  /* Ein Einschlag beschädigt bis zu "force" Gebäude. Zerstört wird nur, wenn schon alles beschädigt war. */
+  function strike(G, owner, force) {
+    if (owner === null) {
+      const whole = CIVIC.filter((id) => works(G, id));
+      if (whole.length) {
+        for (const id of whole.slice(0, force)) { G.broken[id] = true; log(G, `🏚️ ${PUBLIC[id].name} ist beschädigt und fällt aus.`); }
+        return;
+      }
+      const id = CIVIC.find((x) => G.broken[x]);
+      if (id) { delete G.built[id]; delete G.broken[id]; log(G, `🔥 ${PUBLIC[id].name} ist zerstört.`); }
+      else log(G, '🏰 Die Stadt bebt.');
+      return;
+    }
+    const P = G.players[owner];
+    const whole = KINDS.flatMap((k) => Array(intact(P, k)).fill(k));
+    if (whole.length) {
+      for (const k of whole.slice(0, force)) { P.broken[k]++; log(G, `🏚️ ${P.name}: ${BUILDINGS[k].name} beschädigt.`); }
+      return;
+    }
+    const k = KINDS.find((x) => P.broken[x]);
+    if (k) { P.broken[k]--; P[COUNT[k]]--; P.plots++; log(G, `🔥 ${P.name}: ${BUILDINGS[k].name} ist zerstört, der Bauplatz bleibt.`); }
+    else if (P.plots > 0) { P.plots--; log(G, `🏰 ${P.name} verliert ein freies Bruchstück.`); }
+    else log(G, '🏰 Die Stadt bebt.');
+  }
+
+  /* Inseln, die beim nächsten Wind in die Stadt krachen */
+  const threats = (G) => forecast(G).hits.filter((h) => h.city && h.city.force > 0).map((h) => h.city);
+  const interceptable = (G, pi, wi) => {
+    const P = G.players[pi], value = P.workers[wi].ether;
+    return threats(G).filter((t) => {
+      const i = G.islands.find((x) => x.id === t.id);
+      return i && dist(i, P) === 1 && value + P.cannons >= t.force + 1;
+    }).map((t) => ({ ...t, ...(({ q, r, level }) => ({ q, r, level }))(G.islands.find((x) => x.id === t.id)) }));
+  };
+
+  /* Wie viele Gebäude eine Reparatur jetzt schaffen würde */
+  function repairable(G, pi, own) {
+    const P = G.players[pi];
+    const broken = own ? KINDS.reduce((s, k) => s + P.broken[k], 0) : CIVIC.filter((id) => G.broken[id]).length;
+    return { broken, n: Math.min(broken, 1 + intact(P, 'werk'), P.stock.wood + P.stock.stone) };
+  }
+
   function refreshWorkers(P) {
     const h = HEROES[P.hero];
-    P.workers = [{ kind: 'hero', city: h.city + P.works, ether: h.ether + P.works, used: false }];
-    P.sailors.forEach((v) => P.workers.push({ kind: 'sailor', ether: v + P.works, used: false }));
-    P.clerks.forEach((v) => P.workers.push({ kind: 'clerk', city: v + P.works, used: false }));
+    P.workers = [{ kind: 'hero', city: h.city + intact(P, 'werk'), ether: h.ether + intact(P, 'werk'), used: false }];
+    P.sailors.forEach((v) => P.workers.push({ kind: 'sailor', ether: v + intact(P, 'werk'), used: false }));
+    P.clerks.forEach((v) => P.workers.push({ kind: 'clerk', city: v + intact(P, 'werk'), used: false }));
     P.passed = false;
   }
 
@@ -166,6 +239,8 @@
 
   function damage(G, pi, n) {
     const P = G.players[pi];
+    const held = Math.min(n, shieldLeft(P));
+    if (held) { P.used.shield += held; n -= held; log(G, `🔮 Der Ätherschild von ${P.name} fängt ${held} Schaden ab.`); }
     for (let k = 0; k < n; k++) {
       P.damage++;
       while (cargoUsed(P) > HULL - P.damage && cargoUsed(P) > 0) {
@@ -182,14 +257,24 @@
     }
   }
 
-  /* Im Hafen: entladen, andocken, reparieren */
+  /* Im Hafen: entladen, andocken, reparieren. Jeder Schaden kostet 1 Material, je heile Werkstatt ist einer frei.
+     Mehr als 2 Schäden bleiben nie zurück (Notflickung). */
   function arrive(G, pi) {
     const P = G.players[pi];
     if (!inPort(P)) return;
     P.stock.wood += P.cargo.wood; P.stock.stone += P.cargo.stone;
     P.cargo = { wood: 0, stone: 0 };
     dock(G, P);
-    P.damage = 0;
+    if (P.damage) repairShip(G, P);
+  }
+
+  function repairShip(G, P) {
+    const free = Math.min(P.damage, intact(P, 'werk'));
+    const paid = Math.min(P.damage - free, P.stock.wood + P.stock.stone);
+    for (let k = 0; k < paid; k++) P.stock[P.stock.wood >= P.stock.stone ? 'wood' : 'stone']--;
+    const before = P.damage;
+    P.damage = Math.min(2, before - free - paid);
+    if (P.damage < before) log(G, `🔧 ${P.name}: Schiff repariert (${before - P.damage} Schaden${paid ? `, ${paid} Material` : ', kostenlos'}).`);
   }
 
   /* Geschleppte Bruchstücke werden zu Bauplätzen */
@@ -223,14 +308,16 @@
       Object.assign(isl, freshIsland(G, p || isl, isl.level));
       return;
     }
-    if (isCity(dest)) {
+    if (isCity(dest)) {                                 // Einschlag: die Insel zerbricht an der Stadt
+      const owner = SIDES[DIRS.findIndex((d) => d[0] === dest.q && d[1] === dest.r)];
+      const force = forceOf(G, isl);
       hit(G, isl, dest, ['i' + isl.id, 'city']);
-      const P = G.players[G.start];
-      if (!isl.shook) {
-        isl.shook = true;
-        if (P.plots > 0) { P.plots--; log(G, `🏰 Eine Insel kracht gegen den Turm! ${P.name} verliert ein freies Bruchstück.`); }
-        else log(G, '🏰 Eine Insel kracht gegen den Turm. Die Stadt bebt.');
-      }
+      G.hits[G.hits.length - 1].city = { id: isl.id, force, owner };
+      log(G, `☄️ Eine Insel (Wucht ${force}) kracht ${owner === null ? 'in die öffentlichen Gebäude' : 'in ein Wohnviertel (' + G.players[owner].name + ')'}!`);
+      G.islands.splice(G.islands.indexOf(isl), 1);
+      const rest = defend(G, owner, force);
+      G.hits[G.hits.length - 1].city.force = rest;
+      if (rest) strike(G, owner, rest);
       return;
     }
     const other = islandAt(G, dest);
@@ -258,18 +345,20 @@
     const { dir, moves, name } = G.wind;
     log(G, `💨 ${name}: Wind nach ${DIR_NAMES[dir]}.`);
     G.hits = [];
+    G.players.forEach((P) => { P.used = { shield: 0, gun: 0 }; });
     const along = (p) => { const [dq, dr] = DIRS[dir]; return (p.q + p.r / 2) * (dq + dr / 2) + 0.75 * p.r * dr; };
     for (let s = 0; s < 2; s++) {
       const movers = G.islands.filter((i) => moves[i.level] > s).sort((a, b) => along(b) - along(a));
-      movers.forEach((i) => pushIsland(G, i, dir, 0));
+      movers.forEach((i) => { if (G.islands.includes(i)) pushIsland(G, i, dir, 0); });
     }
-    G.islands.forEach((i) => delete i.shook);
   }
 
   /* Exakte Vorschau des nächsten Windes auf einer Kopie */
   function forecast(G) {
     const C = JSON.parse(JSON.stringify(G));
+    C.round++;                                          // der Wind weht zu Beginn der nächsten Runde
     applyWind(C);
+    C.round--;
     return C;
   }
 
@@ -349,14 +438,14 @@
       const b = beastAt(G, t);
       const base = value + P.cannons + (P.level > b.level ? 1 : 0);
       const chance = mine.filter((s) => base + s >= b.power).length / mine.length;
-      return { chance, base, foe: b.power, name: b.name, hp: b.hp, fame: b.boss ? 10 : 3, lore: b.boss ? 2 : 1, gold: 1, dmg: b.boss ? 2 : 1 };
+      return { chance, base, foe: b.power, name: b.name, hp: b.hp, fame: b.boss ? 10 : 3, lore: b.boss ? 2 : 1, gold: 1, dmg: Math.max(0, (b.boss ? 2 : 1) - shieldLeft(P)) };
     }
     const O = G.players[t.index], theirs = fateSums(O.hero);
     const base = value + P.cannons + (P.level > O.level ? 1 : 0);
     const foe = 2 + O.cannons + (O.level > P.level ? 1 : 0);
     let wins = 0;
     for (const a of mine) for (const d of theirs) if (base + a > foe + d) wins++;
-    return { chance: wins / (mine.length * theirs.length), base, foe, name: O.name, fame: 1, dmg: 1 };
+    return { chance: wins / (mine.length * theirs.length), base, foe, name: O.name, fame: 1, dmg: Math.max(0, 1 - shieldLeft(P)) };
   }
 
   function fight(G, pi, t, value) {
@@ -451,6 +540,11 @@
       add('build:' + id, `${b.name} bauen`, `${c.wood} Holz, ${c.stone} Stein${c.lore ? ', 1 Wissen' : ''} · ${b.text}`,
         P.plots > 0 && canPay(P.stock, c) && P.lore >= c.lore && !(id === 'werk' && P.works >= 2));
     }
+    for (const own of [true, false]) {
+      const { broken, n } = repairable(G, pi, own);
+      if (broken) add('repair:' + (own ? 'own' : 'city'), own ? 'Eigenes Viertel reparieren' : 'Öffentliche Gebäude reparieren',
+        `${Math.max(1, n)} von ${broken} beschädigt · je 1 Holz oder Stein${own ? '' : ' · je 1 Fähnchen'}`, n > 0);
+    }
     G.orders.forEach((o, i) => add('order:' + i, `Liefern: ${o.name}`,
       `${o.wood} Holz, ${o.stone} Stein → ${o.fame} Ruf, ${o.gold} Gold, 1 Fähnchen`, canPay(P.stock, o)));
     for (const [id, b] of Object.entries(PUBLIC)) {
@@ -458,16 +552,16 @@
       add('public:' + id, `${b.name} errichten`,
         `Lagerhaus: ${b.wood} Holz, ${b.stone} Stein → ${b.fame} Ruf je Bauherr und Fähnchen · ${b.text}`, canPay(G.warehouse, b));
     }
-    if (G.built.handel) {
+    if (works(G, 'handel')) {
       add('cannon', 'Kanone kaufen', '3 Gold → Kampfkraft +1', P.gold >= 3 && P.cannons < 3);
       if (P.harpoons < 2) add('harpoon', 'Zweite Harpune kaufen', '4 Gold → zwei Bruchstücke gleichzeitig schleppen', P.gold >= 4);
       add('market', 'Schwarzmarkt', '2 Ressourcen → 2 Gold', P.stock.wood + P.stock.stone >= 2);
       add('steal', 'Korruption', '1 Gold → 2 Ressourcen aus dem Lagerhaus, −1 Ruf', P.gold >= 1 && G.warehouse.wood + G.warehouse.stone >= 2);
     }
-    if (G.built.taverne) add('hire', 'Matrosen anheuern', `${Math.max(2, 6 - value)} Gold, braucht ein Wohnhaus`,
-      P.gold >= Math.max(2, 6 - value) && P.sailors.length < 2 + P.houses);
-    if (G.built.rat) for (const [id, name] of Object.entries(TRACKS))
-      add('track:' + id, `Einfluss: ${name}`, `Stufe ${P.tracks[id]} → ${P.tracks[id] + 1} für 2 Gold oder 1 Wissen`,
+    if (works(G, 'taverne')) add('hire', 'Matrosen anheuern', `${Math.max(2, 6 - value)} Gold, braucht ein Wohnhaus`,
+      P.gold >= Math.max(2, 6 - value) && P.sailors.length < 2 + intact(P, 'haus'));
+    if (works(G, 'rat')) for (const [id, name] of Object.entries(TRACKS))
+      add('track:' + id, `Einfluss: ${name}`, `Stufe ${P.tracks[id]} → ${P.tracks[id] + 1} für 2 Gold oder 1 Wissen${id === 'militaer' ? ' · Stadtgeschütz +1' : id === 'forschung' ? ' · ab Stufe 2 doppelter Ätherschild' : ''}`,
         P.tracks[id] < 3 && (P.gold >= 2 || P.lore >= 1));
     return out;
   }
@@ -476,7 +570,15 @@
     const P = G.players[pi];
     const [kind, arg] = id.split(':');
     const take = (from, to) => { const k = from.wood >= from.stone ? 'wood' : 'stone'; from[k]--; if (to) to[k]++; };
-    if (kind === 'build') {
+    if (kind === 'repair') {
+      const own = arg === 'own';
+      let { n } = repairable(G, pi, own);
+      for (let k = 0; k < n; k++) P.stock[P.stock.wood >= P.stock.stone ? 'wood' : 'stone']--;
+      if (!own) G.flags[pi] += n;
+      log(G, `🛠️ ${P.name}: ${n} ${own ? 'Gebäude im eigenen Viertel' : 'öffentliche Gebäude'} repariert.`);
+      if (own) for (const k of ['werk', 'labor', 'haus']) { const m = Math.min(n, P.broken[k]); P.broken[k] -= m; n -= m; }
+      else for (const id of CIVIC) if (n > 0 && G.broken[id]) { delete G.broken[id]; n--; }
+    } else if (kind === 'build') {
       const c = buildCost(P, arg, value);
       P.stock.wood -= c.wood; P.stock.stone -= c.stone; P.lore -= c.lore; P.plots--;
       if (arg === 'haus') { P.houses++; P.fame += 2; P.clerks.push(1); }
@@ -513,11 +615,11 @@
 
   /* ---------- Zugfolge ---------- */
   // Womit die Einflussstufen in der Endwertung malgenommen werden
-  const factors = (P) => ({ militaer: P.cannons + 1, wirtschaft: Math.min(Math.floor(P.gold / 2), 5), forschung: P.labs * 3 + P.lore });
+  const factors = (P) => ({ militaer: P.cannons + 1, wirtschaft: Math.min(Math.floor(P.gold / 2), 5), forschung: intact(P, 'labor') * 3 + P.lore });
 
   function score(P) {
     const t = P.tracks, f = factors(P);
-    const parts = { Ruf: P.fame, Wohnhäuser: 2 * P.houses, Militär: t.militaer * f.militaer,
+    const parts = { Ruf: P.fame, Wohnhäuser: 2 * intact(P, 'haus'), Militär: t.militaer * f.militaer,
       Wirtschaft: t.wirtschaft * f.wirtschaft, Forschung: t.forschung * f.forschung };
     return { parts, total: Object.values(parts).reduce((a, b) => a + b, 0) };
   }
@@ -534,7 +636,7 @@
   }
 
   function endRound(G) {
-    const goal = G.built.denkmal && G.players.some((P) => P.fame >= FAME_GOAL);
+    const goal = works(G, 'denkmal') && G.players.some((P) => P.fame >= FAME_GOAL);
     if (goal || G.round >= MAX_ROUND) {
       G.over = true;
       log(G, goal ? '🏁 Das Denkmal steht. Die Stadt wählt den Vorsitz.' : '🏁 Die Zeit ist um. Die Stadt wählt den Vorsitz.');
@@ -547,7 +649,7 @@
     G.preWind = JSON.parse(JSON.stringify(G));             // Stand vor dem Wind, nur für die Darstellung
     applyWind(G);
     G.wind = drawWind(G);
-    G.players.forEach((P, i) => { P.gold += P.labs; arrive(G, i); refreshWorkers(P); });
+    G.players.forEach((P, i) => { P.gold += intact(P, 'labor'); arrive(G, i); refreshWorkers(P); });
     // Die Welt wächst nach: kahle Ränder werden neu besiedelt
     const green = G.islands.filter((x) => !x.barren).length;
     for (const isl of G.islands.filter((x) => x.barren && dist(x, CENTER) >= 4).slice(0, Math.max(0, 7 - green))) isl.barren = false;
@@ -591,6 +693,12 @@
       G.islands.splice(G.islands.indexOf(isl), 1);
       log(G, `🪝 ${P.name} entert ein Bruchstück und nimmt es in Schlepp.`);
       if (inPort(P)) dock(G, P);                          // schon im Hafen: sofort andocken
+    } else if (a.type === 'intercept') {
+      const t = interceptable(G, pi, a.worker).find((i) => i.q === a.q && i.r === a.r);
+      if (!t) return false;
+      G.islands.splice(G.islands.findIndex((i) => i.id === t.id), 1);
+      G.flags[pi]++;
+      log(G, `🛡️ ${P.name}: Insel (Wucht ${t.force}) vor der Stadt abgefangen, +1 Fähnchen.`);
     } else if (a.type === 'fight') {
       const t = targets(G, pi).find((x) => x.q === a.q && x.r === a.r);
       if (!t) return false;
@@ -614,7 +722,7 @@
 
   const api = { R, HULL, MAX_ROUND, FAME_GOAL, DIRS, DIR_NAMES, LEVELS, HEROES, EVENTS, BUILDINGS, PUBLIC, TRACKS, ALL,
     dist, isCity, inPort, inBoard, newGame, act, odds, resolve, forecast, reachable, harvestable, boardable, targets,
-    workersFor, cityOptions, cargoUsed, cargoFree, score, factors };
+    workersFor, cityOptions, cargoUsed, cargoFree, score, factors, intact, works, threats, interceptable, repairable, shieldLeft, gunLeft, SIDES };
   root.Aether = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

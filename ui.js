@@ -20,6 +20,7 @@
     if (mode === 'fly') return landings();
     if (mode === 'harvest') return A.cargoFree(G.players[0]) ? A.harvestable(G, 0) : [];
     if (mode === 'board') return A.boardable(G, 0, sel);
+    if (mode === 'intercept') return A.interceptable(G, 0, sel);
     return A.targets(G, 0).map((t) => ({ ...t, level: t.type === 'ship' ? G.players[t.index].level : G.beasts.find((b) => b.q === t.q && b.r === t.r).level }));
   }
 
@@ -203,13 +204,15 @@
     if (!list.length) return `<div class="warn">${{
       harvest: A.cargoFree(P) ? 'Keine bewachsene Insel direkt neben dir auf deiner Ebene. Erst hinfliegen.' : 'Der Frachtraum ist voll. Flieg in den Hafen.',
       board: 'Hier gibt es nichts zu entern: kahle Insel nebenan, freie Harpune und genug Stärke nötig.',
-      fight: 'Kein Gegner direkt neben dir.' }[mode]}</div>`;
+      fight: 'Kein Gegner direkt neben dir.',
+      intercept: 'Nichts abzufangen: Die Insel muss beim nächsten Wind die Stadt treffen, neben dir liegen, und Arbeiterwert + Kanonen müssen Wucht + 1 erreichen.' }[mode]}</div>`;
     return list.map((t) => {
       const d = [t.q - P.q, t.r - P.r];
       const where = A.DIR_NAMES[A.DIRS.findIndex((x) => x[0] === d[0] && x[1] === d[1])];
       const isl = G.islands.find((i) => i.q === t.q && i.r === t.r);
       const what = mode === 'harvest' ? `${isl.type === 'wood' ? 'Waldinsel' : 'Felsinsel'} abernten`
         : mode === 'board' ? 'Bruchstück entern'
+        : mode === 'intercept' ? `Insel abfangen (Wucht ${t.force}, ${t.owner === null ? 'zielt auf die Stadtgebäude' : t.owner === 0 ? 'zielt auf dein Viertel' : 'zielt auf das Viertel von ' + G.players[1].name})`
         : `${t.type === 'ship' ? G.players[t.index].name : G.beasts.find((b) => b.q === t.q && b.r === t.r).name} angreifen`;
       let odds = '';
       if (mode === 'fight') {
@@ -238,8 +241,8 @@
     const ether = sel !== null && A.workersFor(G, 0, 'ether').includes(sel);
     const city = sel !== null && A.workersFor(G, 0, 'city').includes(sel);
     if (ether) {
-      const counts = { harvest: A.cargoFree(P) ? A.harvestable(G, 0).length : 0, board: A.boardable(G, 0, sel).length, fight: A.targets(G, 0).length };
-      html += '<div class="workers">' + [['fly', '✈ Fliegen'], ['harvest', '🌿 Ernten'], ['board', '🪝 Entern'], ['fight', '⚔ Kämpfen']]
+      const counts = { harvest: A.cargoFree(P) ? A.harvestable(G, 0).length : 0, board: A.boardable(G, 0, sel).length, fight: A.targets(G, 0).length, intercept: A.interceptable(G, 0, sel).length };
+      html += '<div class="workers">' + [['fly', '✈ Fliegen'], ['harvest', '🌿 Ernten'], ['board', '🪝 Entern'], ['fight', '⚔ Kämpfen'], ['intercept', '🛡 Abfangen']]
         .map(([m, t]) => `<button data-m="${m}" class="${mode === m ? 'on' : ''}">${t}${m === 'fly' ? '' : ` (${counts[m]})`}</button>`).join('') + '</div>';
       if (mode !== 'fly') html += targetButtons(P);
     }
@@ -255,10 +258,11 @@
   function hint() {
     if (!human() || sel === null) return '';
     if (!A.workersFor(G, 0, 'ether').includes(sel)) return 'Wähle rechts eine Stadtaktion.';
-    return { fly: `Zielebene: ${forced === null ? 'automatisch' : A.LEVELS[forced]} (Taste T wechselt). Klick auf ein Feld, eine Insel oder eine Bestie: Das Geisterschiff zeigt, wo du landest. Über deinem Schiff siehst du die Reichweite. Der goldene Ring um den Turm ist der Hafen: dort wird entladen und repariert.`,
+    return { fly: `Zielebene: ${forced === null ? 'automatisch' : A.LEVELS[forced]} (Taste T wechselt). Klick auf ein Feld, eine Insel oder eine Bestie: Das Geisterschiff zeigt, wo du landest. Über deinem Schiff siehst du die Reichweite. Der goldene Ring um den Turm ist der Hafen: dort wird entladen und repariert (1 Material je Schaden).`,
       harvest: 'Ernten: bewachsene Insel direkt neben dir auf derselben Ebene.',
       board: 'Entern: kahle Insel neben dir, Arbeiterwert mindestens so hoch wie ihr Widerstand ⬡.',
-      fight: 'Kämpfen: Bestie oder Rivalenschiff auf einem Nachbarfeld.' }[mode];
+      fight: 'Kämpfen: Bestie oder Rivalenschiff auf einem Nachbarfeld.',
+      intercept: 'Abfangen: eine Insel neben dir zerschießen, die sonst beim nächsten Wind die Stadt trifft. Bringt 1 Fähnchen.' }[mode];
   }
 
   /* Einblendungen über dem Spielfeld: immer nur eine, nacheinander. Klick darauf überspringt die Wartezeit. */
@@ -376,7 +380,7 @@
   function render() {
     $('round').innerHTML = `Runde <b>${G.round}</b>/${A.MAX_ROUND} · Ziel: Denkmal und ${A.FAME_GOAL} Ruf`;
     $('wind').innerHTML = `💨 Nächster Wind: <b>${G.wind.name}</b> nach <b>${A.DIR_NAMES[G.wind.dir]}</b> <span class="dim">(Oben ${G.wind.moves[2]} · Mitte ${G.wind.moves[1]} · Unten ${G.wind.moves[0]})</span>`;
-    const built = Object.entries(A.PUBLIC).map(([id, b]) => `<div class="${G.built[id] ? '' : 'dim'}">${G.built[id] ? '✅' : '🏚️'} ${b.name}${G.built[id] ? '' : ` (${b.wood}/${b.stone})`}</div>`).join('');
+    const built = Object.entries(A.PUBLIC).map(([id, b]) => `<div class="${A.works(G, id) ? '' : 'dim'}">${G.broken[id] ? '⚠️' : G.built[id] ? '✅' : '🏚️'} ${b.name}${G.broken[id] ? ' (beschädigt)' : G.built[id] ? '' : ` (${b.wood}/${b.stone})`}</div>`).join('');
     $('left').innerHTML = Card.small(G, 0, !acting, shown) + Card.small(G, 1, acting) +
       questCard() +
       `<div class="card"><h3>Stadt</h3><div>Lagerhaus: 🌲${G.warehouse.wood} ⛰️${G.warehouse.stone}</div>${built}</div>`;
@@ -535,7 +539,7 @@
     if (b) return `${b.name}, Stärke ${b.power}\nEbene: ${A.LEVELS[b.level]}`;
     const s = G.players.find(same);
     if (s) return `Schiff: ${s.name}\nEbene: ${A.LEVELS[s.level]}`;
-    return A.inPort(p) ? 'Hafen: entladen und reparieren' : '';
+    return A.inPort(p) ? 'Hafen: entladen und reparieren (1 Material je Schaden)' : '';
   }
 
   function oddsTip(p) {
@@ -664,6 +668,9 @@
     <p><b>Kamera:</b> nur mit der rechten Maustaste: Ziehen dreht, Umschalt + Ziehen verschiebt, das Mausrad zoomt. Die Ebenen haben Farben: <b style="color:#ff9f43">Unten</b>, <b style="color:#3fe0ff">Mitte</b>, <b style="color:#ff7ad9">Oben</b>.</p>
     <p><b>Stadt:</b> Klick auf den Turm oder die Felder darum. Die Bewohner stehen vor ihren Gebäuden und haben Geschichten und Aufgaben (angenommene Aufgaben – goldener Ring: läuft, grüner Ring: bereit zum Abgeben). Ansprechen kannst du sie, wenn dein Schiff im Hafen liegt. Annehmen und Zuhören kostet keinen Arbeiter.</p>
     <p>Die Pfeile zeigen, wohin der Wind die Inseln am Rundenende treibt. Rammen sie dein Schiff, gibt es Schaden. In Runde 7 erwacht der Schlundwyrm.</p>
+    <p><b>Einschläge:</b> Eine Insel, die in die Stadt treibt, zerbricht dort und beschädigt so viele Gebäude, wie ihre Wucht angibt (Widerstand 1–2: 1, 3: 2, 4: 3; bis Runde 3 immer 1). Je nach Turmseite trifft es dein Viertel, das des Rivalen oder die öffentlichen Gebäude. Beschädigte Gebäude wirken und zählen nicht; ein Treffer auf ein Viertel, in dem schon alles beschädigt ist, zerstört eines. <b>Abfangen</b> mit dem Schiff verhindert den Einschlag (Arbeiterwert + Kanonen mindestens Wucht + 1). <b>Reparieren</b> ist eine Stadtaktion: je Gebäude 1 Holz oder Stein, mit jeder heilen Werkstatt eines mehr. Abfangen und öffentliche Reparatur bringen Fähnchen.</p>
+    <p><b>Schiff reparieren</b> geschieht im Hafen von selbst und kostet 1 Material je Schaden; jede heile Werkstatt macht einen kostenlos. Ohne Material bleiben höchstens 2 Schäden.</p>
+    <p><b>Ätherschild:</b> Mit einem heilen Labor fängt er 1 Schaden am Schiff oder 1 Wucht gegen dein Viertel ab (ab Forschung Stufe 2: zwei). <b>Stadtgeschütz:</b> Steht der Regierungssitz, senkt deine Militärstufe die Wucht gegen dein Viertel oder die öffentlichen Gebäude. Beide laden sich mit jedem Wind neu. Beschädigte Gebäude geben keinen Bonus, bis sie repariert sind.</p>
     <p>Ende: Kriegsdenkmal steht und jemand hat ${A.FAME_GOAL} Ruf, spätestens nach Runde ${A.MAX_ROUND}.</p>`;
 
   function start() {
