@@ -108,3 +108,92 @@ header > #wind { padding: 3px 14px; line-height: 1.15; text-align: center; }
 @media (max-width: 1500px) { header { column-gap: 8px; } h1 { font-size: 30px; } h1 small { font-size: 13px; } header button { padding: 4px 9px; } }
 /* Ab mittlerer Breite entfällt das Ziel im Rundenschild (steht im Lagebericht), damit die Knöpfe nicht umbrechen */
 @media (max-width: 1700px) { #round .goal { display: none; } }
+
+/* Charakterkarte: Plätze als eingelassene Fassungen; leere zeigen blass, was hineingehört */
+.sheet h4 { display: flex; align-items: center; gap: 8px; margin: 14px 0 8px; font-size: 16px; }
+.sheet h4::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, var(--brass), #0000); }
+.sheet .stat { padding: 6px 4px; border-color: var(--brass); background: var(--slate); box-shadow: inset 0 0 14px #0008; }
+.sheet .stat b { font-size: 24px; }
+.sheet .slot { position: relative; gap: 3px; border-radius: 10px; transition: transform .12s, box-shadow .12s; }
+.sheet .slot span { font-size: 26px; }
+.sheet .slot small { font-size: 12px; }
+.sheet .slot:hover { transform: translateY(-2px); }
+.sheet .slot.full { background: radial-gradient(circle at 50% 30%, #4a5873, #1c2333 75%); border: 1px solid #c99a4e; box-shadow: inset 0 1px #dce8ff40, 0 4px 10px #0009; }
+.sheet .slot.open, .sheet .slot.locked { background: #0b0f1ab8; box-shadow: inset 0 4px 10px #000c, 0 1px #cfe0ff1f; }
+.sheet .slot.open { border: 1px solid #52cfdd99; }
+.sheet .slot.locked { border: 1px solid #3a4256; color: var(--dim); }
+.sheet .slot.open span { opacity: .5; }
+.sheet .slot.locked span { opacity: .28; filter: grayscale(1); }
+.sheet .slot.open::after { content: '+'; position: absolute; right: -5px; top: -5px; width: 17px; height: 17px; border-radius: 50%; background: var(--glow); color: #04222a; font: 700 15px/16px system-ui; box-shadow: 0 0 8px #52e0ee99; }
+.sheet .slot.broken { background: #4a1f22; border-color: #ff6b5e; }
+.sheet .slot.used { opacity: .5; filter: saturate(.4); }
+.sheet .slot.on { outline: 2px solid #8ff0f5; outline-offset: 2px; box-shadow: 0 0 14px #52e0ee88; }
+.cannon { display: inline-block; width: 1.5em; height: 1.05em; vertical-align: middle; }
+
+/* Personal als runde Marken wie in der Leiste unten */
+.sheet .slots.personal { gap: 10px 8px; }
+.sheet .personal .slot { width: 76px; height: 76px; border-radius: 50%; }
+.sheet .personal .slot span { font-size: 23px; }
+.sheet .personal .slot small { font-size: 10.5px; }
+.sheet .val { position: absolute; left: 50%; bottom: -8px; transform: translateX(-50%); min-width: 26px; padding: 0 6px; border: 1px solid #c99a4e; border-radius: 10px; background: #0d111c; font: 700 12px/17px var(--serif); color: var(--gold); white-space: nowrap; }
+.sheet .slots.einfluss .slot { width: 96px; height: 80px; }
+.sheet .pips { display: flex; justify-content: center; gap: 4px; margin-top: 4px; }
+.sheet .pips b { width: 16px; height: 5px; border-radius: 3px; background: #05070d; box-shadow: inset 0 0 0 1px #5d6678; }
+.sheet .pips b.on { background: var(--glow); box-shadow: 0 0 7px #52e0ee; }
+
+/* Schiff: Hülle, Messingreling, gewölbter Rumpf mit Planken und Bullaugen */
+.sheet .balloon { margin-bottom: -4px; position: relative; z-index: 1; filter: drop-shadow(0 6px 8px #0008); }
+.sheet .ship small { font: 700 12px var(--caps); letter-spacing: .06em; color: #ffe9c4; text-shadow: 0 1px 3px #000; }
+.sheet .hull { position: relative; padding: 10px 14px 34px; border: 0; border-radius: 10px 10px 46% 46% / 10px 10px 90px 90px;
+  background: radial-gradient(120% 90% at 50% 0, #0000 40%, #000a), repeating-linear-gradient(#8a5a36 0 15px, #a26c41 15px 16px, #3d2415 16px 18px);
+  box-shadow: inset 0 0 0 2px #2a170c, 0 10px 18px #0009; }
+.sheet .hull::before { content: ''; position: absolute; left: -6px; right: -6px; top: -5px; height: 9px; border-radius: 5px; background: linear-gradient(#ffe2a0, #c99a4e 40%, #6d4c1f); box-shadow: 0 3px 6px #000a; }
+.sheet .hull::after { content: ''; position: absolute; left: 30%; right: 30%; bottom: 9px; height: 14px; background: radial-gradient(circle, #9ff6ff 0 2.5px, #1c6f7d 4px, #c99a4e 5px 6.5px, #0000 7px) 0 0 / 33.33% 100%; }
+.sheet .ports { margin-top: 10px; }
+.sheet .ports .slot { width: 66px; height: 66px; border-width: 3px; border-color: #7a6238; }
+.sheet .ports .slot.open { border-color: #52cfdd99; }
+.sheet .ports .slot.full { border-color: #c99a4e; }
+@media (prefers-reduced-motion: reduce) { .sheet .slot { transition: none; } .sheet .slot:hover { transform: none; } }
+.sheet .ports .slot { border-radius: 50%; }
+.sheet .legend i.full { background: #4a5873; border: 1px solid #c99a4e; }
+.sheet .legend i.open { border: 1px solid #52cfdd; }
+.sheet .legend i.locked { border: 1px solid #3a4256; }
+
+/* Erklärung als Sprechblase am Platz; die Karte selbst wird dadurch nicht länger */
+.sheet { position: relative; }
+.sheet .explain { position: absolute; bottom: auto; z-index: 3; width: min(320px, 90%); min-height: 0; margin: 0; padding: 10px 14px; pointer-events: none; background: var(--plate); border: 1px solid #52cfdd; border-radius: 10px; box-shadow: 0 10px 28px #000d, 0 0 14px #52e0ee55; }
+.sheet .explain[hidden] { display: none; }
+.sheet .explain h4 { margin: 0 0 4px; }
+.sheet .explain h4::after { display: none; }
+.sheet .head > .stats { margin-right: 40px; }
+.sheet .x { position: absolute; top: -6px; right: -8px; width: 32px; height: 32px; padding: 0; border-radius: 50%; font: 16px/1 system-ui; }
+/* Niedrige Fenster: Kopf und Schiff kleiner, engere Abstände */
+@media (max-height: 800px) {
+  dialog.wide { max-height: 96vh; padding: 12px 20px; }
+  .sheet .head .face { width: 68px; height: 68px; }
+  .sheet .head p { margin: 2px 0 0; }
+  .sheet h4 { margin: 8px 0 5px; }
+  .sheet .stats { margin: 0; }
+  .sheet .balloon { width: 80%; margin-inline: auto; }
+  .sheet .hull { padding: 6px 14px 24px; }
+  .sheet .hull .slot { height: 46px; }
+  .sheet .ports { margin-top: 4px; }
+  .sheet .ports .slot { width: 54px; height: 54px; }
+  .sheet .personal .slot { width: 68px; height: 68px; }
+  .sheet .slots.einfluss .slot { height: 68px; }
+}
+
+/* Regeln als Kapitel zum Aufklappen: immer nur eines offen */
+dialog.rules h2 { margin-bottom: 6px; }
+dialog.rules summary { cursor: pointer; padding: 6px 0; font: 700 16px var(--caps); color: var(--gold); border-bottom: 1px solid #9c7d4655; }
+dialog.rules details[open] summary { color: #8ff0f5; }
+dialog.rules details p { margin: 6px 0; }
+/* Niedrige Fenster: Lagebericht und Regeln rücken zusammen */
+@media (max-height: 800px) {
+  dialog.report, dialog.rules { max-height: 96vh; width: min(760px, 94vw); max-width: 94vw; padding: 14px 30px; }
+  dialog.report h2, dialog.rules h2 { margin-top: 0; }
+  dialog.report h4 { margin: 8px 0 2px; }
+  dialog.report p, dialog.report ul { margin: 2px 0; }
+  dialog.report button, dialog.rules button { margin-top: 8px; }
+  dialog.rules summary { padding: 4px 0; }
+}

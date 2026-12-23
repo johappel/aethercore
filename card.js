@@ -120,7 +120,24 @@
     neu: '<path d="M24 17h5v7h7v5h-7v7h-5v-7h-7v-5h7z" fill="#a49cc8"/>',
   };
   const plate = (kind) => `<svg viewBox="0 0 52 54" aria-hidden="true">${kind === 'neu' ? '' : '<path d="M4 38l8 13h28l8-13z" fill="#6b4f3a"/>'}<path class="rim" d="M2 38l10-7h28l10 7-10 7H12z"/>${ART[kind]}</svg>`;
-  const balloon = `<svg class="balloon" viewBox="0 0 320 92" aria-hidden="true"><path d="M50 66 40 92M110 76l-6 16M210 76l6 16M270 66l10 26" stroke="#b59a6c" stroke-width="2"/><ellipse cx="160" cy="40" rx="140" ry="38" fill="var(--cloth)"/><path d="M76 10c-12 20-12 40 0 60M160 2v76M244 10c12 20 12 40 0 60" stroke="#c99a4e" stroke-width="4" fill="none"/><path d="M22 40h276" stroke="#c99a4e" stroke-width="2"/><circle cx="160" cy="40" r="13" fill="#2fe08a" stroke="#c99a4e" stroke-width="4"/></svg>`;
+  /* Luftschiff von der Seite: Hülle mit Bahnen, Leitwerk, Propeller und Ätherkern, darunter die Takelage */
+  const balloon = `<svg class="balloon" viewBox="0 0 340 118" aria-hidden="true">
+    <defs>
+      <radialGradient id="shade" cx=".42" cy=".22" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".38"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".55"/></radialGradient>
+      <radialGradient id="core"><stop offset="0" stop-color="#eaffff"/><stop offset=".45" stop-color="#5ff0d0"/><stop offset="1" stop-color="#0f7f72"/></radialGradient>
+    </defs>
+    <path d="M70 82 52 118M122 93l-10 25M218 93l10 25M270 82l18 36M122 93l24 25M218 93l-24 25" stroke="#8d7a58" stroke-width="1.6" fill="none"/>
+    <path d="M44 30 8 10q-6 22 8 40zM44 64 8 86q-6-22 8-40z" fill="var(--cloth)" stroke="#c99a4e" stroke-width="2"/>
+    <path id="hulltop" d="M22 48C40 14 104 3 176 3s132 20 156 45c-24 27-84 47-156 47S40 82 22 48z" fill="var(--cloth)"/>
+    <path d="M22 48C40 14 104 3 176 3s132 20 156 45c-24 27-84 47-156 47S40 82 22 48z" fill="url(#shade)" stroke="#000a" stroke-width="1.5"/>
+    <g fill="none" stroke="#000" stroke-opacity=".25" stroke-width="1.5"><path d="M26 40q150-24 303 5M28 60q148 26 299-7"/></g>
+    <g fill="none" stroke="#c99a4e" stroke-width="3.5"><path d="M84 11q-20 37 0 75M176 3v92M268 14q20 34 0 68"/></g>
+    <path d="M312 30q22 18 20 18t-20 20q10-20 0-38z" fill="#c99a4e"/>
+    <g stroke="#c99a4e" stroke-width="3" fill="#d9c59a"><path d="M14 48H4"/><ellipse cx="4" cy="36" rx="3" ry="12"/><ellipse cx="4" cy="60" rx="3" ry="12"/></g>
+    <circle cx="176" cy="48" r="20" fill="#1b2130" stroke="#c99a4e" stroke-width="4"/><circle cx="176" cy="48" r="12" fill="url(#core)"/>
+    <g fill="#e8c985"><circle cx="176" cy="31" r="1.8"/><circle cx="176" cy="65" r="1.8"/><circle cx="159" cy="48" r="1.8"/><circle cx="193" cy="48" r="1.8"/></g>
+  </svg>`;
+  const CANNON = '<svg class="cannon" viewBox="0 0 40 28" aria-hidden="true"><path d="M5 9 32 4q5 4 1 11L8 18q-7-3-3-9z" fill="#8b93a6" stroke="#0d111c"/><path d="M29 4.5l6-1q3 6 0 12l-6 .8zM12 8l3-.5 1 9.800-3 .4z" fill="#c99a4e"/><circle cx="14" cy="21" r="6" fill="#6b4a2e" stroke="#c99a4e" stroke-width="2"/><circle cx="14" cy="21" r="1.800" fill="#c99a4e"/></svg>';
 
   const stat = (icon, value, label, key) => `<div class="stat" data-stat="${key}" title="${label}"><span>${icon}</span><b>${value}</b><small>${label}</small></div>`;
   const stats = (P) => `<div class="stats">${stat('⭐', P.fame, 'Ruf', 'fame')}${stat('🪙', P.gold, 'Gold', 'gold')}${stat('📘', P.lore, 'Wissen', 'lore')}</div>`;
@@ -157,7 +174,7 @@
       return `<button class="slot ${state}" data-info="${id}" title="${title}"><span>${icon}</span><small>${label}</small></button>`;
     };
     const has = (ok, text) => ({ ok: !!ok, text });
-    const group = (title, slots, note) => `<h4>${title}${note ? ` <span class="dim">${note}</span>` : ''}</h4><div class="slots">${slots.join('')}</div>`;
+    const group = (title, slots, note) => `<h4>${title}${note ? ` <span class="dim">${note}</span>` : ''}</h4><div class="slots ${title.split(' ')[1].toLowerCase()}">${slots.join('')}</div>`;
 
     /* Schiff */
     const cargo = hold(P).map((x) => {
@@ -165,18 +182,18 @@
         `Jeder Schaden kostet einen Frachtplatz. Ab ${A.HULL - 1} Schaden stürzt das Schiff ab.`, [has(A.inPort(P), 'In den Hafen fliegen: 1 Material je Schaden, je Werkstatt einer frei')]);
       if (x) return slot('full', x, x === '🌲' ? 'Holz' : 'Stein', x === '🌲' ? 'Holz an Bord' : 'Stein an Bord',
         'Zählt erst, wenn es entladen ist. Im Hafen wandert die Fracht ins Lager.', [has(A.inPort(P), 'Zum Entladen in den Hafen fliegen')]);
-      return slot('open', '+', 'frei', 'Freier Frachtplatz', 'Hier passt ein Holz oder Stein hinein.',
+      return slot('open', '📦', 'frei', 'Freier Frachtplatz', 'Hier passt ein Holz oder Stein hinein.',
         [has(false, 'Neben eine bewachsene Insel auf gleicher Ebene fliegen'), has(false, 'Mit Matrose oder Anführer „Ernten“')]);
     });
     const guns = [0, 1, 2].map((k) => (k < P.cannons
-      ? slot('full', '💣', '+1 Kampf', 'Kanone', 'Erhöht deine Kampfkraft gegen Bestien und Schiffe um 1.')
-      : slot(G.built.handel && P.gold >= 3 ? 'open' : 'locked', '+', 'Kanone', 'Freier Geschützplatz', 'Jede Kanone gibt +1 Kampfkraft.',
+      ? slot('full', CANNON, '+1 Kampf', 'Kanone', 'Erhöht deine Kampfkraft gegen Bestien und Schiffe um 1.')
+      : slot(G.built.handel && P.gold >= 3 ? 'open' : 'locked', CANNON, 'Kanone', 'Freier Geschützplatz', 'Jede Kanone gibt +1 Kampfkraft.',
         [has(G.built.handel, 'Das Handelshaus steht'), has(P.gold >= 3, `3 Gold (du hast ${P.gold})`), has(false, 'Stadtaktion „Kanone kaufen“')])));
     const hooks = Array.from({ length: P.harpoons }, (_, k) => (k < P.towed.length
       ? slot('full', '🪨', 'im Schlepp', 'Bruchstück im Schlepp', 'Im Hafen wird daraus ein Bauplatz in deinem Viertel.', [has(A.inPort(P), 'In den Hafen fliegen')])
       : slot('open', '🪝', 'frei', 'Freie Harpune', 'Damit schleppst du kahle Inseln ab.',
         [has(false, 'Neben eine kahle Insel fliegen'), has(false, 'Arbeiterwert mindestens so hoch wie ihr Widerstand ⬡'), has(false, 'Aktion „Entern“')])));
-    if (P.harpoons < 2) hooks.push(slot(G.built.handel && P.gold >= 4 ? 'open' : 'locked', '+', 'Harpune', 'Platz für eine zweite Harpune',
+    if (P.harpoons < 2) hooks.push(slot(G.built.handel && P.gold >= 4 ? 'open' : 'locked', '🪝', 'Harpune', 'Platz für eine zweite Harpune',
       'Damit schleppst du zwei Bruchstücke gleichzeitig.',
       [has(G.built.handel, 'Das Handelshaus steht'), has(P.gold >= 4, `4 Gold (du hast ${P.gold})`), has(false, 'Stadtaktion „Zweite Harpune kaufen“')]));
 
@@ -186,13 +203,13 @@
       const [icon, name] = names[w.kind];
       const value = w.kind === 'hero' ? `${w.ether}/${w.city}` : (w.ether ?? w.city);
       const where = w.kind === 'hero' ? `Äther ${w.ether}, Stadt ${w.city}. Arbeitet dort, wo das Schiff ist.` : w.kind === 'sailor' ? `Arbeitet im Äther mit Wert ${w.ether}.` : `Arbeitet in der Stadt mit Wert ${w.city}.`;
-      return slot(w.used ? 'full used' : 'full', icon, `${name} ${value}`, name, `${where} ${w.used ? 'Diese Runde schon eingesetzt.' : 'Noch frei.'} Werkstätten geben allen Arbeitern +1.`);
+      return slot(w.used ? 'full used' : 'full', icon, `${name}<em class="val">${value}</em>`, name, `${where} ${w.used ? 'Diese Runde schon eingesetzt.' : 'Noch frei.'} Werkstätten geben allen Arbeitern +1.`);
     });
     const hire = Math.max(2, 6 - 3), maxSailors = 2 + P.houses;
-    for (let k = P.sailors.length; k < maxSailors; k++) crew.push(slot(G.built.taverne ? 'open' : 'locked', '+', 'Matrose', 'Platz für einen Matrosen',
+    for (let k = P.sailors.length; k < maxSailors; k++) crew.push(slot(G.built.taverne ? 'open' : 'locked', '⚓', 'Matrose', 'Platz für einen Matrosen',
       'Ein weiterer Arbeiter für den Äther (Wert 3).',
       [has(G.built.taverne, 'Die Taverne steht'), has(P.gold >= hire, `${hire} bis 5 Gold, je nach Wert deines Arbeiters (du hast ${P.gold})`), has(false, 'Stadtaktion „Matrosen anheuern“')]));
-    crew.push(slot(P.plots > 0 ? 'open' : 'locked', '+', 'mehr Leute', 'Noch mehr Personal',
+    crew.push(slot(P.plots > 0 ? 'open' : 'locked', '👥', 'mehr Leute', 'Noch mehr Personal',
       'Jedes Wohnhaus bringt einen Angestellten sofort und schafft Platz für einen weiteren Matrosen.', [has(P.plots > 0, 'Ein freier Bauplatz'), has(false, 'Wohnhaus bauen')]));
 
     /* Viertel */
@@ -215,7 +232,7 @@
     const factor = { militaer: ['⚔️', `Kanonen + 1 = ${P.cannons + 1}`], wirtschaft: ['💰', `je 2 Gold 1, höchstens 5 = ${A.factors(P).wirtschaft}`], forschung: ['🔬', `Labore × 3 + Wissen = ${A.factors(P).forschung}`] };
     const tracks = Object.entries(A.TRACKS).map(([id, name]) => {
       const n = P.tracks[id], [icon, how] = factor[id];
-      return slot(n ? 'full' : G.built.rat ? 'open' : 'locked', icon, `${name} ${'●'.repeat(n)}${'○'.repeat(3 - n)}`, `Einfluss: ${name}`,
+      return slot(n ? 'full' : G.built.rat ? 'open' : 'locked', icon, `${name}<em class="pips">${[0, 1, 2].map((k) => `<b class="${k < n ? 'on' : ''}"></b>`).join('')}</em>`, `Einfluss: ${name}`,
         `Endwertung: Stufe × (${how}).${id === 'militaer' ? ` Stadtgeschütz: ${A.gunLeft(G, P)} Ladung.` : id === 'forschung' ? ` Ätherschild (braucht ein Labor): ${A.shieldLeft(P)} Ladung.` : ''}`,
         n >= 3 ? [] : [has(G.built.rat, 'Der Regierungssitz steht'), has(P.gold >= 2 || P.lore >= 1, '2 Gold oder 1 Wissen'), has(false, `Stadtaktion „Einfluss: ${name}“`)]);
     });
@@ -230,9 +247,8 @@
           </div></section>
         <section><div class="quarter">${group('🏘️ Viertel', houses, `Lager: 🌲${P.stock.wood} ⛰️${P.stock.stone}`)}</div>${group('👥 Personal', crew)}${group('📜 Einfluss', tracks)}</section>
       </div>
-      <div class="explain dim">Tippe einen Platz an: Hier steht dann, was er bringt und wie du ihn füllst.</div>
-      <div class="legend dim"><i class="full"></i> belegt <i class="open"></i> frei <i class="locked"></i> Voraussetzung fehlt</div>
-      <button data-close="1">Schließen</button>
+      <div class="explain" role="status" hidden></div>
+      <button class="x" data-close="1" aria-label="Schließen" title="Schließen">✕</button>
     </div>`;
 
     const explain = (n) => {

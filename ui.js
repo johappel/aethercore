@@ -108,17 +108,36 @@
       `<button class="sprite${alarm && warn !== pixelSeen ? ' fresh' : ''}" data-peek="1" aria-expanded="${pixelOpen}" aria-label="${label}" title="${label}">${PIXEL_HEAD}${alarm ? '<b class="alarm">!</b>' : ''}</button>`;
   }
 
-  /* Große Charakterkarte; jeder Platz erklärt sich beim Antippen */
+  /* Große Charakterkarte; jeder Platz erklärt sich in einer Sprechblase: beim Überfahren kurz, beim Antippen fest */
   function openCard(i) {
     const card = Card.sheet(G, i);
-    modal(card.html, (b) => {
-      if (b.dataset.close) return dlg.close();
-      if (b.dataset.info === undefined) return;
-      dlg.querySelectorAll('[data-info]').forEach((x) => x.classList.toggle('on', x === b));
-      dlg.querySelector('.explain').classList.remove('dim');
-      dlg.querySelector('.explain').innerHTML = card.explain(+b.dataset.info);
-    });
+    modal(card.html, (b) => { if (b.dataset.close) dlg.close(); });
     dlg.className = 'wide';
+    const sheet = dlg.querySelector('.sheet'), pop = sheet.querySelector('.explain');
+    let pinned = null;
+    const show = (slot) => {
+      pop.hidden = !slot;
+      sheet.querySelectorAll('[data-info]').forEach((x) => x.classList.toggle('on', x === slot));
+      if (!slot) return;
+      pop.innerHTML = card.explain(+slot.dataset.info);
+      /* unter den Platz, sonst darüber, sonst daneben; nie über die Karte hinaus, damit nichts scrollt */
+      const s = sheet.getBoundingClientRect(), r = slot.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+      const clamp = (v, max) => Math.max(0, Math.min(max, v));
+      const below = r.bottom - s.top + 10, above = r.top - s.top - h - 10;
+      let x = clamp(r.left - s.left + r.width / 2 - w / 2, s.width - w), y = below;
+      if (below + h > s.height) y = above;
+      if (y < 0) {
+        const right = r.right - s.left + 12;
+        x = right + w <= s.width ? right : clamp(r.left - s.left - w - 12, s.width - w);
+        y = clamp(r.top - s.top + r.height / 2 - h / 2, s.height - h);
+      }
+      pop.style.left = `${x}px`;
+      pop.style.top = `${y}px`;
+    };
+    const slotOf = (e) => e.target.closest('[data-info]');
+    sheet.onmouseover = (e) => { if (!pinned) show(slotOf(e)); };
+    sheet.onmouseleave = () => { if (!pinned) show(null); };
+    sheet.onclick = (e) => { const x = slotOf(e); pinned = x === pinned ? null : x; show(pinned); };
   }
 
   /* Orte der Stadt mit Stand der Aufgaben */
@@ -721,23 +740,23 @@
   });
 
   const RULES = `<h2>So spielst du</h2>
-    <h4>Am Zug</h4>
-    <p>Ihr setzt abwechselnd je einen Arbeiter ein. <b>Matrosen</b> handeln im Äther, <b>Angestellte</b> in der Stadt. Dein <b>Anführer</b> arbeitet dort, wo dein Schiff ist.</p>
-    <h4>Fliegen und Ernten</h4>
-    <p><b>Fliegen:</b> Wert + 1 Bewegungspunkte, auch ein Ebenenwechsel kostet einen. Die Ebene wählt sich selbst, mit <b>Taste T</b> legst du sie fest; klick auf eine Insel, um auf ihrer Höhe daneben zu landen. <b>Ernten</b> füllt den Frachtraum, die Insel wird kahl. Kahle Inseln kannst du <b>entern</b> und in den Hafen schleppen: Das sind deine Bauplätze. Sie docken als Plattformen am Stadtrand an (Fähnchen: noch frei), dort stehen auch deine Bauten.</p>
-    <h4>Bauen</h4>
-    <p>Mit Holz und Stein baust du privat oder <b>lieferst Aufträge</b>. Lieferungen füllen das Lagerhaus und bringen ein Fähnchen. Wird ein öffentliches Gebäude errichtet, kassieren Bauherr und alle Fähnchen.</p>
-    <h4>Kamera und Stadt</h4>
+    <details name="rules" open><summary>Am Zug</summary>
+    <p>Ihr setzt abwechselnd je einen Arbeiter ein. <b>Matrosen</b> handeln im Äther, <b>Angestellte</b> in der Stadt. Dein <b>Anführer</b> arbeitet dort, wo dein Schiff ist.</p></details>
+    <details name="rules"><summary>Fliegen und Ernten</summary>
+    <p><b>Fliegen:</b> Wert + 1 Bewegungspunkte, auch ein Ebenenwechsel kostet einen. Die Ebene wählt sich selbst, mit <b>Taste T</b> legst du sie fest; klick auf eine Insel, um auf ihrer Höhe daneben zu landen. <b>Ernten</b> füllt den Frachtraum, die Insel wird kahl. Kahle Inseln kannst du <b>entern</b> und in den Hafen schleppen: Das sind deine Bauplätze. Sie docken als Plattformen am Stadtrand an (Fähnchen: noch frei), dort stehen auch deine Bauten.</p></details>
+    <details name="rules"><summary>Bauen</summary>
+    <p>Mit Holz und Stein baust du privat oder <b>lieferst Aufträge</b>. Lieferungen füllen das Lagerhaus und bringen ein Fähnchen. Wird ein öffentliches Gebäude errichtet, kassieren Bauherr und alle Fähnchen.</p></details>
+    <details name="rules"><summary>Kamera und Stadt</summary>
     <p><b>Kamera:</b> nur mit der rechten Maustaste: Ziehen dreht, Umschalt + Ziehen verschiebt, das Mausrad zoomt. Die Ebenen haben Farben: <b style="color:#ff9f43">Unten</b>, <b style="color:#3fe0ff">Mitte</b>, <b style="color:#ff7ad9">Oben</b>.</p>
-    <p><b>Stadt:</b> Klick auf den Turm oder die Felder darum. Die Bewohner stehen vor ihren Gebäuden und haben Geschichten und Aufgaben (angenommene Aufgaben – goldener Ring: läuft, grüner Ring: bereit zum Abgeben). Ansprechen kannst du sie, wenn dein Schiff im Hafen liegt. Annehmen und Zuhören kostet keinen Arbeiter.</p>
-    <h4>Wind und Einschläge</h4>
+    <p><b>Stadt:</b> Klick auf den Turm oder die Felder darum. Die Bewohner stehen vor ihren Gebäuden und haben Geschichten und Aufgaben (angenommene Aufgaben – goldener Ring: läuft, grüner Ring: bereit zum Abgeben). Ansprechen kannst du sie, wenn dein Schiff im Hafen liegt. Annehmen und Zuhören kostet keinen Arbeiter.</p></details>
+    <details name="rules"><summary>Wind und Einschläge</summary>
     <p>Die Pfeile zeigen, wohin der Wind die Inseln am Rundenende treibt. Rammen sie dein Schiff, gibt es Schaden. In Runde 7 erwacht der Schlundwyrm.</p>
-    <p><b>Einschläge:</b> Eine Insel, die in die Stadt treibt, zerbricht dort und beschädigt so viele Gebäude, wie ihre Wucht angibt (Widerstand 1–2: 1, 3: 2, 4: 3; bis Runde 3 immer 1). Je nach Turmseite trifft es dein Viertel, das des Rivalen oder die öffentlichen Gebäude. Beschädigte Gebäude wirken und zählen nicht; ein Treffer auf ein Viertel, in dem schon alles beschädigt ist, zerstört eines. <b>Abfangen</b> mit dem Schiff verhindert den Einschlag (Arbeiterwert + Kanonen mindestens Wucht + 1). <b>Reparieren</b> ist eine Stadtaktion: je Gebäude 1 Holz oder Stein, mit jeder heilen Werkstatt eines mehr. Abfangen und öffentliche Reparatur bringen Fähnchen.</p>
-    <h4>Schutz</h4>
+    <p><b>Einschläge:</b> Eine Insel, die in die Stadt treibt, zerbricht dort und beschädigt so viele Gebäude, wie ihre Wucht angibt (Widerstand 1–2: 1, 3: 2, 4: 3; bis Runde 3 immer 1). Je nach Turmseite trifft es dein Viertel, das des Rivalen oder die öffentlichen Gebäude. Beschädigte Gebäude wirken und zählen nicht; ein Treffer auf ein Viertel, in dem schon alles beschädigt ist, zerstört eines. <b>Abfangen</b> mit dem Schiff verhindert den Einschlag (Arbeiterwert + Kanonen mindestens Wucht + 1). <b>Reparieren</b> ist eine Stadtaktion: je Gebäude 1 Holz oder Stein, mit jeder heilen Werkstatt eines mehr. Abfangen und öffentliche Reparatur bringen Fähnchen.</p></details>
+    <details name="rules"><summary>Schutz</summary>
     <p><b>Schiff reparieren</b> geschieht im Hafen von selbst und kostet 1 Material je Schaden; jede heile Werkstatt macht einen kostenlos. Ohne Material bleiben höchstens 2 Schäden.</p>
-    <p><b>Ätherschild:</b> Mit einem heilen Labor fängt er 1 Schaden am Schiff oder 1 Wucht gegen dein Viertel ab (ab Forschung Stufe 2: zwei). <b>Stadtgeschütz:</b> Steht der Regierungssitz, senkt deine Militärstufe die Wucht gegen dein Viertel oder die öffentlichen Gebäude. Beide laden sich mit jedem Wind neu. Beschädigte Gebäude geben keinen Bonus, bis sie repariert sind.</p>
-    <h4>Ende</h4>
-    <p>Ende: Kriegsdenkmal steht und jemand hat ${A.FAME_GOAL} Ruf, spätestens nach Runde ${A.MAX_ROUND}.</p>`;
+    <p><b>Ätherschild:</b> Mit einem heilen Labor fängt er 1 Schaden am Schiff oder 1 Wucht gegen dein Viertel ab (ab Forschung Stufe 2: zwei). <b>Stadtgeschütz:</b> Steht der Regierungssitz, senkt deine Militärstufe die Wucht gegen dein Viertel oder die öffentlichen Gebäude. Beide laden sich mit jedem Wind neu. Beschädigte Gebäude geben keinen Bonus, bis sie repariert sind.</p></details>
+    <details name="rules"><summary>Ende</summary>
+    <p>Ende: Kriegsdenkmal steht und jemand hat ${A.FAME_GOAL} Ruf, spätestens nach Runde ${A.MAX_ROUND}.</p></details>`;
 
   function start() {
     busy = false;
