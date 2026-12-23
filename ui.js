@@ -3,12 +3,14 @@
   'use strict';
   const A = window.Aether, AI = window.AetherAI;
   const C = window.AetherCompanion, V = window.AetherView, St = window.AetherStory;
+  const Card = window.AetherCard, Snd = window.AetherSound;
   const $ = (id) => document.getElementById(id);
   const cv = $('board'), dlg = $('dlg');
   const view = V.create(cv);
   const COLORS = V.PLAYER_COLOR;
   let G = null, sel = null, mode = 'fly', forced = null, lastMove = null, hover = null, citySlot = null, busy = false;
   let quests = St.log(), goal = null, focus = null, tipShown = null, seenLog = 0, news = [];
+  let staged = null, calmWind = false, told = 0, acting = false, blowing = false;           // Stand, der gerade vorgeführt wird
 
   const human = () => !G.over && !G.pending && G.current === 0 && !busy;
 
@@ -54,8 +56,8 @@
 
   function draw() {
     if (!G) return;
-    view.set({ G, folk: St.PLACES.map((p) => ({ id: p.id, slot: p.slot,
-        mark: A.inPort(G.players[0]) ? { active: '#ffcc33', ready: '#4dff7a' }[St.status(quests, G.players[0], p)] : undefined })), marks: marks(), mode, hover, citySlot, ground, reach, focus, goal, next: G.over ? null : A.forecast(G),
+    view.set({ G: staged || G, blowing, folk: St.PLACES.map((p) => ({ id: p.id, slot: p.slot,
+        mark: A.inPort(G.players[0]) ? { active: '#ffcc33', ready: '#4dff7a' }[St.status(quests, G.players[0], p)] : undefined })), marks: marks(), mode, hover, citySlot, ground, reach, focus, goal, next: G.over || calmWind ? null : A.forecast(staged || G),
       signs: !A.inPort(G.players[0]) ? [] : St.PLACES.map((p) => ({ slot: p.slot, mark: { active: '⏳', ready: '✔' }[St.status(quests, G.players[0], p)] })).filter((s) => s.mark) });
   }
 
@@ -73,7 +75,7 @@
     const box = $('pixel');
     if (G.over) { box.innerHTML = ''; return; }
     let body;
-    if (!human()) body = `<p>${A.HEROES[G.players[1].hero].name} überlegt … ich behalte das im Auge.</p>`;
+    if (!human() && (acting || G.current !== 0)) body = `<p>${A.HEROES[G.players[1].hero].name} überlegt … ich behalte das im Auge.</p>`;
     else {
       const first = G.round === 1 && G.players[0].workers.every((w) => !w.used);
       const warn = C.warning(G);
@@ -86,18 +88,17 @@
     box.innerHTML = `<div class="card pixel"><h3>✨ Pixel</h3>${body}</div>`;
   }
 
-  function playerCard(P, i) {
-    const h = A.HEROES[P.hero];
-    const left = P.workers.filter((w) => !w.used).length;
-    return `<div class="card" style="border-color:${COLORS[i]}">
-      <h3 style="color:${COLORS[i]}">${i === 0 ? 'Du · ' : ''}${h.name}</h3>
-      <div class="dim">${h.title} – ${h.text}</div>
-      <div class="row"><b>⭐ ${P.fame} Ruf</b><span>🪙 ${P.gold} · 📘 ${P.lore}</span></div>
-      <div>Schiff: 🌲${P.cargo.wood} ⛰️${P.cargo.stone} · frei ${A.cargoFree(P)} · 💥${P.damage}/${A.HULL - 1}</div>
-      <div>Lager: 🌲${P.stock.wood} ⛰️${P.stock.stone}</div>
-      <div class="dim">Ebene ${A.LEVELS[P.level]} · ${A.inPort(P) ? 'im Hafen' : 'im Äther'} · 💣${P.cannons} · 🪝${P.towed.length}/${P.harpoons}</div>
-      <div class="dim">Bauplätze ${P.plots} · 🏠${P.houses} 🔧${P.works} ⚗️${P.labs} · Fähnchen ${G.flags[i]} · Arbeiter ${left}</div>
-    </div>`;
+  /* Große Charakterkarte; jeder Platz erklärt sich beim Antippen */
+  function openCard(i) {
+    const card = Card.sheet(G, i);
+    modal(card.html, (b) => {
+      if (b.dataset.close) return dlg.close();
+      if (b.dataset.info === undefined) return;
+      dlg.querySelectorAll('[data-info]').forEach((x) => x.classList.toggle('on', x === b));
+      dlg.querySelector('.explain').classList.remove('dim');
+      dlg.querySelector('.explain').innerHTML = card.explain(+b.dataset.info);
+    });
+    dlg.className = 'wide';
   }
 
   /* Orte der Stadt mit Stand der Aufgaben */
@@ -137,13 +138,13 @@
       else if (b.dataset.q === 'done') {
         const done = St.complete(quests, P, p, A.inPort(P));
         if (done) G.log.push(`${p.icon} ${p.who}: „${done.title}“ erfüllt (${St.rewardText(done.reward)}).`);
-        visit(id, done && done.done); render();
+        visit(id, done && done.done); render(); tally().then(render);
       } else { dlg.close(); render(); }
     });
   }
 
   /* Welches Stadtfeld liegt unter der Maus? slot -1 = Turm, sonst Richtung wie in A.DIRS */
-  const BUILT_ACTIONS = { handel: ['cannon', 'market', 'steal'], taverne: ['hire'], rat: ['track'], denkmal: [] };
+  const BUILT_ACTIONS = { handel: ['cannon', 'harpoon', 'market', 'steal'], taverne: ['hire'], rat: ['track'], denkmal: [] };
   const PUB_SLOT = { 0: 'handel', 2: 'taverne', 3: 'rat', 5: 'denkmal' };
   function cityAt(e) {
     const m = mouse(e);
@@ -217,6 +218,7 @@
   function renderActions() {
     const box = $('actions'), P = G.players[0];
     if (G.over) { box.innerHTML = '<b>Partie beendet.</b>'; return; }
+    if (!human() && !acting && !G.pending && G.current === 0) { box.innerHTML = '<div class="card">…</div>'; return; }
     if (!human()) { box.innerHTML = `<div class="card">${A.HEROES[G.players[1].hero].name} ist am Zug …</div>`; return; }
     const usable = new Set([...A.workersFor(G, 0, 'ether'), ...A.workersFor(G, 0, 'city')]);
     if (!usable.has(sel)) sel = [...usable].sort((a, b) => (P.workers[b].kind === 'sailor') - (P.workers[a].kind === 'sailor'))[0] ?? null;
@@ -253,11 +255,123 @@
       fight: 'Kämpfen: Bestie oder Rivalenschiff auf einem Nachbarfeld.' }[mode];
   }
 
+  /* Einblendungen über dem Spielfeld: immer nur eine, nacheinander. Klick darauf überspringt die Wartezeit. */
+  let skip = () => {};
+  const wait = (ms) => new Promise((done) => { const t = setTimeout(done, ms); skip = () => { clearTimeout(t); done(); }; });
+  $('news').addEventListener('click', () => skip());
+  /* Text zeigen und lesen lassen, dann ggf. act ausführen und hold lang zusehen, dann ausblenden */
+  async function say(text, act, hold) {
+    const game = G, el = document.createElement('div');
+    el.textContent = text;
+    $('news').replaceChildren(el);
+    await wait(Math.min(5000, 1800 + text.length * 30));
+    if (game !== G) return false;
+    el.classList.add('out');
+    await new Promise((done) => setTimeout(done, 700));
+    el.remove();
+    if (act && game === G) { act(); await wait(hold); }      // freie Sicht, während sich etwas bewegt
+    return game === G;
+  }
+  /* Wertung: was sich bei dir geändert hat, wird eingeblendet und hoch- oder heruntergezählt */
+  let shown = null;
+  const SCORES = [['fame', '⭐', 'Ruf'], ['gold', '🪙', 'Gold'], ['lore', '📘', 'Wissen']];
+  const INFLUENCE = { militaer: '⚔️', wirtschaft: '💰', forschung: '🔬' };
+  const GOODS = [['cargoWood', '🌲', 'Holz an Bord'], ['cargoStone', '⛰️', 'Stein an Bord'], ['stockWood', '🌲', 'Holz im Lager'], ['stockStone', '⛰️', 'Stein im Lager']];
+  const scores = (P) => ({ fame: P.fame, gold: P.gold, lore: P.lore, ...P.tracks,
+    cargoWood: P.cargo.wood, cargoStone: P.cargo.stone, stockWood: P.stock.wood, stockStone: P.stock.stone });
+  async function tally() {
+    const game = G, now = scores((staged || G).players[0]), was = shown;
+    shown = now;
+    if (!was) return true;
+    const changed = [...GOODS, ...SCORES, ...Object.entries(A.TRACKS).map(([id, name]) => [id, INFLUENCE[id], 'Einfluss ' + name])]
+      .filter(([k]) => now[k] !== was[k]);
+    if (!changed.length) return true;
+    const rows = changed.map(([k, icon, label]) => {
+      const el = document.createElement('div'), d = now[k] - was[k];
+      el.className = 'score ' + (d > 0 ? 'up' : 'down');
+      el.innerHTML = `<span>${icon}</span><small>${label}</small><b>${was[k]}</b><em>${d > 0 ? '+' : '−'}${Math.abs(d)}</em>`;
+      return { k, el, d };
+    });
+    const box = document.createElement('div');
+    box.className = 'tally';
+    box.append(...rows.map((x) => x.el));
+    if (dlg.open) dlg.append(box); else $('news').replaceChildren(box);
+    /* die Karte links behält den alten Stand, bis gezählt wird */
+    const card = (pulse) => {
+      const old = document.querySelector('#left [data-card="0"]');
+      if (!old) return;
+      old.outerHTML = Card.small(G, 0, !acting, shown);
+      if (pulse) document.querySelector(`#left [data-card="0"] [data-stat="${pulse}"]`)?.classList.add('counting');
+    };
+    shown = { ...now }; changed.forEach(([k]) => { shown[k] = was[k]; });
+    card();
+    const pause = (ms) => new Promise((done) => setTimeout(done, ms));
+    const set = (row, v) => { shown[row.k] = v; row.el.querySelector('b').textContent = v; };
+    /* Fracht wandert gleichzeitig (entladen: an Bord runter, Lager rauf), ein Plopp je Stück */
+    const goods = rows.filter((x) => GOODS.some(([k]) => k === x.k));
+    if (goods.length) {
+      goods.forEach((x) => x.el.classList.add('on'));
+      const most = Math.max(...goods.map((x) => Math.abs(x.d))), ms = Math.max(110, Math.min(300, 1200 / most));
+      for (let n = 1; n <= most; n++) {
+        await pause(ms);
+        if (game !== G) return false;
+        const moving = goods.filter((x) => n <= Math.abs(x.d));
+        moving.forEach((x) => set(x, was[x.k] + n * Math.sign(x.d)));
+        Snd.play(moving.some((x) => x.d > 0) ? 'pop' : 'popDown');
+        card();
+      }
+      await pause(500);
+    }
+    for (const row of rows.filter((x) => !goods.includes(x))) {
+      const { k, el, d } = row;
+      if (game !== G) return false;
+      el.classList.add('on');
+      const kind = k in INFLUENCE ? 'influence' : k;
+      Snd.play(d > 0 || kind === 'influence' ? kind : kind + 'Down');
+      const step = Math.sign(d), ms = Math.max(60, Math.min(260, 900 / Math.abs(d)));
+      for (let v = was[k] + step; ; v += step) {
+        await pause(ms);
+        if (game !== G) return false;
+        set(row, v); card(k);
+        if (v === now[k]) break;
+      }
+      await pause(700);
+    }
+    await wait(1400);
+    box.classList.add('out');
+    await pause(600);
+    box.remove();
+    return game === G;
+  }
+  /* Neue Protokollzeilen seit der letzten Vorführung */
+  function unseen() {
+    const n = Math.min((G.logged || 0) - told, G.log.length);
+    told = G.logged || 0;
+    return n > 0 ? G.log.slice(-n) : [];
+  }
+  /* Was eine Aktion bewirkt hat: erst sie selbst, dann (am Rundenende) Wind, Zusammenstöße, nächster Wind */
+  async function play({ quiet, fallback } = {}) {
+    const lines = unseen(), at = lines.findIndex((l) => l.startsWith('💨'));
+    const own = (at < 0 ? lines : lines.slice(0, at)).filter((l) => !l.startsWith('—'));
+    if (at >= 0) { staged = G.preWind; calmWind = true; }
+    render();
+    const text = quiet ? '' : own.join('\n') || fallback;
+    if (text && !(await say(text))) return false;
+    if (!(await tally())) return false;
+    if (at < 0) return true;
+    if (!(await say(lines[at], () => { staged = null; blowing = true; render(); blowing = false; }, 6200))) return false;
+    const hits = lines.slice(at + 1).filter((l) => !l.startsWith('—'));
+    if (hits.length && !(await say(hits.join('\n')))) return false;
+    if (!(await tally())) return false;
+    render();
+    return say(`🧭 Nächster Wind: ${G.wind.name} nach ${A.DIR_NAMES[G.wind.dir]}`, () => { calmWind = false; draw(); }, 2000);
+  }
+
   function render() {
     $('round').innerHTML = `Runde <b>${G.round}</b>/${A.MAX_ROUND} · Ziel: Denkmal und ${A.FAME_GOAL} Ruf`;
     $('wind').innerHTML = `💨 Nächster Wind: <b>${G.wind.name}</b> nach <b>${A.DIR_NAMES[G.wind.dir]}</b> <span class="dim">(Oben ${G.wind.moves[2]} · Mitte ${G.wind.moves[1]} · Unten ${G.wind.moves[0]})</span>`;
     const built = Object.entries(A.PUBLIC).map(([id, b]) => `<div class="${G.built[id] ? '' : 'dim'}">${G.built[id] ? '✅' : '🏚️'} ${b.name}${G.built[id] ? '' : ` (${b.wood}/${b.stone})`}</div>`).join('');
-    $('left').innerHTML = playerCard(G.players[0], 0) + playerCard(G.players[1], 1) +
+    $('left').innerHTML = Card.small(G, 0, !acting, shown) + Card.small(G, 1, acting) +
       questCard() +
       `<div class="card"><h3>Stadt</h3><div>Lagerhaus: 🌲${G.warehouse.wood} ⛰️${G.warehouse.stone}</div>${built}</div>`;
     renderActions();
@@ -269,22 +383,37 @@
 
   function modal(html, onClick) {
     dlg.innerHTML = html;
+    dlg.className = '';
     dlg.onclick = (e) => { const b = e.target.closest('button'); if (b) onClick(b); };
     if (!dlg.open) dlg.showModal();
   }
 
+  /* Was eine Wahl bringt: Ernte samt Zu- oder Abschlag (begrenzt durch den Frachtraum), dann die Extras */
+  function outcome(pd, fx) {
+    const P = G.players[pd.player], want = Math.max(0, pd.base + (fx.res || 0)), got = Math.min(A.cargoFree(P), want);
+    const parts = [`${got} ${pd.type === 'wood' ? '🌲 Holz' : '⛰️ Stein'}${got < want ? ' (Frachtraum voll)' : ''}`];
+    if (fx.gold) parts.push(`+${fx.gold} 🪙 Gold`);
+    if (fx.lore) parts.push(`+${fx.lore} 📘 Wissen`);
+    if (fx.fame) parts.push(`+${fx.fame} ⭐ Ruf`);
+    if (fx.dmg) parts.push(`<b class="bad">💥 ${fx.dmg} Schaden</b>`);
+    return parts.join(', ');
+  }
   function showEvent() {
-    const pd = G.pending;
+    const pd = G.pending, two = pd.events.length > 1;
     const cards = pd.events.map((e, i) => {
       const ev = A.EVENTS[e];
       return `<div class="card"><h3>${ev.name}</h3><p>${ev.text}</p>
-        <button data-e="${i}" data-r="0">Sicher: ${ev.safe[0]}</button>
-        <button data-e="${i}" data-r="1">Riskant (Würfel 4+): ${ev.risk[0]}</button></div>`;
+        <button class="choice" data-e="${i}" data-r="0"><b>Sicher: ${ev.safe[0]}</b><span>${outcome(pd, ev.safe[1])}</span></button>
+        <button class="choice" data-e="${i}" data-r="1"><b>🎲 Riskant: ${ev.risk[0]}</b><span>Würfel 4–6: ${outcome(pd, ev.risk[1])}</span><span>Würfel 1–3: ${outcome(pd, ev.risk[2])}</span></button></div>`;
     }).join('');
-    modal(`<h2>Ereignis</h2>${cards}`, (b) => {
+    const lead = two ? '<b>Wähle eine einzige Möglichkeit.</b> Kaelen sieht zwei Ereignisse, das andere verfällt.' : '<b>Wähle eine Möglichkeit.</b>';
+    const P = G.players[pd.player];
+    const state = `Frachtraum: <b>${A.cargoFree(P)}</b> Plätze frei · Schaden: <b class="${P.damage ? 'bad' : ''}">${P.damage}</b> (Absturz ab ${A.HULL - 1})`;
+    modal(`<h2>Ereignis</h2><p>${lead}</p><div class="eventcols"><aside>${Card.small(G, pd.player, true)}<p>${state}</p></aside><div>${cards}</div></div>`, (b) => {
       const text = A.resolve(G, +b.dataset.e, b.dataset.r === '1');
-      modal(`<h2>Ergebnis</h2><p>${text}</p><button>Weiter</button>`, () => { dlg.close(); advance(); });
+      modal(`<h2>Ergebnis</h2><p>${text}</p><button>Weiter</button>`, () => { dlg.close(); advance(true); });
     });
+    dlg.className = 'event';
   }
 
   function showEnd() {
@@ -295,20 +424,35 @@
   }
 
   /* KI-Züge nacheinander abspielen */
-  function advance() {
+  async function advance(quiet) {
+    const game = G;
+    busy = true;
+    if (!(await play({ quiet }))) return;
+    const rival = A.HEROES[G.players[1].hero].name;
+    let waited = false;
+    while (!G.over && !(G.pending && G.pending.player === 0) && G.current !== 0) {
+      if (!waited) {                                        // nur vor der ersten Aktion einer Reihe
+        waited = acting = true; render();
+        if (!(await say(`⏳ ${rival} ist am Zug …`))) return;
+      }
+      const a = AI.choose(G);
+      if (!A.act(G, a)) A.act(G, { type: 'pass' });
+      if (G.pending) A.resolve(G, ...AI.chooseEvent(G));
+      if (!(await play({ fallback: a.type === 'fly' ? `${rival} fliegt.` : '' }))) return;
+    }
+    if (game !== G) return;
     if (G.current === 0) news = C.news(G.log.slice(G.log.lastIndexOf(seenLog) + 1));
-    render();
+    acting = false;
+    busy = false; render();
+    if (waited && !G.over && !G.pending) Snd.play('turn');
     if (G.over) return showEnd();
-    if (G.pending && G.pending.player === 0) return showEvent();
-    if (G.current !== 0 && !busy) {
-      busy = true; render();
-      const game = G;
-      setTimeout(() => {
-        if (game !== G) return;
-        if (!A.act(G, AI.choose(G))) A.act(G, { type: 'pass' });
-        if (G.pending) A.resolve(G, ...AI.chooseEvent(G));
-        busy = false; advance();
-      }, 650);
+    if (G.pending && G.pending.player === 0) {
+      busy = true;
+      const names = G.pending.events.map((e) => A.EVENTS[e].name).join(' oder ');
+      if (!(await say(`📜 Ein neues Ereignis: ${names}`))) return;
+      busy = false;
+      Snd.play('event');
+      return showEvent();
     }
   }
 
@@ -431,6 +575,12 @@
   $('left').addEventListener('click', (e) => {
     const b = e.target.closest('[data-place]');
     if (b) visit(b.dataset.place);
+    const c = e.target.closest('[data-card]');
+    if (c) openCard(+c.dataset.card);
+  });
+  $('left').addEventListener('keydown', (e) => {
+    const c = (e.key === 'Enter' || e.key === ' ') && e.target.closest('[data-card]');
+    if (c) { e.preventDefault(); openCard(+c.dataset.card); }
   });
 
   $('camera').addEventListener('click', (e) => {
@@ -475,18 +625,23 @@
     busy = false;
     const heroes = Object.entries(A.HEROES).map(([id, h]) =>
       `<button data-h="${id}"><b style="color:${h.color}">${h.name}</b><br><span class="dim">${h.title}<br>Äther ${h.ether} · Stadt ${h.city}<br>${h.text}</span></button>`).join('');
+    $('news').replaceChildren(); Snd.stop(); staged = null; calmWind = false; shown = null; skip();
     modal(`<h2>Aethercore</h2><p>Die Welt ist zerbrochen. Wer führt künftig den Rat der Turmstadt? Wähle deinen Anführer.</p><div class="heroes">${heroes}</div>`, (b) => {
       const mine = b.dataset.h;
       const others = Object.keys(A.HEROES).filter((h) => h !== mine);
       G = A.newGame({ heroes: [mine, others[Math.floor(Math.random() * others.length)]] });
-      quests = St.log(); sel = null; mode = 'fly'; forced = null; tipShown = null; goal = null; news = []; seenLog = G.log[0];
+      quests = St.log(); sel = null; mode = 'fly'; forced = null; tipShown = null; goal = null; news = []; seenLog = G.log[0]; told = G.logged || 0; busy = acting = false; staged = null; calmWind = false;
       view.preset('over');
       dlg.close();
+      shown = scores(G.players[0]);
       advance();
     });
   }
 
   $('help').onclick = () => { if (!dlg.open) modal(RULES + '<button>Zurück</button>', () => dlg.close()); };
+  const speaker = () => { $('mute').textContent = Snd.muted() ? '🔇 Ton aus' : '🔊 Ton an'; };
+  $('mute').onclick = () => { Snd.setMuted(!Snd.muted()); speaker(); Snd.play('turn'); };
+  speaker();
   $('restart').onclick = () => { if (!dlg.open) start(); };
   // Escape darf keine Entscheidung überspringen
   dlg.addEventListener('cancel', (e) => e.preventDefault());

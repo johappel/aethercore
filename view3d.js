@@ -3,6 +3,7 @@
 (function () {
   'use strict';
   const A = window.Aether;
+  const sound = (name, delay) => window.AetherSound && window.AetherSound.play(name, delay);
   const HEIGHT = [0.35, 2.0, 3.65];                       // Flughöhe je Ebene
   const LEVEL_COLOR = ['#ff9f43', '#3fe0ff', '#ff7ad9'];  // Unten, Mitte, Oben
   const PLAYER_COLOR = ['#e9b95b', '#c96bff'];
@@ -33,6 +34,110 @@
     if (!models) { floor.remove(); solid.remove(); }
     const cam = { ...PRESETS.over };
     let goal = null, w = 0, h = 0, raf = 0, scene = null, onFrame = null;
+
+    /* ---------- Animation ----------
+       set() vergleicht den neuen Stand mit dem letzten: Was sich bewegt hat, gleitet; Ereignisse bekommen Ring und Schrift. */
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const tweens = new Map();                             // Kennung -> { from, to, start, ms, arc }
+    let before = null, game = null, effects = [], blowing = false;
+    const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - 2 * (1 - t) * (1 - t));
+    const stateOf = (t, now) => {
+      const k = calm ? 1 : Math.max(0, Math.min(1, (now - t.start) / t.ms)), e = ease(k);
+      if (k >= 1) return t.to;
+      const mix = (a, b) => a + (b - a) * e;
+      return { q: mix(t.from.q, t.to.q), r: mix(t.from.r, t.to.r), h: mix(t.from.h, t.to.h) + Math.sin(Math.PI * e) * t.arc };
+    };
+    function move(id, to, ms, arc, from) {
+      const now = performance.now(), t = tweens.get(id);
+      const at = from || (t ? stateOf(t, now) : to);
+      if (t && !from && t.to.q === to.q && t.to.r === to.r && t.to.h === to.h) return;
+      tweens.set(id, { from: at, to, start: now, ms, arc: arc || 0, trail: blowing });
+    }
+    const spot = (o) => ({ q: o.q, r: o.r, h: HEIGHT[o.level] });
+    const effect = (at, label, color, delay, tone) => {
+      effects.push({ at, label, color, start: performance.now() + (delay || 0), ms: 2800 });
+      sound(tone, delay);
+    };
+
+    /* Zusammenstoß: Blitz, Trümmer, die Beteiligten ruckeln. Hier hängt später auch der Ton. */
+    const CRASH_AT = 3600;                                 // ms nach Windbeginn: dann treffen sie aufeinander
+    function crash(hit) {
+      sound('crash', CRASH_AT);
+      effects.push({ crash: true, ids: hit.ids, at: { q: hit.q, r: hit.r, h: HEIGHT[hit.level] }, start: performance.now() + CRASH_AT, ms: 1600 });
+    }
+    function jolt(id, o, now) {
+      const e = !calm && effects.find((x) => x.crash && x.ids.includes(id) && now >= x.start && now < x.start + 800);
+      if (!e) return o;
+      const t = now - e.start, k = Math.sin(t / 28) * 0.2 * (1 - t / 800);
+      return { ...o, q: o.q + k, h: (o.h ?? HEIGHT[o.level]) + Math.abs(k) };
+    }
+    function burst(e, k) {
+      const p = project(world(e.at, e.at.h)), s = p.s;
+      if (k < 0.3) {                                        // Blitz
+        const r = s * (0.5 + k * 4), g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
+        g.addColorStop(0, '#fffbe0'); g.addColorStop(0.4, '#ffb347cc'); g.addColorStop(1, '#ff5a2000');
+        ctx.globalAlpha = 1 - k / 0.3; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 7); ctx.fill();
+      }
+      ctx.globalAlpha = 1 - k * k;
+      for (let n = 0; n < 14; n++) {                        // Trümmer fliegen und fallen
+        const a = n * 2.4, far = s * (0.5 + (n % 5) * 0.22) * Math.sqrt(k) * 1.5;
+        const x = p.x + Math.cos(a) * far, y = p.y + Math.sin(a) * far * 0.6 + s * 2.2 * k * k, d = s * (0.07 + (n % 3) * 0.035);
+        ctx.fillStyle = ['#6b4f3a', '#948d7e', '#43a35c', '#ffd98a'][n % 4];
+        ctx.save(); ctx.translate(x, y); ctx.rotate(a + k * 8); ctx.fillRect(-d / 2, -d / 2, d, d); ctx.restore();
+      }
+      poly(flat(world(e.at), e.at.h, 0.3 + k * 1.6), null, '#ffd98a', 4 * (1 - k) + 1);
+      if (k < 0.75) text('KRACH!', world(e.at, e.at.h + 0.9 + k * 0.6), '#ffd15c', 0.55, 17);
+      ctx.globalAlpha = 1;
+    }
+
+    function track(G) {
+      if (game !== G.game) { game = G.game; tweens.clear(); effects = []; before = null; }
+      const old = before;
+      G.islands.forEach((i) => {
+        const id = 'i' + i.id, to = spot(i), t = tweens.get(id);
+        const far = t && A.dist(t.to, i) > 3;               // über den Rand gefallen: neu auftauchen
+        move(id, to, blowing ? 5200 : 2600, blowing ? 0.5 : 0, old && (!t || far) ? { q: to.q, r: to.r, h: to.h - 2.5 } : null);
+      });
+      G.beasts.forEach((b) => move('b' + b.name + b.level, spot(b), blowing ? 5200 : 2600));
+      G.players.forEach((P, k) => {
+        const to = spot(P), t = tweens.get('s' + k);
+        const flew = t && (t.to.q !== to.q || t.to.r !== to.r || t.to.h !== to.h);
+        move('s' + k, to, blowing ? 5200 : 2000, flew ? 0.6 : 0);
+        const o = old && old[k], low = { q: P.q, r: P.r, h: to.h };
+        const newest = P.towed[P.towed.length - 1];
+        if (o && P.towed.length > o.towed) {                // Bruchstück wandert unter den Rumpf
+          const src = tweens.get('i' + newest);
+          move('t' + k, low, 2000, 0.5, src ? src.to : low);
+          effect(low, '🪝 Im Schlepp', PLAYER_COLOR[k], 0, 'tow');
+        } else move('t' + k, low, 2000, flew ? 0.6 : 0);
+        if (!o) return;
+        if (flew && !blowing) sound('fly');
+        const arrive = flew ? (blowing ? CRASH_AT : 1900) : 0;
+        if (flew) effect(low, A.inPort(P) && !o.port ? '⚓ Im Hafen' : '', A.inPort(P) ? '#ffe08a' : PLAYER_COLOR[k], arrive, A.inPort(P) && !o.port ? 'dock' : '');
+        if (P.plots > o.plots && P.towed.length < o.towed) {
+          move('d' + k, { q: 0, r: 0, h: 0 }, 2400, 0, { q: 0, r: 0, h: 1.6 });
+          effect({ q: 0, r: 0, h: 1.2 }, '⚓ Neuer Bauplatz', '#ffe08a', arrive, 'dock');
+        }
+        if (P.damage > o.damage) effect(low, '💥 Schaden', '#ff7a5c', arrive, blowing ? '' : 'damage');
+        if (P.wood > o.wood) effect(low, `+${P.wood - o.wood} 🌲`, '#7dff9a', 0, 'harvest');
+        if (P.stone > o.stone) effect(low, `+${P.stone - o.stone} ⛰️`, '#cfe6ff', 200, 'harvest');
+        if (P.houses + P.works + P.labs > o.built) effect({ q: 0, r: 0, h: 1.2 }, '🔨 Gebaut', PLAYER_COLOR[k], 0, 'build');
+      });
+      if (blowing) { sound('wind'); (G.hits || []).forEach(crash); }
+      before = G.players.map((P) => ({ towed: P.towed.length, plots: P.plots, damage: P.damage, port: A.inPort(P),
+        wood: P.cargo.wood, stone: P.cargo.stone, built: P.houses + P.works + P.labs }));
+    }
+
+    /* Spielstand mit den Zwischenpositionen dieses Bilds */
+    function shown(G, now) {
+      const at = (id, o) => { const t = tweens.get(id); return jolt(id, t ? { ...o, ...stateOf(t, now) } : o, now); };
+      return { ...G,
+        islands: G.islands.map((i) => at('i' + i.id, i)),
+        beasts: G.beasts.map((b) => at('b' + b.name + b.level, b)),
+        players: G.players.map((P, k) => ({ ...at('s' + k, P), towAt: at('t' + k, P), rise: tweens.get('d' + k) ? stateOf(tweens.get('d' + k), now).h : 0 })) };
+    }
+    const moving = (now) => !calm && ([...tweens.values()].some((t) => now < t.start + t.ms) || effects.some((e) => now < e.start + e.ms));
+    const high = (o) => o.h ?? HEIGHT[o.level];
 
     function project(v) {
       const dx = v.x - cam.x, dy = v.y - cam.y, dz = v.z - cam.z;
@@ -173,7 +278,9 @@
       bg.addColorStop(0, '#3b2175'); bg.addColorStop(0.55, '#1c1247'); bg.addColorStop(1, '#0d0a1f');
       ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
       if (!scene) return;
-      const { G, marks, mode, hover, next, focus, goal: aim, signs, folk } = scene;
+      const { marks, mode, hover, next: forecast, focus, goal: aim, signs, folk } = scene;
+      const now = performance.now(), G = shown(scene.G, now);
+      const next = moving(now) ? null : forecast;          // Windpfeile erst, wenn alles ruht
 
       for (const p of A.ALL) {
         if (A.isCity(p) || !scene.ground) continue;
@@ -199,7 +306,7 @@
         if (!(scene.ground || o === G.players[0] || (hover && o.q === hover.q && o.r === hover.r))) continue;
         const c = world(o);
         poly(flat(c, 0, 0.6), LEVEL_COLOR[o.level] + '40', LEVEL_COLOR[o.level], 1.5);
-        dashed(project(c), project({ ...c, y: HEIGHT[o.level] - 0.5 }), LEVEL_COLOR[o.level] + 'aa', 1.5);
+        dashed(project(c), project({ ...c, y: high(o) - 0.5 }), LEVEL_COLOR[o.level] + 'aa', 1.5);
       }
       if (scene.ground) for (const m of marks) poly(flat(world(m), 0, 0.9), mode === 'fly' ? '#6fe3ff2e' : '#ff7a5c55', '#9ff0ff99');
 
@@ -212,9 +319,9 @@
 
       const things = [];                                     // mit Modellen bleibt hier nur die Schrift
       A.ALL.filter(A.isCity).forEach((p) => things.push({ p, y: 0.5, draw: (c) => city(G, c, p) }));
-      G.islands.forEach((i) => things.push({ p: i, y: HEIGHT[i.level], draw: (c, y) => island(i, c, y) }));
-      G.players.forEach((s, i) => things.push({ p: s, y: HEIGHT[s.level], draw: (c, y) => ship(s, i, c, y) }));
-      G.beasts.forEach((b) => things.push({ p: b, y: HEIGHT[b.level], draw: (c, y) => {
+      G.islands.forEach((i) => things.push({ p: i, y: high(i), draw: (c, y) => island(i, c, y) }));
+      G.players.forEach((s, i) => things.push({ p: s, y: high(s), draw: (c, y) => ship(s, i, c, y) }));
+      G.beasts.forEach((b) => things.push({ p: b, y: high(b), draw: (c, y) => {
         text(b.boss ? '🐉' : '🦑', { ...c, y: y + 0.25 }, '#fff', b.boss ? 1.6 : 1.0);
         text(`Stärke ${b.power}${b.boss ? ' ♥' + b.hp : ''}`, { ...c, y: y - 0.45 }, '#ff9b8a', 0.3);
       } }));
@@ -242,6 +349,11 @@
         // Flugziele bleiben unsichtbar; die Reichweite leuchtet nur, solange die Maus auf dem eigenen Schiff liegt
         if (mode !== 'fly') poly(flat(world(m), HEIGHT[m.level], 0.9), null, '#9ff0ff', 2);
         else if (scene.reach) poly(flat(world(m), HEIGHT[m.level], 0.9), '#9ff0ff26', '#9ff0ff66', 1);
+      }
+      for (const t of tweens.values()) {                   // Windspur: woher etwas gerade geweht wird
+        if (!t.trail || now >= t.start + t.ms) continue;
+        const a = project(world(t.from, t.from.h)), c = stateOf(t, now), b = project(world(c, c.h));
+        if (Math.hypot(b.x - a.x, b.y - a.y) > 4) dashed(a, b, '#eaffff', 5);
       }
       for (const i of G.islands) {                         // Windpfeile
         const n = next && next.islands.find((x) => x.id === i.id);
@@ -281,6 +393,16 @@
         if (scene.ground || (!o && !over && !A.inPort(hover))) poly(flat(world(hover), 0, 0.97), null, '#fff', 2);
         if (o) poly(flat(world(o), HEIGHT[o.level], 0.95), null, '#fff', 2);
       }
+      effects = effects.filter((e) => now < e.start + e.ms);
+      for (const e of effects) {                           // Ring am Ort, Schrift steigt auf
+        const k = (now - e.start) / e.ms;
+        if (k < 0) continue;
+        if (e.crash) { burst(e, k); continue; }
+        ctx.globalAlpha = 1 - k * k;
+        poly(flat(world(e.at), e.at.h - 0.2, 0.3 + k * 1.3), null, e.color, 3);
+        if (e.label) text(e.label, world(e.at, e.at.h + 0.9 + k * 0.9), e.color, 0.4, 14);
+        ctx.globalAlpha = 1;
+      }
       // Kompass: die Himmelsrichtungen drehen mit
       [['O', 0], ['W', 3]].concat([['N', null], ['S', -1]]).forEach(([name, d]) => {
         const v = d === null ? { x: 0, y: 0, z: -10 } : d === -1 ? { x: 0, y: 0, z: 10 } : { x: d === 0 ? 11 : -11, y: 0, z: 0 };
@@ -297,7 +419,7 @@
       }
       render();
       if (onFrame) onFrame();
-      if (goal) queue();
+      if (goal || moving(performance.now())) queue();
     }
     const queue = () => { if (!raf) raf = requestAnimationFrame(tick); };
 
@@ -346,7 +468,7 @@
     const screen = (p, level) => project(world(p, level === undefined ? 0 : HEIGHT[level]));
 
     return {
-      set(s) { scene = s; render(); },
+      set(s) { scene = s; blowing = !!s.blowing; track(s.G); render(); if (moving(performance.now())) queue(); },
       redraw: render,
       preset: (name) => fly(PRESETS[name]),
       focusOn: (p) => fly({ x: world(p).x, z: world(p).z, y: (HEIGHT[p.level] || 0) + 0.3, dist: 8 }),

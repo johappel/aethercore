@@ -53,7 +53,7 @@
     labor: { name: 'Labor', wood: 1, stone: 2, lore: 1, text: '+1 Gold je Runde, +3 Ruf' },
   };
   const PUBLIC = {
-    handel: { name: 'Handelshaus', wood: 3, stone: 3, fame: 3, gold: 2, text: 'Ermöglicht Handel und Kanonen' },
+    handel: { name: 'Handelshaus', wood: 3, stone: 3, fame: 3, gold: 2, text: 'Ermöglicht Handel, Kanonen und eine zweite Harpune' },
     taverne: { name: 'Taverne', wood: 4, stone: 2, fame: 3, gold: 2, text: 'Ermöglicht das Anheuern' },
     rat: { name: 'Regierungssitz', wood: 2, stone: 4, fame: 4, gold: 1, text: 'Ermöglicht Einfluss für die Endwertung' },
     denkmal: { name: 'Kriegsdenkmal', wood: 6, stone: 6, fame: 8, gold: 0, text: 'Leitet das Spielende ein' },
@@ -81,7 +81,7 @@
   const int = (G, n) => Math.floor(rnd(G) * n);
   const pick = (G, a) => a[int(G, a.length)];
 
-  const log = (G, msg) => { G.log.push(msg); if (G.log.length > 80) G.log.shift(); };
+  const log = (G, msg) => { G.log.push(msg); G.logged = (G.logged || 0) + 1; if (G.log.length > 80) G.log.shift(); };
 
   const islandAt = (G, p) => G.islands.find((i) => i.q === p.q && i.r === p.r);
   const shipAt = (G, p) => G.players.findIndex((s) => s.q === p.q && s.r === p.r);
@@ -98,6 +98,7 @@
     const G = { seed: opts.seed ?? (Math.random() * 1e9) | 0, round: 1, start: 0, current: 0, nextId: 1,
       islands: [], beasts: [], log: [], pending: null, over: false, lastRound: false, orders: [],
       warehouse: { wood: 2, stone: 2 }, flags: [0, 0], built: {}, players: [] };
+    G.game = G.seed;                  // feste Kennung der Partie; seed selbst ändert sich mit jedem Zufall
     G.players = heroes.map((h, i) => ({
       hero: h, name: i === 0 ? 'Du' : HEROES[h].name, q: i === 0 ? -2 : 2, r: 0, level: 1,
       damage: 0, cargo: { wood: 0, stone: 0 }, stock: { wood: 1, stone: 1 }, gold: 2, lore: 0, fame: 0,
@@ -206,6 +207,12 @@
     obj.q = p.q; obj.r = p.r;
   }
 
+  /* Zusammenstöße des letzten Windes (Ort und Beteiligte), nur für die Darstellung */
+  function hit(G, isl, dest, ids) {
+    const key = ids.join('+');
+    if (!G.hits.some((h) => h.key === key)) G.hits.push({ key, ids, q: (isl.q + dest.q) / 2, r: (isl.r + dest.r) / 2, level: isl.level });
+  }
+
   function pushIsland(G, isl, dir, depth) {
     const dest = step(isl, dir);
     if (!inBoard(dest)) {                               // Absturz und neue Insel gegenüber
@@ -217,6 +224,7 @@
       return;
     }
     if (isCity(dest)) {
+      hit(G, isl, dest, ['i' + isl.id, 'city']);
       const P = G.players[G.start];
       if (!isl.shook) {
         isl.shook = true;
@@ -228,6 +236,7 @@
     const other = islandAt(G, dest);
     if (other) {
       isl.barren = other.barren = true;
+      hit(G, isl, dest, ['i' + isl.id, 'i' + other.id]);
       log(G, '🪨 Zwei Inseln prallen zusammen. Die Flora ist zerstört.');
       if (depth < 6) pushIsland(G, other, dir, depth + 1);
       if (islandAt(G, dest)) return;
@@ -235,6 +244,7 @@
     const s = shipAt(G, dest);
     const b = beastAt(G, dest);
     if (s >= 0) {
+      hit(G, isl, dest, ['i' + isl.id, 's' + s]);
       log(G, `🌪️ Eine Insel rammt das Schiff von ${G.players[s].name}.`);
       relocate(G, G.players[s], dir);
       damage(G, s, 1);
@@ -247,6 +257,7 @@
   function applyWind(G) {
     const { dir, moves, name } = G.wind;
     log(G, `💨 ${name}: Wind nach ${DIR_NAMES[dir]}.`);
+    G.hits = [];
     const along = (p) => { const [dq, dr] = DIRS[dir]; return (p.q + p.r / 2) * (dq + dr / 2) + 0.75 * p.r * dr; };
     for (let s = 0; s < 2; s++) {
       const movers = G.islands.filter((i) => moves[i.level] > s).sort((a, b) => along(b) - along(a));
@@ -415,6 +426,7 @@
     }
     if (G.built.handel) {
       add('cannon', 'Kanone kaufen', '3 Gold → Kampfkraft +1', P.gold >= 3 && P.cannons < 3);
+      if (P.harpoons < 2) add('harpoon', 'Zweite Harpune kaufen', '4 Gold → zwei Bruchstücke gleichzeitig schleppen', P.gold >= 4);
       add('market', 'Schwarzmarkt', '2 Ressourcen → 2 Gold', P.stock.wood + P.stock.stone >= 2);
       add('steal', 'Korruption', '1 Gold → 2 Ressourcen aus dem Lagerhaus, −1 Ruf', P.gold >= 1 && G.warehouse.wood + G.warehouse.stone >= 2);
     }
@@ -454,6 +466,7 @@
       G.flags = G.flags.map(() => 0);
       log(G, `🏛️ ${P.name} errichtet: ${b.name}!`);
     } else if (kind === 'cannon') { P.gold -= 3; P.cannons++; log(G, `💣 ${P.name} rüstet eine Kanone nach.`); }
+    else if (kind === 'harpoon') { P.gold -= 4; P.harpoons++; log(G, `🪝 ${P.name} kauft eine zweite Harpune.`); }
     else if (kind === 'market') { take(P.stock); take(P.stock); P.gold += 2; log(G, `🪙 ${P.name} handelt auf dem Schwarzmarkt.`); }
     else if (kind === 'steal') { P.gold--; take(G.warehouse, P.stock); take(G.warehouse, P.stock); P.fame--; log(G, `🗝️ ${P.name} bedient sich am Lagerhaus.`); }
     else if (kind === 'hire') { P.gold -= Math.max(2, 6 - value); P.sailors.push(3); log(G, `🍺 ${P.name} heuert einen Matrosen an.`); }
@@ -493,6 +506,8 @@
     G.round++;
     G.start = (G.start + 1) % G.players.length;
     G.current = G.start;
+    delete G.preWind;
+    G.preWind = JSON.parse(JSON.stringify(G));             // Stand vor dem Wind, nur für die Darstellung
     applyWind(G);
     G.wind = drawWind(G);
     G.players.forEach((P, i) => { P.gold += P.labs; arrive(G, i); refreshWorkers(P); });

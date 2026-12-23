@@ -303,17 +303,15 @@ function island(i) {
   });
 }
 
-/* Geentertes Bruchstück im Schlepp: hängt am Seil hinter dem Heck (side: Richtung des Hecks entlang x) */
-function tow(count, side) {
+/* Geentertes Bruchstück im Schlepp: hängt an Seilen unter dem Rumpf, ein zweites darunter */
+function tow(count) {
   return build(() => {
-    let from = V(side * 0.75, 0.25, 0);
     for (let n = 0; n < count; n++) {
-      const x = side * (1.45 + n * 0.75), y = -0.12 - n * 0.08;
-      cyl(0.34, 0.12, 0.3, mat('#6b4f3a', { flatShading: true }), x, y - 0.19, 0, into, 6);
-      cyl(0.36, 0.34, 0.09, mat('#8d877a', { flatShading: true }), x, y, 0, into, 6);
-      add(new T.DodecahedronGeometry(0.08), mat('#77706a', { flatShading: true }), x + 0.1, y + 0.09, 0.08);
-      strut(from, V(x - side * 0.25, y + 0.05, 0), 0.02, rope);
-      from = V(x + side * 0.25, y + 0.05, 0);
+      const y = -0.42 - n * 0.48;
+      cyl(0.36, 0.12, 0.28, mat('#6b4f3a', { flatShading: true }), 0, y - 0.18, 0, into, 6);
+      cyl(0.38, 0.36, 0.09, mat('#8d877a', { flatShading: true }), 0, y, 0, into, 6);
+      add(new T.DodecahedronGeometry(0.08), mat('#77706a', { flatShading: true }), 0.1, y + 0.09, 0.08);
+      [-1, 1].forEach((s) => strut(V(s * (n ? 0.3 : 0.5), y + (n ? 0.48 : 0.42), 0), V(s * 0.3, y + 0.04, 0), 0.018, rope));
     }
   });
 }
@@ -408,13 +406,34 @@ function docks(P, k) {
       box(0.18, 0.11, 0.012, own, 0.09, 0.4, 0, g);
       return;
     }
-    const wall = { haus: '#f0e0c0', werk: '#c77d3a', labor: '#7fd6c2' }[kind];
     const outer = into; into = g;
-    house(0, 0.04, 0, 0.36, 0.3, 0.32, wall, k ? '#7c3aa8' : '#b5862f', 0);
+    if (kind === 'haus') house(0, 0.04, 0, 0.4, 0.3, 0.36, '#f0e0c0', '#b8432f', 0);
+    else if (kind === 'werk') workshop();
+    else laboratory();
     into = outer;
-    if (kind === 'werk') cyl(0.05, 0.06, 0.42, iron, -0.2, 0.25, -0.12, g, 8);
-    if (kind === 'labor') ball(0.09, gem, -0.22, 0.14, 0.14, g);
   }));
+}
+/* Werkstatt: flacher Backsteinschuppen, hoher Schlot, großes Zahnrad vorn */
+function workshop() {
+  const brick = mat('#a4532f', { flatShading: true }), dark = mat('#3a3230');
+  box(0.5, 0.24, 0.36, brick, 0.03, 0.16, 0);
+  box(0.54, 0.05, 0.4, dark, 0.03, 0.3, 0);
+  cyl(0.065, 0.085, 0.62, brick, -0.17, 0.55, -0.08, into, 8);
+  [0.68, 0.86].forEach((y) => cyl(0.078, 0.078, 0.05, dark, -0.17, y, -0.08, into, 8));
+  [[0, 0.94, 0.07], [0.06, 1.05, 0.055]].forEach(([x, y, r]) => ball(r, mat('#cfc8d8'), -0.17 + x, y, -0.08));
+  const gear = new T.Group(); gear.position.set(0.1, 0.22, 0.2); into.add(gear);
+  torus(0.11, 0.032, brass, 0, 0, 0, gear, 20);
+  for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; box(0.045, 0.045, 0.04, brass, Math.cos(a) * 0.155, Math.sin(a) * 0.155, 0, gear).rotation.z = a; }
+  ball(0.035, iron, 0, 0, 0.01, gear);
+}
+/* Labor: weißer Rundbau mit leuchtender Glaskuppel und Antenne */
+function laboratory() {
+  cyl(0.21, 0.24, 0.28, mat('#e9e4f5'), 0, 0.18, 0, into, 12);
+  torus(0.22, 0.028, brass, 0, 0.32, 0, into, 16).rotation.x = Math.PI / 2;
+  add(new T.SphereGeometry(0.2, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), mat('#4fe3d0', { emissive: '#157a70', roughness: 0.15 }), 0, 0.32, 0);
+  cyl(0.012, 0.012, 0.3, iron, 0, 0.64, 0, into, 6);
+  ball(0.045, glow, 0, 0.8, 0);
+  [-0.11, 0, 0.11].forEach((x) => box(0.05, 0.09, 0.02, glow, x, 0.16, 0.232 - Math.abs(x) * 0.25));
 }
 
 function pier(d) {
@@ -465,6 +484,7 @@ function node(id, key, make) {
   return n;
 }
 const SHIP = 0.28;
+const high = (o) => o.h ?? HEIGHT[o.level];                        // h: Höhe während einer Animation
 function place(n, p, y, alpha) {
   const c = world(p);
   n.position.set(c.x, y, c.z); fade(n, alpha);
@@ -489,14 +509,14 @@ function render(G, cam, w, h, alphaOf, ghost, folk) {
     const pub = { 0: 'handel', 2: 'taverne', 3: 'rat', 5: 'denkmal' }[A.DIRS.findIndex((d) => d[0] === p.q && d[1] === p.r)];
     if (pub && !G.built[pub]) place(node('g' + pub, 'ghost-' + pub, () => build(() => publicBuilding(pub, p, 0.36))), p, 0, 0.42);
   });
-  G.players.forEach((s, k) => node('d' + k, `docks|${[s.houses, s.works, s.labs, s.plots].join()}`, () => docks(s, k)));
+  G.players.forEach((s, k) => { node('d' + k, `docks|${[s.houses, s.works, s.labs, s.plots].join()}`, () => docks(s, k)).position.y = -(s.rise || 0); });
   A.DIRS.forEach((d, k) => { const n = node('p' + k, 'pier', () => pier(d)); fade(n, 1); });
-  G.islands.forEach((i) => place(node('i' + i.id, `${i.type}|${i.barren}|${i.level}`, () => island(i)), i, HEIGHT[i.level], alphaOf(i)));
+  G.islands.forEach((i) => place(node('i' + i.id, `${i.type}|${i.barren}|${i.level}`, () => island(i)), i, high(i), alphaOf(i)));
   G.players.forEach((s, k) => {
     const n = node('s' + k, 'ship', () => ship(k));
     n.scale.setScalar(SHIP); n.rotation.y = k ? Math.PI : 0;
-    place(n, s, HEIGHT[s.level] - 0.25, alphaOf(s));
-    if (s.towed.length) place(node('t' + k, `tow|${s.towed.length}`, () => tow(s.towed.length, k ? -1 : 1)), s, HEIGHT[s.level] - 0.25, alphaOf(s));
+    place(n, s, high(s) - 0.25, alphaOf(s));
+    if (s.towed.length) { const at = s.towAt || s; place(node('t' + k, `tow|${s.towed.length}`, () => tow(s.towed.length)), at, high(at) - 0.25, alphaOf(s)); }
   });
   if (ghost) {
     const n = node('ghost', 'ship', () => ship(0));

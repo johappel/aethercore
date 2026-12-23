@@ -15,6 +15,7 @@
     if (kind === 'build') return arg === 'haus' ? 24 : arg === 'werk' ? 26 : 22;
     if (kind === 'track') return 9 + (G.round > 8 ? 10 : 0);
     if (kind === 'cannon') return 11;
+    if (kind === 'harpoon') return 10;
     if (kind === 'hire') return 18;
     if (kind === 'market') return P.stock.wood + P.stock.stone > 8 && P.gold < 4 ? 8 : 0;
     return 0;

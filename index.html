@@ -11,6 +11,7 @@
   <h1>Aethercore <small>Krone der Splitterwelt</small></h1>
   <div id="round"></div>
   <div id="wind"></div>
+  <button id="mute" title="Ton ein- oder ausschalten"></button>
   <button id="help">Regeln</button>
   <button id="restart">Neu</button>
 </header>
@@ -23,6 +24,7 @@
       <span>Ebene:</span><button data-f="" class="on">Alle</button><button data-f="2" style="border-color:#ff7ad9">Oben</button><button data-f="1" style="border-color:#3fe0ff">Mitte</button><button data-f="0" style="border-color:#ff9f43">Unten</button>
       <button id="ground" title="Gitter, Schatten und Lote am Boden ein- oder ausblenden">⬡ Boden</button>
     </div>
+    <div id="news" aria-live="polite"></div>
     <div id="tip"></div>
     <div id="hint"></div>
   </section>
@@ -39,7 +41,9 @@
 <script src="story.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="models3d.js"></script>
+<script src="sound.js"></script>
 <script src="view3d.js"></script>
+<script src="card.js"></script>
 <script src="ui.js"></script>
 </body>
 </html>
