@@ -20,35 +20,33 @@ dialog.talk::backdrop { background: linear-gradient(#05030f00 35%, #05030fb0); }
 dialog.event { width: min(820px, 96vw); max-width: 96vw; background: transparent; border: 0; padding: 4px; text-align: center; }
 dialog.event h2 { margin: 0 0 2px; text-shadow: 0 2px 8px #000; }
 .draw { display: flex; flex-wrap: wrap; justify-content: center; gap: 18px; margin: 14px 0; }
-.playcard { display: flex; flex-direction: column; width: 320px; max-width: 100%; padding: 10px; text-align: left; background: #efe2c2; color: #3a2a1c; border: 3px solid #b7863f; border-radius: 16px; outline: 1px solid #b7863f; outline-offset: -8px; box-shadow: 0 12px 30px #000b; animation: deal .45s both; }
+.playcard { display: flex; flex-direction: column; width: 320px; max-width: 100%; padding: 10px; text-align: left; color: var(--text); border: 1px solid #9c7d46; border-radius: 12px; outline: 1px solid #9c7d4666; outline-offset: -8px; box-shadow: 0 12px 30px #000b; animation: deal .45s both; }
 .playcard + .playcard { animation-delay: .15s; }
 .playcard .scene { width: 100%; border-radius: 8px; background: radial-gradient(circle at 50% 30%, #4a2f8a, #1c1247); }
-.playcard h3 { margin: 8px 6px 2px; font: 700 17px Georgia, serif; color: #7a2e1e; text-align: center; }
+.playcard h3 { margin: 8px 6px 2px; font: 700 17px Georgia, serif; color: var(--gold); text-align: center; }
 .playcard p { margin: 2px 6px 6px; font: italic 14px/1.4 Georgia, serif; text-align: center; flex: 1; }
-.playcard button.choice { background: #fbf3dc; color: #3a2a1c; border-color: #b7863f; }
-.playcard button.choice span { color: #6b573c; }
-.playcard button.choice:hover, .playcard button.choice:focus-visible { background: #fff; border-color: #7a2e1e; }
-.playcard button.choice .bad { color: #b3261e; }
+.playcard button.choice span { color: var(--dim); }
+.playcard button.choice:hover, .playcard button.choice:focus-visible { border-color: #8ff0f5; }
+.playcard button.choice .bad { color: #ff6b5e; }
 .hold-strip { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; padding: 6px 16px; background: #140f2cf0; border: 1px solid var(--line); border-radius: 30px; }
 .hold-strip .face { width: 40px; height: 40px; }
 .hold-strip .bad { color: #ff6b5e; }
 .result .die { width: 86px; height: 86px; animation: roll .7s cubic-bezier(.2, .8, .3, 1) both; }
 .result p { display: inline-block; margin: 10px auto; padding: 8px 18px; background: #140f2cf0; border: 1px solid var(--gold); border-radius: 20px; font-size: 16px; }
-.result .scene { display: block; width: 320px; max-width: 100%; margin: 8px auto; border-radius: 12px; border: 3px solid #b7863f; background: radial-gradient(circle at 50% 30%, #4a2f8a, #1c1247); }
+.result .scene { display: block; width: 320px; max-width: 100%; margin: 8px auto; border-radius: 12px; border: 1px solid #9c7d46; background: radial-gradient(circle at 50% 30%, #4a2f8a, #1c1247); }
 
-/* Logbuch: Lagebericht und Regeln als Buchseite */
-dialog.report, dialog.rules { width: min(640px, 94vw); max-width: 94vw; padding: 24px 34px 20px 46px; color: #3a2a1c; border: 8px solid #5d3a22; border-radius: 6px 16px 16px 6px; font-family: Georgia, serif;
-  background: linear-gradient(90deg, #8a6a42 0, #d9c59a 14px, #f2e7ca 34px, #f2e7ca calc(100% - 8px), #ddcca4); box-shadow: 0 16px 50px #000d; }
-dialog.report h2, dialog.rules h2 { color: #7a2e1e; border-bottom: 2px solid #b7863f; padding-bottom: 6px; }
-dialog.report h4, dialog.rules h4 { color: #7a2e1e; margin: 14px 0 3px; font-size: 15px; }
-dialog.report .moment { font-style: italic; font-size: 15px; color: #4b3a7a; margin: 0 0 6px; }
+/* Lagebericht und Regeln als lange Tafel */
+dialog.report, dialog.rules { width: min(640px, 94vw); max-width: 94vw; padding: 24px 34px 20px 46px; border-radius: 10px; font-family: Georgia, serif; }
+dialog.report h2, dialog.rules h2 { color: var(--gold); border-bottom: 1px solid #9c7d46; padding-bottom: 6px; }
+dialog.report h4, dialog.rules h4 { color: var(--gold); margin: 14px 0 3px; font-size: 15px; }
+dialog.report .moment { font-style: italic; font-size: 15px; color: #8fe6ee; margin: 0 0 6px; }
 dialog.rules p { margin: 4px 0; }
 dialog.rules b[style] { background: #1c1247; padding: 0 6px; border-radius: 6px; }
-dialog.report button, dialog.rules button { background: #5d3a22; color: #f6ecd2; border-color: #b7863f; margin-top: 10px; }
+dialog.report button, dialog.rules button { margin-top: 10px; }
 
 /* Heldenwahl und Ende */
 dialog.pick, dialog.end { width: min(760px, 96vw); max-width: 96vw; text-align: center; }
-.pick .heroes section { display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 2px solid var(--who); border-radius: 10px; background: linear-gradient(170deg, color-mix(in srgb, var(--who) 30%, transparent), transparent 60%), var(--wood, var(--panel)); text-align: center; }
+.pick .heroes section { display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 2px solid var(--who); border-radius: 10px; background: linear-gradient(170deg, color-mix(in srgb, var(--who) 30%, transparent), transparent 60%), var(--plate, var(--panel)); text-align: center; }
 .pick .heroes section p { margin: 0; font-size: 13px; }
 .pick .looks { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .pick .heroes button { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; padding: 8px 4px; transition: transform .15s, box-shadow .15s; }

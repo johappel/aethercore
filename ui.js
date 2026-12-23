@@ -81,7 +81,7 @@
     const ready = St.PLACES.find((p) => St.status(quests, P, p) === 'ready');
     if (ready) return `<p class="tipline">${ready.who} wartet: „${St.current(quests, ready).title}“ ist erfüllt.${A.inPort(P) ? ' Besuch die Person!' : ' Flieg in den Hafen.'}</p>`;
     if (!Object.keys(quests.active).length && St.PLACES.some((p) => St.status(quests, P, p) === 'offer'))
-      return `<p class="dim">In der Stadt hat jemand ein Anliegen. ${A.inPort(P) ? 'Klick im Turmviertel auf eine Person oder öffne das Logbuch.' : 'Flieg in den Hafen, um mit den Leuten zu sprechen.'}</p>`;
+      return `<p class="dim">In der Stadt hat jemand ein Anliegen. ${A.inPort(P) ? 'Klick im Turmviertel auf eine Person oder öffne die Aufträge.' : 'Flieg in den Hafen, um mit den Leuten zu sprechen.'}</p>`;
     return '';
   }
 
@@ -130,13 +130,13 @@
       const info = st === 'active' || st === 'ready' ? `<br><span class="dim">${St.current(quests, p).title}: ${St.progress(quests, P, p).text}</span>` : '';
       return `<button class="opt" data-place="${p.id}">${mark} ${p.icon} ${p.who}${info}</button>`;
     }).join('');
-    return `<div class="card"><h3>Menschen der Stadt</h3>${rows}</div>`;
+    return `<div class="card"><h3>Aufträge</h3>${rows}</div>`;
   }
 
   /* Gespräch: Porträt links, Worte rechts, Antworten darunter; die Stadt bleibt sichtbar */
   function talk(p, words, replies, onClick) {
     modal(`<div class="stage">${Card.portrait(p.id, true)}<div class="words"><h2>${p.who}</h2><div class="dim">${p.place}</div>${words}<div class="replies">${replies}</div></div></div>`, onClick, 'talk');
-    dlg.style.setProperty('--who', window.AetherArt.FOLK[p.id].ring);
+    dlg.style.setProperty('--who', Card.ring(p.id));
     dlg.querySelector('.replies button')?.focus();
   }
 
@@ -415,7 +415,7 @@
   }
 
   function render() {
-    $('round').innerHTML = `Runde <b>${G.round}</b>/${A.MAX_ROUND} · Ziel: Denkmal und ${A.FAME_GOAL} Ruf`;
+    $('round').innerHTML = `Runde <b>${G.round}</b>/${A.MAX_ROUND}<span class="goal"> · Ziel: Denkmal und ${A.FAME_GOAL} Ruf</span>`;
     $('wind').innerHTML = `💨 Nächster Wind: <b>${G.wind.name}</b> nach <b>${A.DIR_NAMES[G.wind.dir]}</b> <span class="dim">(Oben ${G.wind.moves[2]} · Mitte ${G.wind.moves[1]} · Unten ${G.wind.moves[0]})</span>`;
     const built = Object.entries(A.PUBLIC).map(([id, b]) => `<div class="${A.works(G, id) ? '' : 'dim'}">${G.broken[id] ? '⚠️' : G.built[id] ? '✅' : '🏚️'} ${b.name}${G.broken[id] ? ' (beschädigt)' : G.built[id] ? '' : ` (${b.wood}/${b.stone})`}</div>`).join('');
     $('me').innerHTML = Card.small(G, 0, !acting, shown);
@@ -665,8 +665,14 @@
   });
 
   const panels = ['me', 'rival', 'book'].map($);
-  const openBook = (open) => { $('book').hidden = !open; $('logbook').setAttribute('aria-expanded', open); };
-  $('logbook').onclick = () => openBook($('book').hidden);
+  /* Aufträge und Logbuch teilen sich den Platz rechts: höchstens eines ist offen */
+  const openBook = (page) => {
+    $('book').hidden = !page; $('book').dataset.page = page || '';
+    $('errands').setAttribute('aria-expanded', page === 'quests'); $('logbook').setAttribute('aria-expanded', page === 'log');
+  };
+  const toggleBook = (page) => openBook($('book').dataset.page === page ? null : page);
+  $('errands').onclick = () => toggleBook('quests');
+  $('logbook').onclick = () => toggleBook('log');
   panels.forEach((el) => el.addEventListener('click', (e) => {
     const b = e.target.closest('[data-place]');
     if (b) visit(b.dataset.place);

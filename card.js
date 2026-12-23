@@ -6,7 +6,8 @@
 
   /* Champions: harte Gesichter aus einer kaputten Zeit, mit Narben, Implantaten und Neonlicht.
      Gezeichnet wird: Hinterkopf, Mantel, Hals, Gesicht mit Schlagschatten, dann alles Eigene. */
-  const JAW = { m: 'M24 22Q40 12 56 22L57 42L50 55L43 59H37L30 55L23 42Z', f: 'M25 23Q40 13 55 23L55 41L47 53L40 57L33 53L25 41Z' };
+  const JAW = { m: 'M24 22Q40 12 56 22L57 42L50 55L43 59H37L30 55L23 42Z', f: 'M25 23Q40 13 55 23L55 41L47 53L40 57L33 53L25 41Z',
+    kid: 'M25 26Q40 14 55 26L54 42Q50 55 40 56Q30 55 26 42Z' };
   const eye = (x) => `<path d="M${x - 5} 36l5-2 5 2-5 2.6z" fill="#efe6d2"/><circle cx="${x}" cy="36.2" r="1.8" fill="#161019"/>`;
   const cyber = (x, c) => `<circle cx="${x}" cy="36" r="5.6" fill="#14101c" stroke="#9a94a8" stroke-width="1.6"/><circle cx="${x}" cy="36" r="2.4" fill="${c}"/><circle cx="${x}" cy="36" r="4" fill="none" stroke="${c}" opacity=".5"/>`;
   const brows = (c, w) => `<path d="M25 30l12 2.6M55 30l-12 2.6" stroke="${c}" stroke-width="${w}"/>`;
@@ -46,7 +47,7 @@
         + '<path d="M26 45h10l2 4" stroke="#5ab4ff" stroke-width="1.2" fill="none"/><path d="M29 49l7 2" stroke="#2c2430" stroke-width="2.6"/><circle cx="56" cy="44" r="2.6" fill="none" stroke="#e9b95b" stroke-width="1.4"/>' },
   };
 
-  function champion(f, big) {
+  function head(f, big) {
     const jaw = JAW[f.jaw];
     return `<svg class="face${big ? ' big' : ''}" viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="38" fill="#17122a"/><path d="M8 26h64M4 36h72" stroke="${f.neon}" opacity=".16" stroke-width="3"/>${f.back}
       <path d="M10 76c2-17 14-22 30-22s28 5 30 22z" fill="${f.coat}"/><path d="M33 46h14v14l-7 5-7-5z" fill="${f.skin}"/><path d="M33 50l7 6 7-6v5l-7 6-7-6z" fill="#00000055"/>
@@ -55,16 +56,60 @@
       <circle cx="40" cy="40" r="38" fill="none" stroke="${f.neon}" stroke-width="2.5"/></svg>`;
   }
 
-  /* Leute der Turmstadt: Haut, Mantel und ein Merkmal je Figur */
-  function portrait(who, big) {
-    if (HERO[who]) return champion(HERO[who], big);
-    const f = root.AetherArt.FOLK[who], c = f.ring;
-    return `<svg class="face${big ? ' big' : ''}" viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="38" fill="#241c48"/>${f.back}
-      <path d="M12 76c2-18 14-24 28-24s26 6 28 24z" fill="${f.coat}"/><path d="M33 53l7 11 7-11z" fill="#efe6d2"/>
-      <rect x="35" y="45" width="10" height="10" fill="${f.skin}"/><ellipse cx="40" cy="36" rx="15" ry="17" fill="${f.skin}"/>
-      <g fill="#2c2430"><circle cx="34" cy="37" r="2"/><circle cx="47" cy="37" r="2"/></g><path d="M36 47q4 3 8 0" stroke="#7a3f34" stroke-width="1.6" fill="none"/>
-      ${f.front}<circle cx="40" cy="40" r="38" fill="none" stroke="${c}" stroke-width="3"/></svg>`;
-  }
+  /* Leute der Turmstadt: dieselbe raue Welt, jede Figur mit eigenem Flickwerk */
+  const lines = (d, c = '#00000055') => `<path d="${d}" stroke="${c}" stroke-width="1.1" fill="none"/>`;
+  const FOLK = {
+    /* Archivarin Olla: alt, Lupenlinsen am Gestänge, Datenkabel */
+    turm: { skin: '#c59a80', coat: '#342c5c', neon: '#8fb4ff', jaw: 'f',
+      back: '<circle cx="40" cy="12" r="9" fill="#8d8798"/><path d="M33 8l14 8M47 8l-14 8" stroke="#c99a4e" stroke-width="1.4"/>',
+      face: eye(32) + eye(48) + brows('#6d6878', 1.8) + nose + mouth('#6a3438')
+        + '<path d="M24 33c-2-16 7-22 16-22s18 6 16 22c-4-9-9-13-16-13s-12 4-16 13z" fill="#8d8798"/>'
+        + '<g fill="#8fb4ff33" stroke="#c99a4e" stroke-width="1.6"><circle cx="32" cy="36" r="6.5"/><circle cx="48" cy="36" r="6.5"/><path d="M38.5 36h3M54 34l6-8" fill="none"/></g><circle cx="61" cy="25" r="2.4" fill="#8fb4ff"/>'
+        + lines('M27 43l4 4M53 43l-4 4M31 24h18M33 56h14') + '<path d="M56 40c6 8 2 18 6 26" stroke="#8fb4ff" stroke-width="1.4" fill="none"/>' },
+    /* Der alte Hemm: Veteran, Augenklappe aus Blech, grauer Vollbart */
+    denkmal: { skin: '#b0876e', coat: '#4a443c', neon: '#d8c9a0', jaw: 'm', back: '',
+      face: eye(48) + brows('#d9d5c8', 3.6) + nose
+        + '<path d="M23 27l34 5" stroke="#3a3532" stroke-width="2"/><path d="M26 31h13v10l-7 3-6-4z" fill="#6d665c" stroke="#3a3532" stroke-width="1.2"/><g fill="#d8c9a0"><circle cx="29" cy="34" r="1"/><circle cx="36" cy="34" r="1"/></g>'
+        + '<path d="M24 43l9 3 7-3 7 3 9-3-3 15-8 10-5-4-5 4-8-10z" fill="#d9d5c8"/><path d="M33 51q7-4 14 0" stroke="#8d877a" stroke-width="2.2" fill="none"/>'
+        + lines('M30 21h20M33 17h14M50 39l5 3') + '<path d="M51 22l4 9" stroke="#e8c4b0" stroke-width="1.4"/><path d="M23 30c-1-8 3-14 8-16l-3 8zM57 30c1-8-3-14-8-16l3 8z" fill="#d9d5c8"/>' },
+    /* Mutter Gräte: Wirtin, Kopftuch, Brandnarbe, Stahlkiefer */
+    taverne: { skin: '#c88c6a', coat: '#7a3d22', neon: '#ffb46b', jaw: 'm',
+      back: '<path d="M24 24C10 34 12 54 20 62l8-10zM56 24c14 10 12 30 4 38l-8-10z" fill="#9a4628"/>',
+      face: eye(32) + eye(48) + brows('#6a2a18', 2.6) + nose
+        + '<path d="M29 47l11 3 11-3-2 9-6 3h-6l-6-3z" fill="#77727e" stroke="#3a3540" stroke-width="1.2"/><g fill="#d8d4e0"><circle cx="31" cy="50" r="1"/><circle cx="49" cy="50" r="1"/></g>' + mouth('#3a1c1c')
+        + '<path d="M22 30C20 8 60 8 58 30c-11-7-25-7-36 0z" fill="#c9bfa6"/><path d="M56 22l12-4-6 10z" fill="#c9bfa6"/>' + lines('M28 17l6 9M44 13l-2 10', '#8a7f68')
+        + '<path d="M51 40c6 1 5 8 0 9s-4-7 0-9z" fill="#a8564488"/>' },
+    /* Tibbo, der Krämer: Zylinderrest, Messaugen, Goldzahn */
+    handel: { skin: '#a97a5c', coat: '#4a1f50', neon: '#e9b95b', jaw: 'f', back: '',
+      face: eye(32) + cyber(48, '#e9b95b') + brows('#1d130e', 2) + nose
+        + '<path d="M33 50q7 5 15-2" stroke="#3a1c14" stroke-width="2.2" fill="none"/><path d="M42 51.5l3-.8v3z" fill="#ffd54a"/>'
+        + '<path d="M40 47q-7-2-13 2M40 47q7-2 13-4" stroke="#1d130e" stroke-width="2" fill="none"/>'
+        + '<path d="M28 26l2-19 22 2v17z" fill="#24303a"/><path d="M28 22h24v4H28z" fill="#e9b95b"/><path d="M18 27l44-1" stroke="#24303a" stroke-width="4"/>'
+        + lines('M25 41l5 3', '#00000077') + '<circle cx="24" cy="43" r="2.4" fill="none" stroke="#e9b95b" stroke-width="1.4"/>' },
+    /* Schreiber Quill: hager, kahl, Schnittstelle an der Schläfe */
+    rat: { skin: '#d0a892', coat: '#232842', neon: '#b9b2e0', jaw: 'f', back: '',
+      face: eye(32) + eye(48) + brows('#4a3a34', 1.6) + nose + mouth('#7a4a48')
+        + '<path d="M25 24c2-9 8-12 15-12s13 3 15 12c-9-5-21-5-30 0z" fill="#00000022"/>'
+        + '<path d="M26 33h12v7H26zM42 33h12v7H42z" fill="#b9b2e022" stroke="#b9b2e0" stroke-width="1.2"/><path d="M38 35h4" stroke="#b9b2e0"/>'
+        + '<g fill="#14101c" stroke="#9a94a8"><circle cx="55" cy="28" r="3"/></g><path d="M55 28l7-5v-9" stroke="#b9b2e0" stroke-width="1.2" fill="none"/>'
+        + lines('M28 45l4 7M52 45l-4 7M34 19h12') },
+    /* Nachbarin Nele: Gärtnerin, Dreadlocks, Atemfilter am Hals, ein Keimling */
+    viertel: { skin: '#8a5a40', coat: '#3c5c2c', neon: '#7fe08a', jaw: 'f',
+      back: '<path d="M26 20c-12 10-10 34-12 42M30 18c-8 14-4 32-6 44M54 20c12 10 10 34 12 42M50 18c8 14 4 32 6 44" stroke="#1d1410" stroke-width="5" fill="none" stroke-linecap="round"/>',
+      face: eye(32) + eye(48) + brows('#1d1410', 2.4) + nose + mouth('#4a1c20')
+        + '<path d="M23 31c0-15 8-20 17-20s17 5 17 20l-5-7c-8-3-16-3-24 0z" fill="#1d1410"/><path d="M24 24h32" stroke="#7fe08a" stroke-width="3"/>'
+        + '<path d="M40 12c0-9 6-11 11-10-1 7-5 10-11 10z" fill="#7fe08a"/><path d="M27 42l6 1M27 45l6 1" stroke="#7fe08a" stroke-width="1.2"/>'
+        + '<path d="M32 59h16v7l-8 4-8-4z" fill="#3a3748" stroke="#7fe08a"/>' },
+    /* Hafenjunge Fips: Kind, viel zu große Schweißerbrille, Ruß und Sommersprossen */
+    kai: { skin: '#d9a07c', coat: '#2c4a5c', neon: '#7ff3ff', jaw: 'kid', back: '',
+      face: eye(33) + eye(47) + '<path d="M29 32l8-1M43 31l8 1" stroke="#5a2a18" stroke-width="1.6"/>'
+        + '<path d="M38 43l3 1" stroke="#00000055" stroke-width="1.4"/><path d="M34 49q6 4 13-1" stroke="#6a2c24" stroke-width="1.8" fill="none"/>'
+        + '<path d="M23 31c-4-16 8-23 18-22 11 0 19 8 16 22l-6-9-5 5-4-7-6 7-3-5z" fill="#a8322a"/>'
+        + '<g fill="#14101c" stroke="#c99a4e" stroke-width="2"><circle cx="32" cy="22" r="6"/><circle cx="48" cy="22" r="6"/></g><path d="M38 22h4M26 22h-4M54 22h4" stroke="#c99a4e" stroke-width="2"/><g fill="#7ff3ff"><circle cx="30" cy="20" r="1.6"/><circle cx="46" cy="20" r="1.6"/></g>'
+        + '<g fill="#8a4a34"><circle cx="29" cy="43" r="1"/><circle cx="33" cy="44" r="1"/><circle cx="47" cy="44" r="1"/><circle cx="51" cy="43" r="1"/></g><path d="M47 49l6-3 1 4z" fill="#00000044"/>' },
+  };
+
+  function portrait(who, big) { return head(HERO[who] || FOLK[who], big); }
 
   /* Dieselben Bauten wie auf dem Plan: Wohnhaus, Werkstatt, Labor, freier Platz auf einer Plattform */
   const ART = {
@@ -198,5 +243,5 @@
     return { html, explain };
   }
 
-  root.AetherCard = { small, sheet, portrait };
+  root.AetherCard = { ring: (id) => FOLK[id].neon, small, sheet, portrait };
 })(window);

@@ -1,13 +1,15 @@
-/* Gemeinsames Material: Holz, Messing, Pergament – wie die Charakterkarte mit dem Luftschiff */
+/* Gemeinsames Material: geborgenes Wrackmetall, angelaufenes Messing, Äther-Leuchten */
 :root {
-  --bg: #0d0a1f; --panel: #3a2417; --line: #8a6434; --text: #f6ecd2; --dim: #cdb794; --gold: #f0c468;
+  --bg: #0d0a1f; --panel: #1b2130; --line: #5d6678; --text: #e8eef6; --dim: #a3adc2; --gold: #e6bd72;
   --serif: 'Alegreya', 'Palatino Linotype', Georgia, serif;
   --caps: 'Alegreya SC', 'Alegreya', 'Palatino Linotype', Georgia, serif;
-  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012 .22' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .9 0 0 0 -.25'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)'/%3E%3C/svg%3E");
-  --fibre: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.07' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .3 0 0 0 0 .12 0 0 0 .35 -.08'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)'/%3E%3C/svg%3E");
-  --wood: var(--grain), repeating-linear-gradient(#52341f 0 27px, #2c1b10 27px 29px);
-  --brass: linear-gradient(175deg, #ffe7a8, #d9a441 35%, #8f6524 70%, #c99a4e);
-  --parch: var(--fibre), linear-gradient(170deg, #f6ebcd, #e3cd9f);
+  --scratch: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.02' numOctaves='5' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .02 0 0 0 0 .03 0 0 0 0 .07 0 0 0 1.1 -.35'/%3E%3C/filter%3E%3Crect width='260' height='260' filter='url(%23n)'/%3E%3Cpath d='M18 44l46-13M150 22l9 31M205 120l38-6M40 171l22 17M118 210l61-19M96 96l15-4' stroke='%23c7d6ee' stroke-opacity='.09' fill='none'/%3E%3C/svg%3E");
+  --plate: var(--scratch), linear-gradient(168deg, #2b3345, #1a2030 45%, #151a28);
+  --rivets: radial-gradient(circle at 40% 35%, #e8c985 0 1px, #8a6a34 2.2px, #0a0d15 3px, #0000 3.6px) left 3px top 3px / 8px 8px no-repeat, radial-gradient(circle at 40% 35%, #e8c985 0 1px, #8a6a34 2.2px, #0a0d15 3px, #0000 3.6px) left 3px bottom 3px / 8px 8px no-repeat, radial-gradient(circle at 40% 35%, #e8c985 0 1px, #8a6a34 2.2px, #0a0d15 3px, #0000 3.6px) right 3px top 3px / 8px 8px no-repeat, radial-gradient(circle at 40% 35%, #e8c985 0 1px, #8a6a34 2.2px, #0a0d15 3px, #0000 3.6px) right 3px bottom 3px / 8px 8px no-repeat;
+  --metal: var(--rivets), var(--plate);
+  --slate: var(--scratch), linear-gradient(170deg, #1a2234, #101522);
+  --brass: #9c7d46;
+  --glow: linear-gradient(175deg, #c4fcff, #52cfdd 50%, #24879f);
 }
 body { font: 15px/1.38 var(--serif); }
 x-t { display: inline; }
@@ -17,91 +19,85 @@ h1, h2, h3, h4, .card h3, .sheet h4, .talk .quest h3, .playcard h3, .duel b { fo
 h1 { font-size: 23px; }
 h1 small, .talk blockquote, .playcard p, dialog.report, dialog.rules { font-family: var(--serif); }
 
-/* Knöpfe: dunkles Holz in Messingfassung */
-button { background: var(--grain), linear-gradient(#5c3b23, #3a2415); border: 1px solid #b58a45; color: var(--text); box-shadow: inset 0 1px #ffe7a833, 0 2px 5px #0007; }
-button:hover:not(:disabled) { border-color: #ffe7a8; filter: brightness(1.15); }
+/* Knöpfe: Blech mit dünner Messingkante; gewählt leuchtet in Äther-Türkis */
+button { background: var(--scratch), linear-gradient(#384257, #222a3b); border: 1px solid var(--brass); color: var(--text); box-shadow: inset 0 1px #cfe0ff26, 0 2px 5px #0007; }
+button:hover:not(:disabled) { border-color: #8ff0f5; filter: brightness(1.15); }
 button:active:not(:disabled) { transform: translateY(1px); }
-button.on, .opt.on, #camera button.on { background: var(--brass); border-color: #ffe7a8; color: #2a1a10; font-weight: 700; }
+button.on, .opt.on, #camera button.on { background: var(--glow); border-color: #c4fcff; color: #04222a; font-weight: 700; box-shadow: 0 0 12px #52e0ee99; }
 
-/* Kopfzeile: Messingschilder und Holzplaketten */
-header > #round { background: var(--brass); color: #2a1a10; border: 1px solid #ffe7a8; text-shadow: 0 1px #fff6; font-family: var(--caps); font-weight: 700; font-size: 15px; box-shadow: 0 3px 10px #0009; }
-header > #wind { background: var(--wood); border: 2px solid #b58a45; box-shadow: 0 3px 10px #0009; }
+/* Kopfzeile: Blechschilder */
+header > #round { background: var(--plate); color: var(--gold); border: 1px solid var(--brass); font-family: var(--caps); font-weight: 700; font-size: 15px; box-shadow: 0 3px 10px #0009; }
+header > #wind { background: var(--plate); border: 1px solid var(--brass); box-shadow: 0 3px 10px #0009; }
 #wind .dim { color: var(--dim); }
-header button, #camera button { background: var(--grain), linear-gradient(#5c3b23, #32200f); }
 
-/* Runde Arbeiter-Marken: geprägte Münzen */
-.token { background: radial-gradient(circle at 50% 38%, #6a4528, #2c1b10 72%); border: 4px solid #c99a4e; box-shadow: inset 0 0 0 1px #ffe7a866, 0 5px 14px #000b; }
-.token.on { background: radial-gradient(circle at 40% 30%, #ffedb8, #d9a441 60%, #9a6f2a); border-color: #ffe7a8; color: #2a1a10; }
-.token.on small, .token.on b { color: #2a1a10; }
+/* Runde Arbeiter-Marken: Metallmarken */
+.token { background: radial-gradient(circle at 50% 38%, #414c63, #171d2b 72%); border: 3px solid var(--brass); box-shadow: inset 0 0 0 1px #cfe0ff33, 0 5px 14px #000b; }
+.token.on { background: radial-gradient(circle at 40% 30%, #dcfdff, #52cfdd 60%, #1f7690); border-color: #c4fcff; color: #04222a; box-shadow: 0 0 18px #52e0eeaa; }
+.token.on small, .token.on b { color: #04222a; }
 
-#actions button:disabled { background: #2a1d14; color: #8d7a62; border-color: #4f3a26; box-shadow: none; }
-#actions button:disabled .dim { color: #8d7a62; }
-#actions details[open] { background: var(--wood); border: 2px solid #b58a45; }
+#actions button:disabled { background: #141926; color: #6f7890; border-color: #333b4e; box-shadow: none; }
+#actions button:disabled .dim { color: #6f7890; }
+#actions details[open] { background: var(--plate); border: 1px solid var(--brass); }
 #actions details summary { color: var(--text); text-shadow: 0 1px 4px #000; }
-#actions .odds, #actions .warn { background: #1d1109ee; border: 1px solid #8a6434; }
+#actions .odds, #actions .warn { background: #0d111cee; border: 1px solid var(--line); }
 #hint { color: var(--text); }
 .warn { color: #ffb08a; }
 
-/* Tafeln auf der Welt: Holz mit Messingrahmen */
-.card { background: var(--wood); border: 2px solid #b58a45; border-radius: 10px; box-shadow: inset 0 0 0 1px #1d1109, 0 6px 18px #000a; }
-.card.hero { background: linear-gradient(165deg, color-mix(in srgb, var(--who) 34%, transparent), transparent 55%), var(--wood); border: 3px solid #c99a4e; border-top-color: var(--who); border-top-width: 6px; }
+/* Tafeln auf der Welt: genietetes Blech */
+.card { background: var(--metal); border: 1px solid var(--brass); border-radius: 8px; box-shadow: inset 0 0 0 1px #0a0d15, 0 6px 18px #000a; }
+.card.hero { background: linear-gradient(165deg, color-mix(in srgb, var(--who) 34%, transparent), transparent 55%), var(--metal); border: 1px solid var(--brass); border-top-color: var(--who); border-top-width: 6px; }
 .card.hero.acting { border-color: #c96bff; }
-.head h3, .head h2 { color: color-mix(in srgb, var(--who) 55%, #fff1d0); text-shadow: 0 2px 3px #000; }
-.stat { background: #1d1109b3; border-color: #8a6434; }
-.mini i { border-color: #a8834f; background: #1d110988; }
-.mini i.full { background: #1d1109; }
+.head h3, .head h2 { color: color-mix(in srgb, var(--who) 55%, #eef6ff); text-shadow: 0 2px 3px #000; }
+.stat { background: #0a0e18b3; border-color: #454e62; }
+.mini i { border-color: #6b758a; background: #0a0e1888; }
+.mini i.full { background: #0a0e18; }
 
 /* Pixel bleibt Äther: Glas in Messing */
-.pixel { background: linear-gradient(165deg, #14414cee, #101a2cf2 65%); border: 2px solid #b58a45; }
+.pixel { background: linear-gradient(165deg, #14414cee, #101a2cf2 65%); border: 1px solid var(--brass); }
 
-/* Logbuch und Meldungen: Pergament */
-#book, #news > div:not(.tally), #tip { --text: #3a2a1c; --dim: #76603f; --gold: #7a2e1e; --line: #b7863f; background: var(--parch); color: var(--text); border: 2px solid #8a6434; box-shadow: 0 8px 24px #000b; }
-#book { border-width: 5px; border-color: #5d3a22; border-radius: 6px 14px 14px 6px; }
-#book .card { background: #fff6; border: 1px solid #b7863f; box-shadow: none; color: var(--text); }
-#book .card.hero { background: #fff6; }
-#book h3 { color: #7a2e1e; text-shadow: none; }
-#book button { color: #f6ecd2; }
-#book button .dim { color: #cdb794; }
-#book .warn { color: #a2401c; }
+/* Aufträge, Logbuch und Meldungen: dunkle Tafeln */
+#book, #news > div:not(.tally), #tip { background: var(--metal); color: var(--text); border: 1px solid var(--brass); box-shadow: 0 8px 24px #000b; }
+#book { border-radius: 10px; }
+#book .card { background: var(--slate); border: 1px solid #3c4559; box-shadow: none; }
+#book h3 { color: var(--gold); text-shadow: none; }
 #news > div:not(.tally) { border-radius: 6px; font-weight: 600; }
-.tally .score, #news .tally .score { background: var(--wood); border: 2px solid #b58a45; }
+.tally .score, #news .tally .score { background: var(--metal); border: 1px solid var(--brass); }
 
 /* Dialoge */
-dialog { background: var(--wood); border: 3px solid #c99a4e; box-shadow: inset 0 0 0 1px #1d1109, 0 16px 50px #000d; }
-dialog::backdrop { background: #0b0604cc; }
+dialog { background: var(--metal); border: 1px solid var(--brass); box-shadow: inset 0 0 0 1px #0a0d15, 0 16px 50px #000d; }
+dialog::backdrop { background: #04050ccc; }
 dialog h2 { color: var(--gold); text-shadow: 0 2px 4px #000; }
-dialog.talk { background: var(--wood); border: 3px solid #c99a4e; border-top: 6px solid var(--who, #c99a4e); }
-.talk h2 { color: color-mix(in srgb, var(--who, #f0c468) 55%, #fff1d0); }
-.talk blockquote { background: var(--parch); color: #3a2a1c; border-radius: 4px 14px 14px 14px; padding: 10px 16px; box-shadow: 0 3px 10px #0008; }
+dialog.talk { background: var(--metal); border: 1px solid var(--brass); border-top: 4px solid var(--who, var(--brass)); }
+.talk h2 { color: color-mix(in srgb, var(--who, #e6bd72) 55%, #eef6ff); }
+.talk blockquote { background: var(--slate); border-left: 3px solid var(--who, var(--brass)); border-radius: 4px; padding: 10px 16px; }
 dialog.event { background: transparent; border: 0; box-shadow: none; }
-dialog.report, dialog.rules { border: 8px solid #5d3a22; background: var(--fibre), linear-gradient(90deg, #8a6a42 0, #d9c59a 14px, #f2e7ca 34px, #f2e7ca calc(100% - 8px), #ddcca4); }
-dialog.report h2, dialog.rules h2 { color: #7a2e1e; text-shadow: none; }
-.playcard { background: var(--parch); }
-.hold-strip, .result p { background: var(--wood); border: 2px solid #b58a45; }
+dialog.report, dialog.rules { border: 1px solid var(--brass); background: var(--metal); }
+.playcard { background: var(--metal); }
+.hold-strip, .result p { background: var(--plate); border: 1px solid var(--brass); }
 .pick .heroes b { font-family: var(--caps); }
-.explain { background: #1d1109; border-color: #b58a45; }
-.slot.full { background-color: #6a4528; }
-/* Messingzeichen auf Messinggrund: dunkel prägen */
+.explain { background: #0d111c; border-color: #52cfdd88; }
+.slot.full { background-color: #384257; }
+/* Zeichen auf leuchtendem Grund: dunkel */
 button.on .ico { filter: brightness(.45) saturate(1.3); }
-.legend i.full { background: #6a4528; }
+.legend i.full { background: #384257; }
 
 /* Wappen und Schriftzug */
 h1 { display: flex; align-items: center; gap: 10px; font-size: 34px; line-height: 1; }
 .emblem { width: 64px; height: 64px; flex: 0 0 auto; filter: drop-shadow(0 0 10px #7fe3ee88) drop-shadow(0 3px 4px #000); }
 h1 .title { background: linear-gradient(#fff3cb 15%, #f0c468 50%, #a8742a 85%); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; filter: drop-shadow(0 3px 3px #000c); }
-h1 small { font-size: 14px; margin-top: 3px; color: #cdb794; -webkit-text-fill-color: #cdb794; }
+h1 small { font-size: 14px; margin-top: 3px; color: var(--dim); -webkit-text-fill-color: var(--dim); }
 
-/* Ansichten: ein Instrumentenbrett aus Messing */
-#camera { pointer-events: auto; flex-wrap: nowrap; align-items: stretch; align-self: flex-start; width: 156px; gap: 6px; padding: 7px; overflow-y: auto; background: var(--wood); border: 2px solid #b58a45; border-radius: 14px; box-shadow: inset 0 0 0 1px #1d1109, 0 6px 18px #000a; }
+/* Ansichten: ein Instrumentenbrett */
+#camera { pointer-events: auto; flex-wrap: nowrap; align-items: stretch; align-self: flex-start; width: 156px; gap: 6px; padding: 7px; overflow-y: auto; background: var(--metal); border: 1px solid var(--brass); border-radius: 10px; box-shadow: inset 0 0 0 1px #0a0d15, 0 6px 18px #000a; }
 #camera .views { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
 #camera .views button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; height: 56px; padding: 2px; border-radius: 10px; }
 #camera .views small { font-size: 11px; line-height: 1; }
 .glyph { width: 24px; height: 24px; flex: 0 0 auto; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; }
-#camera .levels { display: flex; flex-direction: column; border: 1px solid #8a6434; border-radius: 10px; overflow: hidden; }
+#camera .levels { display: flex; flex-direction: column; border: 1px solid #454e62; border-radius: 8px; overflow: hidden; }
 #camera .levels button { display: flex; align-items: center; gap: 8px; margin: 0; border: 0; border-radius: 0; box-shadow: none; padding: 5px 9px; font-size: 13px; text-align: left; }
 #camera .levels button + button { border-top: 1px solid #00000066; }
 #camera .levels i { width: 22px; height: 7px; border-radius: 4px; background: var(--level, linear-gradient(90deg, #ff7ad9 33%, #3fe0ff 33% 66%, #ff9f43 66%)); box-shadow: 0 0 6px var(--level, #0000); }
-#camera .levels button.on { background: var(--brass); }
+#camera .levels button.on { background: var(--glow); }
 #camera #ground { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 12px; padding: 4px; }
 #camera #ground .glyph { width: 18px; height: 18px; }
 @media (max-height: 640px) { #camera .views small { display: none; } #camera .views button { height: 36px; } .emblem { width: 44px; height: 44px; } h1 { font-size: 24px; } }
@@ -110,3 +106,5 @@ h1 small { font-size: 14px; margin-top: 3px; color: #cdb794; -webkit-text-fill-c
 header > #wind { padding: 3px 14px; line-height: 1.15; text-align: center; }
 #wind .dim { display: block; font-size: 11px; }
 @media (max-width: 1500px) { header { column-gap: 8px; } h1 { font-size: 30px; } h1 small { font-size: 13px; } header button { padding: 4px 9px; } }
+/* Ab mittlerer Breite entfällt das Ziel im Rundenschild (steht im Lagebericht), damit die Knöpfe nicht umbrechen */
+@media (max-width: 1700px) { #round .goal { display: none; } }
