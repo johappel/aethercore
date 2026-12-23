@@ -578,7 +578,7 @@
     const about = object ? describe(object) + '\n' : '';
     if (object && forced === null && A.harvestable(G, 0).includes(object))
       return { text: about + 'Du liegst schon daneben: Wähle „Ernten“.' };
-    if (p) return { p, text: `${about}${object ? 'Daneben' : 'Hierher'} fliegen: ${p.cost} von ${P.workers[sel].ether + 1} Schritten\nDu landest: ${A.LEVELS[p.level]}` };
+    if (p) return { p, text: `${about}${object ? 'Daneben' : 'Hierher'} fliegen: ${p.cost} von ${A.range(G, 0, sel)} Schritten\nDu landest: ${A.LEVELS[p.level]}` };
     if (object) return { text: about + 'Zu weit weg' };
     const empty = A.ALL.some((c) => !A.isCity(c) && near(m, view.screen(c, P.level)) < 0.9);
     return empty ? { text: 'Nicht erreichbar' } : {};

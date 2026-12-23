@@ -14,7 +14,7 @@
     gideon: { name: 'Gideon', title: 'der Eiserne Admiral', city: 1, ether: 3, color: '#ff6b5e',
       text: 'Taktik: zieht im Kampf 4 Schicksalsmarken und verwirft die schlechteste.' },
     rox: { name: 'Rox', title: 'der Maschinist', city: 1, ether: 3, color: '#5ab4ff',
-      text: 'Schlepper: 2 Harpunen, und geenterte Stücke gehen nie verloren.' },
+      text: 'Schlepper: 2 Harpunen, geenterte Stücke gehen nie verloren, und ihr schnelles Schiff fliegt 1 Schritt weiter.' },
   };
 
   const WINDS = [
@@ -363,9 +363,12 @@
   }
 
   /* ---------- Aktionen im Äther ---------- */
+  /* Flugreichweite in Schritten; Rox hat das schnellere Schiff */
+  const range = (G, pi, wi) => G.players[pi].workers[wi].ether + 1 + (G.players[pi].hero === 'rox' ? 1 : 0);
+
   function reachable(G, pi, workerIdx) {
     const P = G.players[pi];
-    const ap = P.workers[workerIdx].ether + 1;
+    const ap = range(G, pi, workerIdx);
     const seen = new Map([[key(P.q, P.r) + ',' + P.level, 0]]);
     const queue = [{ q: P.q, r: P.r, level: P.level, cost: 0 }];
     const out = [];
@@ -721,7 +724,7 @@
   }
 
   const api = { R, HULL, MAX_ROUND, FAME_GOAL, DIRS, DIR_NAMES, LEVELS, HEROES, EVENTS, BUILDINGS, PUBLIC, TRACKS, ALL,
-    dist, isCity, inPort, inBoard, newGame, act, odds, resolve, forecast, reachable, harvestable, boardable, targets,
+    dist, isCity, inPort, inBoard, newGame, act, odds, resolve, forecast, range, reachable, harvestable, boardable, targets,
     workersFor, cityOptions, cargoUsed, cargoFree, score, factors, intact, works, threats, interceptable, repairable, shieldLeft, gunLeft, SIDES };
   root.Aether = api;
   if (typeof module !== 'undefined') module.exports = api;
