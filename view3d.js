@@ -1,4 +1,5 @@
-/* Kleine 3D-Ansicht auf dem 2D-Canvas: drehbare Kamera, Prismen, Tiefensortierung. */
+/* Spielansicht: drehbare Kamera. Drei Schichten: Boden (2D), Modelle (Three.js, models3d.js), Markierungen und Schrift (2D).
+   Ohne Three.js werden die Modelle als einfache Prismen auf 2D gezeichnet. */
 (function () {
   'use strict';
   const A = window.Aether;
@@ -14,8 +15,22 @@
 
   const world = (p, y) => ({ x: Math.sqrt(3) * (p.q + p.r / 2), y: y || 0, z: 1.5 * p.r });
 
+  /* Standplatz der Bewohner: vor ihrem Gebäude am äußeren Rand des Feldes */
+  function folkAt(slot) {
+    if (slot < 0) return { x: 0.42, y: 0.37, z: 0.72, turn: 0.4 };
+    const c = world({ q: A.DIRS[slot][0], r: A.DIRS[slot][1] }), len = Math.hypot(c.x, c.z);
+    const ux = c.x / len, uz = c.z / len;
+    return { x: c.x + ux * 0.62 - uz * 0.3, y: 0.37, z: c.z + uz * 0.62 + ux * 0.3, turn: Math.atan2(ux, uz) };
+  }
+
   function create(cv) {
-    const ctx = cv.getContext('2d');
+    const top = cv.getContext('2d');
+    let ctx = top;                                          // Zeichenziel der Hilfsfunktionen
+    const layer = () => { const c = document.createElement('canvas'); cv.parentNode.insertBefore(c, cv); return c; };
+    const floor = layer(), solid = layer();
+    const models = window.AetherModels && window.AetherModels.create(solid, A, HEIGHT, LEVEL_COLOR, world);
+    const under = models ? floor.getContext('2d') : top;
+    if (!models) { floor.remove(); solid.remove(); }
     const cam = { ...PRESETS.over };
     let goal = null, w = 0, h = 0, raf = 0, scene = null, onFrame = null;
 
@@ -81,9 +96,12 @@
 
     function island(i, c, y) {
       const color = i.barren ? '#948d7e' : i.type === 'wood' ? '#43a35c' : '#6a9dad';
-      prism(c, y - 0.95, y - 0.28, 0.05, 0.82, '#6b4f3a');
-      prism(c, y - 0.28, y, 0.82, 0.9, color, { stroke: LEVEL_COLOR[i.level], width: 2.5 });
+      if (!models) {
+        prism(c, y - 0.95, y - 0.28, 0.05, 0.82, '#6b4f3a');
+        prism(c, y - 0.28, y, 0.82, 0.9, color, { stroke: LEVEL_COLOR[i.level], width: 2.5 });
+      }
       if (i.barren) return text('⬡' + i.resist, { ...c, y: y + 0.15 }, '#fff', 0.45);
+      if (models) return;
       const spots = [[-0.35, -0.1], [0.3, -0.3], [0.15, 0.35]];
       spots.map(([dx, dz]) => ({ x: c.x + dx, z: c.z + dz }))
         .sort((a, b) => project({ ...b, y }).depth - project({ ...a, y }).depth)
@@ -95,21 +113,24 @@
 
     function ship(s, i, c, y, ghost) {
       const color = PLAYER_COLOR[i];
+      if (!models) {
       prism(c, y - 0.3, y + 0.02, 0.3, 0.62, '#6b4630', { stroke: color, width: 2 });
       const balloon = [[0.62, 0.3], [0.82, 0.55], [1.02, 0.62], [1.22, 0.5], [1.38, 0.22]];
       for (let k = 1; k < balloon.length; k++)
         prism(c, y + balloon[k - 1][0] - 0.2, y + balloon[k][0] - 0.2, balloon[k - 1][1], balloon[k][1], color, { n: 10, turn: 0 });
+      }
       if (!ghost) text(i === 0 ? '▼ DU' : A.HEROES[s.hero].name, { ...c, y: y + 1.6 }, color, 0.38, 12);
     }
 
     function city(G, c, p) {
       const slot = A.DIRS.findIndex((d) => d[0] === p.q && d[1] === p.r);
-      prism(c, -0.9, 0.35, 0.55, 0.98, '#8a7052', { stroke: '#e9b95b88' });
+      const box = models ? () => {} : prism;              // die Gebäude kommen aus models3d.js
+      box(c, -0.9, 0.35, 0.55, 0.98, '#8a7052', { stroke: '#e9b95b88' });
       const top = 0.35;
       if (slot < 0) {                                              // der Turm
-        prism(c, top, top + 1.5, 0.75, 0.55, '#cbb893', { n: 8 });
-        prism(c, top + 1.5, top + 2.7, 0.55, 0.35, '#d9c9a0', { n: 8 });
-        prism(c, top + 2.7, top + 3.6, 0.5, 0, '#b5542f', { n: 8 });
+        box(c, top, top + 1.5, 0.75, 0.55, '#cbb893', { n: 8 });
+        box(c, top + 1.5, top + 2.7, 0.55, 0.35, '#d9c9a0', { n: 8 });
+        box(c, top + 2.7, top + 3.6, 0.5, 0, '#b5542f', { n: 8 });
         return;
       }
       const pub = { 0: 'handel', 2: 'taverne', 3: 'rat', 5: 'denkmal' }[slot];
@@ -117,41 +138,42 @@
         const built = !!G.built[pub];
         if (!built) {
           [[-0.35, -0.2, 0.5], [0.3, -0.15, 0.25], [0.05, 0.35, 0.36]].forEach(([dx, dz, hh]) =>
-            prism({ x: c.x + dx, z: c.z + dz }, top, top + hh, 0.17, 0.13, '#77706a', { n: 4 }));
+            box({ x: c.x + dx, z: c.z + dz }, top, top + hh, 0.17, 0.13, '#77706a', { n: 4 }));
         } else if (pub === 'denkmal') {
-          prism(c, top, top + 0.3, 0.6, 0.5, '#aaa6b8', { n: 4 });
-          prism(c, top + 0.3, top + 1.7, 0.22, 0.12, '#e9e4f5', { n: 4 });
-          prism(c, top + 1.7, top + 2.0, 0.18, 0, '#ffd15c', { n: 4 });
+          box(c, top, top + 0.3, 0.6, 0.5, '#aaa6b8', { n: 4 });
+          box(c, top + 0.3, top + 1.7, 0.22, 0.12, '#e9e4f5', { n: 4 });
+          box(c, top + 1.7, top + 2.0, 0.18, 0, '#ffd15c', { n: 4 });
         } else {
           const wall = { handel: '#d8a657', taverne: '#b9744a', rat: '#d6d2e4' }[pub];
           const roof = { handel: '#2f7d6d', taverne: '#8c2f2f', rat: '#3d55a5' }[pub];
-          prism(c, top, top + 0.75, 0.62, 0.62, wall, { n: 4 });
-          prism(c, top + 0.75, top + 1.35, 0.75, 0, roof, { n: 4 });
+          box(c, top, top + 0.75, 0.62, 0.62, wall, { n: 4 });
+          box(c, top + 0.75, top + 1.35, 0.75, 0, roof, { n: 4 });
         }
-        if (cam.dist < 17) text((built ? '' : '🏚 ') + A.PUBLIC[pub].name, { ...c, y: top + 2.25 }, built ? '#ffe2a0' : '#b9b3cc', 0.22);
       } else {                                                     // die beiden Spielerviertel
         const i = slot === 1 ? 0 : 1, P = G.players[i];
         const list = [...Array(P.houses).fill('#f0e0c0'), ...Array(P.works).fill('#c77d3a'), ...Array(P.labs).fill('#7fd6c2')];
         const spots = [[-0.4, -0.3], [0.35, -0.3], [-0.45, 0.2], [0.4, 0.2], [0, 0.45], [0, -0.55], [0, 0]];
         list.slice(0, 7).forEach((col, k) => {
           const t = { x: c.x + spots[k][0], z: c.z + spots[k][1] };
-          prism(t, top, top + 0.32, 0.22, 0.22, col, { n: 4 });
-          prism(t, top + 0.32, top + 0.6, 0.27, 0, PLAYER_COLOR[i], { n: 4 });
+          box(t, top, top + 0.32, 0.22, 0.22, col, { n: 4 });
+          box(t, top + 0.32, top + 0.6, 0.27, 0, PLAYER_COLOR[i], { n: 4 });
         });
-        if (cam.dist < 17) text(i === 0 ? 'Dein Viertel' : `Viertel ${A.HEROES[P.hero].name}`, { ...c, y: top + 1.2 }, PLAYER_COLOR[i], 0.22);
       }
     }
 
     function render() {
       const dpr = window.devicePixelRatio || 1;
       w = cv.clientWidth; h = cv.clientHeight;
-      cv.width = w * dpr; cv.height = h * dpr;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      for (const c of models ? [top, under] : [top]) {
+        c.canvas.width = w * dpr; c.canvas.height = h * dpr;
+        c.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      ctx = under;
       const bg = ctx.createRadialGradient(w / 2, h / 2, 20, w / 2, h / 2, Math.max(w, h) * 0.65);
       bg.addColorStop(0, '#3b2175'); bg.addColorStop(0.55, '#1c1247'); bg.addColorStop(1, '#0d0a1f');
       ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
       if (!scene) return;
-      const { G, marks, mode, hover, next, focus, goal: aim, signs } = scene;
+      const { G, marks, mode, hover, next, focus, goal: aim, signs, folk } = scene;
 
       for (const p of A.ALL) {
         if (A.isCity(p) || !scene.ground) continue;
@@ -181,7 +203,14 @@
       }
       if (scene.ground) for (const m of marks) poly(flat(world(m), 0, 0.9), mode === 'fly' ? '#6fe3ff2e' : '#ff7a5c55', '#9ff0ff99');
 
-      const things = [];
+      ctx = top;
+      const close = cam.dist < 13 && Math.hypot(cam.x, cam.z) < 2;     // in der Nahansicht der Stadt durchsichtig
+      const alphaOf = (o) => (o.level !== undefined && (close || (focus !== null && o.level !== focus)) ? 0.16 : 1);
+      const over = hover && marks.find((m) => m.q === hover.q && m.r === hover.r);
+      if (models) models.render(G, cam, w, h, alphaOf, over && mode === 'fly' ? over : null,
+        (folk || []).map((f) => ({ ...f, ...folkAt(f.slot) })));
+
+      const things = [];                                     // mit Modellen bleibt hier nur die Schrift
       A.ALL.filter(A.isCity).forEach((p) => things.push({ p, y: 0.5, draw: (c) => city(G, c, p) }));
       G.islands.forEach((i) => things.push({ p: i, y: HEIGHT[i.level], draw: (c, y) => island(i, c, y) }));
       G.players.forEach((s, i) => things.push({ p: s, y: HEIGHT[s.level], draw: (c, y) => ship(s, i, c, y) }));
@@ -189,7 +218,7 @@
         text(b.boss ? '🐉' : '🦑', { ...c, y: y + 0.25 }, '#fff', b.boss ? 1.6 : 1.0);
         text(`Stärke ${b.power}${b.boss ? ' ♥' + b.hp : ''}`, { ...c, y: y - 0.45 }, '#ff9b8a', 0.3);
       } }));
-      A.DIRS.forEach((d) => {                                // Holzstege von der Stadt in den Hafen
+      if (!models) A.DIRS.forEach((d) => {                   // Holzstege von der Stadt in den Hafen
         const from = world({ q: d[0], r: d[1] }), to = world({ q: d[0] * 2, r: d[1] * 2 });
         const ux = to.x - from.x, uz = to.z - from.z, len = Math.hypot(ux, uz);
         const at = (s, side, y) => ({ x: from.x + ux / len * s - uz / len * side, y, z: from.z + uz / len * s + ux / len * side });
@@ -204,9 +233,7 @@
       things.forEach((t) => { t.depth = project(world(t.p, t.y)).depth; });
       things.sort((a, b) => b.depth - a.depth);
       for (const t of things) {
-        const air = t.p.level !== undefined;                 // in der Nahansicht der Stadt durchsichtig
-        const close = cam.dist < 13 && Math.hypot(cam.x, cam.z) < 2;
-        ctx.globalAlpha = air && (close || (focus !== null && t.p.level !== focus)) ? 0.16 : 1;
+        ctx.globalAlpha = alphaOf(t.p);
         t.draw(world(t.p), t.y);
       }
       ctx.globalAlpha = 1;
@@ -228,15 +255,18 @@
         poly([b, { x: b.x - 10 * Math.cos(ang - 0.45), y: b.y - 10 * Math.sin(ang - 0.45) },
           { x: b.x - 10 * Math.cos(ang + 0.45), y: b.y - 10 * Math.sin(ang + 0.45) }], col);
       }
-      for (const s of signs || []) {                        // Bewohner mit Anliegen
+      for (const s of models ? [] : signs || []) {          // ohne Modelle: Zeichen statt Figuren
         const at = s.slot < 0 ? { q: 0, r: 0 } : { q: A.DIRS[s.slot][0], r: A.DIRS[s.slot][1] };
         text(s.mark, world(at, s.slot < 0 ? 4.5 : 1.9), s.mark === '✔' ? '#7dff9a' : '#ffe95c', 0.55, 15);
+      }
+      if (scene.citySlot !== null && scene.citySlot >= 0) {  // Stadtfeld unter der Maus
+        const d = A.DIRS[scene.citySlot];
+        poly(flat(world({ q: d[0], r: d[1] }), 0.37, 0.97), '#ffe2a022', '#ffe2a0', 2);
       }
       if (aim) {                                           // Pixels Vorschlag
         poly(flat(world(aim), HEIGHT[aim.level], 1.05), null, '#ffe95c', 4);
         text('✨ hier', world(aim, HEIGHT[aim.level] + 0.9), '#ffe95c', 0.4, 13);
       }
-      const over = hover && marks.find((m) => m.q === hover.q && m.r === hover.r);
       if (over && mode === 'fly') {                         // Geisterschiff mit Kurs
         const P = G.players[0], to = world(over);
         dashed(project(world(P, HEIGHT[P.level])), project({ ...to, y: HEIGHT[over.level] }), '#ffffffcc', 2);
@@ -278,21 +308,22 @@
       queue();
     }
 
-    /* Maus: rechts drehen, Mitte oder Umschalt schieben, Rad zoomen. Ein Finger dreht. */
+    /* Maus: nur rechts bewegt die Kamera (mit Umschalt schieben), Rad zoomt. Ein Finger dreht. */
     let drag = null, moved = false;
     cv.addEventListener('contextmenu', (e) => e.preventDefault());
     cv.addEventListener('pointerdown', (e) => {
-      drag = { sx: e.clientX, sy: e.clientY, x: e.clientX, y: e.clientY, pan: e.button === 1 || e.shiftKey, total: 0 };
+      drag = { sx: e.clientX, sy: e.clientY, x: e.clientX, y: e.clientY, pan: e.shiftKey, turn: e.button === 2 || e.pointerType === 'touch', total: 0 };
       moved = false;
       cv.setPointerCapture(e.pointerId);
-      if (e.button === 1) e.preventDefault();
     });
     cv.addEventListener('pointermove', (e) => {
       if (!drag) return;
       const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
       drag.x = e.clientX; drag.y = e.clientY; drag.total += Math.abs(dx) + Math.abs(dy);
       if (!moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 9) return;
-      moved = true; goal = null;
+      moved = true;                      // verzogener Linksklick: kein Flug
+      if (!drag.turn) return;
+      goal = null;
       if (drag.pan) {
         const k = cam.dist / Math.min(w, h * 1.45);
         cam.x = Math.max(-9, Math.min(9, cam.x - (dx * Math.cos(cam.yaw) + dy * Math.sin(cam.yaw)) * k));
@@ -318,9 +349,10 @@
       set(s) { scene = s; render(); },
       redraw: render,
       preset: (name) => fly(PRESETS[name]),
-      focusOn: (p) => fly({ x: world(p).x, z: world(p).z, y: HEIGHT[p.level] || 0, dist: 15 }),
+      focusOn: (p) => fly({ x: world(p).x, z: world(p).z, y: (HEIGHT[p.level] || 0) + 0.3, dist: 8 }),
       screen, cam,
       point: (p, y) => project(world(p, y)),
+      folk: (slot) => { const f = folkAt(slot); return project({ x: f.x, y: f.y + 0.24, z: f.z }); },
       wasDrag: () => moved,
       dragging: () => !!drag && moved,
       set onFrame(f) { onFrame = f; },
