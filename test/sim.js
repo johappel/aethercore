@@ -66,6 +66,23 @@ for (const place of St.PLACES) {
   }
 }
 console.log('Stadtaufgaben erfüllt:', solved);
+// Höchstens drei offene Aufträge; nach dem Ablegen ist wieder Platz
+{
+  const S = St.log(), open = St.PLACES.filter((p) => p.quests.length);
+  open.slice(0, St.MAX_OPEN).forEach((p) => assert(St.accept(S, P, p) || St.status(S, P, p) !== 'offer'));
+  const P2 = A.newGame({ seed: 8 }).players[0], S2 = St.log();
+  open.slice(0, St.MAX_OPEN).forEach((p) => assert(St.accept(S2, P2, p)));
+  assert.strictEqual(St.accept(S2, P2, open[St.MAX_OPEN]), false, 'Vierter Auftrag');
+  St.drop(S2, open[0]);
+  assert(St.accept(S2, P2, open[St.MAX_OPEN]), 'Nach dem Ablegen');
+}
+// Anführer: im Hafen Äther oder Stadt, draußen nur Äther
+{
+  const F = A.newGame({ seed: 3 });
+  assert(A.workersFor(F, 0, 'ether').includes(0) && A.workersFor(F, 0, 'city').includes(0), 'Anführer im Hafen');
+  Object.assign(F.players[0], { q: -4, r: 0 });
+  assert(A.workersFor(F, 0, 'ether').includes(0) && !A.workersFor(F, 0, 'city').includes(0), 'Anführer draußen');
+}
 for (const hero of ids) {
   let wins = 0, chance = 0;
   const N = 20000;

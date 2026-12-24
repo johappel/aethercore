@@ -4,6 +4,7 @@ Stand 24.12.2026. Aufwand: **klein** = Text/Anzeige, **mittel** = neue Oberfläc
 
 ## 0. Erledigt
 - Pluszeichen im Heldentableau entfernt.
+- Paket 1: Anführer startet auch aus dem Hafen, höchstens 3 offene Aufträge, Punktestand mit Rechenweg, Kampfrechnung, Äther/Stadt-Beschriftung, Harpunen- und Absturztext, Stadtansicht ohne Ätherraum, Kostenübersicht.
 
 ## 1. Antworten auf die Spielerfragen (Stand heute im Code)
 

@@ -180,9 +180,11 @@
     const group = (title, slots, note) => `<h4>${title}${note ? ` <span class="dim">${note}</span>` : ''}</h4><div class="slots ${title.split(' ')[1].toLowerCase()}">${slots.join('')}</div>`;
 
     /* Schiff */
+    const crashText = `Ab ${A.HULL - 1} Schaden stürzt das Schiff ab: Notschlepp in den Hafen, die Fracht ist weg${P.hero === 'rox' ? ', das Geschleppte rettet Rox' : ', das Geschleppte auch'}.`;
+    const hookText = `Der Enterhaken selbst geht nie kaputt.${P.hero === 'rox' ? '' : ' Nur beim Absturz geht das Geschleppte verloren.'}`;
     const cargo = hold(P).map((x) => {
       if (x === '💥') return slot('broken', '💥', 'Schaden', 'Beschädigter Laderaum',
-        `Jeder Schaden kostet einen Frachtplatz. Ab ${A.HULL - 1} Schaden stürzt das Schiff ab.`, [has(A.inPort(P), 'In den Hafen fliegen: 1 Material je Schaden, je Werkstatt einer frei')]);
+        `Jeder Schaden kostet einen Frachtplatz. ${crashText}`, [has(A.inPort(P), 'In den Hafen fliegen: 1 Material je Schaden, je Werkstatt einer frei')]);
       if (x) return slot('full', x, x === '🌲' ? 'Holz' : 'Stein', x === '🌲' ? 'Holz an Bord' : 'Stein an Bord',
         'Zählt erst, wenn es entladen ist. Im Hafen wandert die Fracht ins Lager.', [has(A.inPort(P), 'Zum Entladen in den Hafen fliegen')]);
       return slot('open', '📦', 'frei', 'Freier Frachtplatz', 'Hier passt ein Holz oder Stein hinein.',
@@ -193,19 +195,19 @@
       : slot(G.built.handel && P.gold >= 3 ? 'open' : 'locked', CANNON, 'Kanone', 'Freier Geschützplatz', 'Jede Kanone gibt +1 Kampfkraft.',
         [has(G.built.handel, 'Das Handelshaus steht'), has(P.gold >= 3, `3 Gold (du hast ${P.gold})`), has(false, 'Stadtaktion „Kanone kaufen“')])));
     const hooks = Array.from({ length: P.harpoons }, (_, k) => (k < P.towed.length
-      ? slot('full', '🪨', 'im Schlepp', 'Bruchstück im Schlepp', 'Im Hafen wird daraus ein Bauplatz in deinem Viertel.', [has(A.inPort(P), 'In den Hafen fliegen')])
-      : slot('open', '🪝', 'frei', 'Freie Harpune', 'Damit schleppst du kahle Inseln ab.',
+      ? slot('full', '🪨', 'im Schlepp', 'Bruchstück im Schlepp', `Im Hafen wird daraus ein Bauplatz in deinem Viertel. ${hookText}`, [has(A.inPort(P), 'In den Hafen fliegen')])
+      : slot('open', '🪝', 'frei', 'Freie Harpune', `Damit schleppst du kahle Inseln ab. ${hookText}`,
         [has(false, 'Neben eine kahle Insel fliegen'), has(false, 'Arbeiterwert mindestens so hoch wie ihr Widerstand ⬡'), has(false, 'Aktion „Entern“')])));
     if (P.harpoons < 2) hooks.push(slot(G.built.handel && P.gold >= 4 ? 'open' : 'locked', '🪝', 'Harpune', 'Platz für eine zweite Harpune',
-      'Damit schleppst du zwei Bruchstücke gleichzeitig.',
+      'Zwei Haken schleppen zwei kahle Inseln zugleich: zwei Bauplätze mit einer Heimreise.',
       [has(G.built.handel, 'Das Handelshaus steht'), has(P.gold >= 4, `4 Gold (du hast ${P.gold})`), has(false, 'Stadtaktion „Zweite Harpune kaufen“')]));
 
     /* Personal */
     const names = { hero: ['★', 'Anführer'], sailor: ['⚓', 'Matrose'], clerk: ['🏛', 'Angestellter'] };
     const crew = P.workers.map((w) => {
       const [icon, name] = names[w.kind];
-      const value = w.kind === 'hero' ? `${w.ether}/${w.city}` : (w.ether ?? w.city);
-      const where = w.kind === 'hero' ? `Äther ${w.ether}, Stadt ${w.city}. Arbeitet dort, wo das Schiff ist.` : w.kind === 'sailor' ? `Arbeitet im Äther mit Wert ${w.ether}.` : `Arbeitet in der Stadt mit Wert ${w.city}.`;
+      const value = w.kind === 'hero' ? `Äther ${w.ether} · Stadt ${w.city}` : (w.ether ?? w.city);
+      const where = w.kind === 'hero' ? `Äther ${w.ether}, Stadt ${w.city}. Im Hafen wählst du: Äther oder Stadtaktion. Draußen arbeitet er nur im Äther.` : w.kind === 'sailor' ? `Arbeitet im Äther mit Wert ${w.ether}.` : `Arbeitet in der Stadt mit Wert ${w.city}.`;
       return slot(w.used ? 'full used' : 'full', icon, `${name}<em class="val">${value}</em>`, name, `${where} ${w.used ? 'Diese Runde schon eingesetzt.' : 'Noch frei.'} Werkstätten geben allen Arbeitern +1.`);
     });
     const hire = Math.max(2, 6 - 3), maxSailors = 2 + P.houses;
@@ -235,8 +237,8 @@
     const factor = { militaer: ['⚔️', `Kanonen + 1 = ${P.cannons + 1}`], wirtschaft: ['💰', `je 2 Gold 1, höchstens 5 = ${A.factors(P).wirtschaft}`], forschung: ['🔬', `Labore × 3 + Wissen = ${A.factors(P).forschung}`] };
     const tracks = Object.entries(A.TRACKS).map(([id, name]) => {
       const n = P.tracks[id], [icon, how] = factor[id];
-      return slot(n ? 'full' : G.built.rat ? 'open' : 'locked', icon, `${name}<em class="pips">${[0, 1, 2].map((k) => `<b class="${k < n ? 'on' : ''}"></b>`).join('')}</em>`, `Einfluss: ${name}`,
-        `Endwertung: Stufe × (${how}).${id === 'militaer' ? ` Stadtgeschütz: ${A.gunLeft(G, P)} Ladung.` : id === 'forschung' ? ` Ätherschild (braucht ein Labor): ${A.shieldLeft(P)} Ladung.` : ''}`,
+      return slot(n ? 'full' : G.built.rat ? 'open' : 'locked', icon, `${name}<em class="pips">${[0, 1, 2].map((k) => `<b class="${k < n ? 'on' : ''}"></b>`).join('')}</em><em class="val">${A.score(P).parts[name]} P.</em>`, `Einfluss: ${name}`,
+        `Endwertung: Stufe ${n} × (${how}) = ${A.score(P).parts[name]} Punkte.${id === 'militaer' ? ` Stadtgeschütz: ${A.gunLeft(G, P)} Ladung.` : id === 'forschung' ? ` Ätherschild (braucht ein Labor): ${A.shieldLeft(P)} Ladung.` : ''}`,
         n >= 3 ? [] : [has(G.built.rat, 'Der Regierungssitz steht'), has(P.gold >= 2 || P.lore >= 1, '2 Gold oder 1 Wissen'), has(false, `Stadtaktion „Einfluss: ${name}“`)]);
     });
 
@@ -245,6 +247,7 @@
       ${depot(P.stock)}
       <div class="cols">
         <section><h4>🎈 Luftschiff <span class="dim">${A.cargoFree(P)} Frachtplätze frei</span></h4>
+          <p class="dim">🪝 Harpune: kahle Insel abschleppen. 💥 Absturz ab ${A.HULL - 1} Schaden (jetzt ${P.damage}).</p>
           <div class="ship" style="--cloth:${i ? '#6d2f9e' : '#a8262a'}">${balloon}
             <div class="hull"><div class="bow"><small>Bug</small>${hooks.join('')}</div><div class="hold"><small>Frachtraum</small><div>${cargo.join('')}</div></div></div>
             <div class="ports"><small>Geschütze</small>${guns.join('')}</div>

@@ -206,3 +206,18 @@ dialog.wide { max-width: 860px; }
 .depot em { width: 100%; text-align: center; font-style: normal; font-size: 11px; color: var(--dim); }
 #rival .depot { display: none; }
 .sheet .depot { max-width: 340px; }
+
+/* Kosten- und Punktetabelle, Fehlmengen */
+.bad { color: #ff9b8a; }
+.sums { width: 100%; border-collapse: collapse; font-size: 13px; }
+.sums th, .sums td { text-align: left; vertical-align: top; padding: 3px 8px 3px 0; border-bottom: 1px solid #ffffff1f; }
+.sums tr.ok td:last-child { color: #7dff9a; }
+.token b { text-align: center; line-height: 1.05; }
+.token b:has(br) { font-size: 10px; }
+
+/* Schmale Fenster: Kopfzeile nur mit Symbolen. Die Beschriftung bleibt für Vorleseprogramme erhalten. */
+@media (max-width: 1500px) {
+  header button .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  header button { position: relative; }
+}
+@media (max-width: 500px) { header { column-gap: 4px; } header button { padding: 4px 6px; } }

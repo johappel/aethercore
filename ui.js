@@ -58,7 +58,7 @@
   function draw() {
     if (!G) return;
     view.set({ G: staged || G, blowing, folk: St.PLACES.map((p) => ({ id: p.id, slot: p.slot,
-        mark: A.inPort(G.players[0]) ? { active: '#ffcc33', ready: '#4dff7a' }[St.status(quests, G.players[0], p)] : undefined })), marks: marks(), mode, hover, citySlot, ground, reach, focus, goal, next: G.over || calmWind ? null : A.forecast(staged || G),
+        mark: A.inPort(G.players[0]) ? { active: '#ffcc33', ready: '#4dff7a' }[St.status(quests, G.players[0], p)] : undefined })), marks: view.town() ? [] : marks(), mode, hover, citySlot, ground, reach, focus, goal, next: G.over || calmWind || view.town() ? null : A.forecast(staged || G),
       signs: !A.inPort(G.players[0]) ? [] : St.PLACES.map((p) => ({ slot: p.slot, mark: { active: '⏳', ready: '✔' }[St.status(quests, G.players[0], p)] })).filter((s) => s.mark) });
   }
 
@@ -149,7 +149,7 @@
       const info = st === 'active' || st === 'ready' ? `<br><span class="dim">${St.current(quests, p).title}: ${St.progress(quests, P, p).text}</span>` : '';
       return `<button class="opt" data-place="${p.id}">${mark} ${p.icon} ${p.who}${info}</button>`;
     }).join('');
-    return `<div class="card"><h3>Aufträge</h3>${rows}</div>`;
+    return `<div class="card"><h3>Aufträge <span class="dim">${Object.keys(quests.active).length}/${St.MAX_OPEN} offen</span></h3>${rows}</div>`;
   }
 
   /* Gespräch: Porträt links, Worte rechts, Antworten darunter; die Stadt bleibt sichtbar */
@@ -172,8 +172,13 @@
     else if (!q) words += '<p class="dim">Hier gibt es gerade nichts mehr zu tun.</p>';
     else {
       words += `<div class="quest"><h3>${q.title}</h3><p>${q.story}</p><div class="dim">Belohnung: ${St.rewardText(q.reward)}</div>`;
-      if (st === 'offer') replies += '<button data-q="accept">Ich helfe.</button>';
+      if (st === 'offer' && St.full(quests)) {
+        words += `<p class="warn">Du hast schon ${St.MAX_OPEN} offene Aufträge. Lege einen ab, sein Fortschritt verfällt dabei.</p>`;
+        replies += St.PLACES.filter((x) => x.id in quests.active)
+          .map((x) => `<button data-q="drop" data-drop="${x.id}">Ablegen: „${St.current(quests, x).title}“ (${x.who})</button>`).join('');
+      } else if (st === 'offer') replies += '<button data-q="accept">Ich helfe.</button>';
       else {
+        replies += `<button data-q="drop" data-drop="${p.id}" class="quiet">Auftrag ablegen</button>`;
         words += `<p>Stand: ${St.progress(quests, P, p).text}</p>`;
         if (st === 'ready') {
           if (mine) replies += '<button data-q="done">Hier, ich habe es erledigt. (Abgeben)</button>';
@@ -184,6 +189,7 @@
     }
     talk(p, words, replies + '<button data-q="close">Weiterziehen</button>', (b) => {
       if (b.dataset.q === 'accept') { St.accept(quests, P, p); visit(id); render(); }
+      else if (b.dataset.q === 'drop') { St.drop(quests, St.byId(b.dataset.drop)); visit(id); render(); }
       else if (b.dataset.q === 'done') {
         const done = St.complete(quests, P, p, A.inPort(P));
         if (done) G.log.push(`${p.icon} ${p.who}: „${done.title}“ erfüllt (${St.rewardText(done.reward)}).`);
@@ -214,7 +220,7 @@
   function cityOver(e) {
     const spot = cityAt(e);
     if (!spot || spot.person) return spot;              // eine angeklickte Figur geht immer vor
-    if (human() && sel !== null) { const { p, bd } = markAt(e); if (p && bd < 0.35) return null; }
+    if (!view.town() && human() && sel !== null) { const { p, bd } = markAt(e); if (p && bd < 0.35) return null; }
     return spot;
   }
   function cityText(spot) {
@@ -232,7 +238,7 @@
     const worker = able.includes(sel) ? sel : able[0];
     const list = worker === undefined ? [] : A.cityOptions(G, 0, P.workers[worker].city)
       .filter((o) => BUILT_ACTIONS[spot.pub].includes(o.id.split(':')[0]));
-    const body = list.map((o) => `<button class="opt" data-c="${o.id}" ${o.ok ? '' : 'disabled'}><b>${o.label}</b><br><span class="dim">${o.detail}</span></button>`).join('') ||
+    const body = list.map((o) => `<button class="opt" data-c="${o.id}" ${o.ok ? '' : 'disabled'}><b>${o.label}</b><br><span class="dim">${o.detail}</span>${lacking(o)}</button>`).join('') ||
       `<p class="dim">${BUILT_ACTIONS[spot.pub].length ? 'Dafür brauchst du gerade einen freien Arbeiter für die Stadt.' : 'Hier gibt es nichts zu tun.'}</p>`;
     const person = spot.place ? `<button data-visit="${spot.place.id}">${spot.place.who} ansprechen</button>` : '';
     const act = (btn) => {
@@ -275,6 +281,26 @@
     }).join('');
   }
 
+  const lacking = (o) => (o.ok ? '' : `<br><span class="bad">Dir fehlt: ${o.missing.join(', ')}</span>`);
+
+  /* Feste Tabelle aller Stadtaktionen, gerechnet mit dem besten freien Stadtarbeiter */
+  function showCosts() {
+    const P = G.players[0];
+    const free = P.workers.filter((w) => w.city !== undefined && !w.used).map((w) => w.city);
+    const value = Math.max(...(free.length ? free : P.workers.filter((w) => w.city !== undefined).map((w) => w.city)));
+    const rows = A.cityOptions(G, 0, value).map((o) => `<tr class="${o.ok ? 'ok' : ''}"><th scope="row">${o.label}</th><td>${o.cost}</td><td>${o.ok ? '✅ bezahlbar' : `fehlt: ${o.missing.join(', ')}`}</td></tr>`).join('');
+    modal(`<h2>Kostenübersicht</h2><p class="dim">Lager: 🌲${P.stock.wood} ⛰️${P.stock.stone} · 🪙${P.gold} · 📘${P.lore} · Lagerhaus: 🌲${G.warehouse.wood} ⛰️${G.warehouse.stone}<br>Gerechnet mit Stadtwert ${value} (ab 3 spart er beim Bauen 1 Material).</p>
+      <table class="sums"><thead><tr><th>Aktion</th><th>Kosten</th><th>Stand</th></tr></thead><tbody>${rows}</tbody></table><button>Schließen</button>`, () => dlg.close(), 'report');
+  }
+
+  /* Endwertung, wie sie jetzt ausfiele, für beide Seiten mit Rechenweg */
+  function showScore() {
+    const s = G.players.map(A.score), name = A.heroOf(G.players[1]).name;
+    const rows = Object.keys(s[0].parts).map((k) => `<tr><th scope="row">${k}</th>${s.map((x) => `<td><b>${x.parts[k]}</b><br><span class="dim">${x.how[k]}</span></td>`).join('')}</tr>`).join('');
+    modal(`<h2>Punktestand</h2><p>Gewonnen hat, wer am Ende die meisten Punkte hat. Das Denkmal mit ${A.FAME_GOAL} Ruf beendet nur die Partie.</p>
+      <table class="sums"><thead><tr><th></th><th>Du</th><th>${name}</th></tr></thead><tbody>${rows}<tr><th scope="row">Gesamt</th>${s.map((x) => `<td><b>${x.total}</b></td>`).join('')}</tr></tbody></table><button>Schließen</button>`, () => dlg.close(), 'report');
+  }
+
   function renderActions() {
     const box = $('actions'), P = G.players[0];
     if (G.over) { box.innerHTML = '<div class="card"><b>Partie beendet.</b></div>'; return; }
@@ -296,14 +322,14 @@
     }
     if (city) {
       const opts = A.cityOptions(G, 0, P.workers[sel].city);
-      const button = (o) => `<button class="opt" data-c="${o.id}" ${o.ok ? '' : 'disabled'}><b>${o.label}</b><br><span class="dim">${o.detail}</span></button>`;
+      const button = (o) => `<button class="opt" data-c="${o.id}" ${o.ok ? '' : 'disabled'}><b>${o.label}</b><br><span class="dim">${o.detail}</span>${lacking(o)}</button>`;
       const no = opts.filter((o) => !o.ok);
       html += `<div class="choices">${opts.filter((o) => o.ok).map(button).join('')}</div>` +
         (no.length ? `<details><summary>Noch nicht möglich (${no.length})</summary><div class="choices">${no.map(button).join('')}</div></details>` : '');
     }
     html += '<div class="bar">';
     P.workers.forEach((w, i) => {
-      const val = w.kind === 'hero' ? `${w.ether}/${w.city}` : (w.ether ?? w.city);
+      const val = w.kind === 'hero' ? `Äther ${w.ether}<br>Stadt ${w.city}` : (w.ether ?? w.city);
       const [icon, name] = names[w.kind];
       html += `<button data-w="${i}" class="token ${i === sel ? 'on' : ''}" ${usable.has(i) ? '' : 'disabled'}><span>${icon}</span><small>${name}</small><b>${val}</b></button>`;
     });
@@ -314,7 +340,8 @@
   function hint() {
     if (!human() || sel === null) return '';
     if (!A.workersFor(G, 0, 'ether').includes(sel)) return 'Wähle unten eine Stadtaktion.';
-    return { fly: `Zielebene: ${forced === null ? 'automatisch' : A.LEVELS[forced]} (Taste T). Klick auf Feld, Insel oder Bestie.`,
+    const both = A.workersFor(G, 0, 'city').includes(sel) ? 'Im Hafen hat dein Anführer die Wahl: Äther oder Stadtaktion. ' : '';
+    return both + { fly: `Zielebene: ${forced === null ? 'automatisch' : A.LEVELS[forced]} (Taste T). Klick auf Feld, Insel oder Bestie.`,
       harvest: 'Ernten: bewachsene Insel direkt neben dir auf derselben Ebene.',
       board: 'Entern: kahle Insel neben dir, Arbeiterwert mindestens so hoch wie ihr Widerstand ⬡.',
       fight: 'Kämpfen: Bestie oder Rivalenschiff auf einem Nachbarfeld.',
@@ -434,7 +461,8 @@
   }
 
   function render() {
-    $('round').innerHTML = `Runde <b>${G.round}</b>/${A.MAX_ROUND}<span class="goal"> · Ziel: Denkmal und ${A.FAME_GOAL} Ruf</span>`;
+    $('round').innerHTML = `Runde <b>${G.round}</b>/${A.MAX_ROUND}<span class="goal"> · Ende: Denkmal und ${A.FAME_GOAL} Ruf</span>`;
+    $('score').innerHTML = `🏆 <span class="lbl">Punkte</span> <b>${A.score(G.players[0]).total}</b> : ${A.score(G.players[1]).total}`;
     $('wind').innerHTML = `💨 Nächster Wind: <b>${G.wind.name}</b> nach <b>${A.DIR_NAMES[G.wind.dir]}</b> <span class="dim">(Oben ${G.wind.moves[2]} · Mitte ${G.wind.moves[1]} · Unten ${G.wind.moves[0]})</span>`;
     const built = Object.entries(A.PUBLIC).map(([id, b]) => `<div class="${A.works(G, id) ? '' : 'dim'}">${G.broken[id] ? '⚠️' : G.built[id] ? '✅' : '🏚️'} ${b.name}${G.broken[id] ? ' (beschädigt)' : G.built[id] ? '' : ` (${b.wood}/${b.stone})`}</div>`).join('');
     $('me').innerHTML = Card.small(G, 0, !acting, shown);
@@ -650,6 +678,7 @@
     lastMove = e;
     if (!G || view.dragging()) return hideTip();
     const spot = cityOver(e);
+    if (!spot && view.town()) { hideTip(); cv.style.cursor = ''; return draw(); }
     const fly = !spot && flying() ? flyHint(e) : {};
     reach = !!fly.reach;
     hover = spot ? null : fly.p || (human() && sel !== null && markAt(e).p) || pickHex(e);
@@ -678,7 +707,7 @@
     if (view.wasDrag() || !G) return;
     const spot = cityOver(e);
     if (spot) { hideTip(); return openCity(spot); }
-    if (!human() || sel === null) return;
+    if (view.town() || !human() || sel === null) return;
     const { p } = markAt(e);
     if (p) { hideTip(); doAct({ type: mode, worker: sel, q: p.q, r: p.r, level: p.level }); }
   });
@@ -711,8 +740,8 @@
       localStorage.setItem('aether.ground', ground ? '1' : '0');
       b.classList.toggle('on', ground);
       draw();
-    } else if (b.dataset.view) view.preset(b.dataset.view);
-    else if (b.dataset.ship) view.focusOn(G.players[0]);
+    } else if (b.dataset.view) { view.preset(b.dataset.view); draw(); }
+    else if (b.dataset.ship) { view.focusOn(G.players[0]); draw(); }
     else if (b.dataset.f !== undefined) {
       focus = b.dataset.f === '' ? null : +b.dataset.f;
       $('camera').querySelectorAll('[data-f]').forEach((x) => x.classList.toggle('on', x === b));
@@ -741,14 +770,14 @@
 
   const RULES = `<h2>So spielst du</h2>
     <details name="rules" open><summary>Am Zug</summary>
-    <p>Ihr setzt abwechselnd je einen Arbeiter ein. <b>Matrosen</b> handeln im Äther, <b>Angestellte</b> in der Stadt. Dein <b>Anführer</b> arbeitet dort, wo dein Schiff ist.</p></details>
+    <p>Ihr setzt abwechselnd je einen Arbeiter ein. <b>Matrosen</b> handeln im Äther, <b>Angestellte</b> in der Stadt. Dein <b>Anführer</b> arbeitet im Äther; liegt dein Schiff im Hafen, wählst du: Äther oder Stadtaktion.</p></details>
     <details name="rules"><summary>Fliegen und Ernten</summary>
     <p><b>Fliegen:</b> Wert + 1 Bewegungspunkte, auch ein Ebenenwechsel kostet einen. Die Ebene wählt sich selbst, mit <b>Taste T</b> legst du sie fest; klick auf eine Insel, um auf ihrer Höhe daneben zu landen. <b>Ernten</b> füllt den Frachtraum, die Insel wird kahl. Kahle Inseln kannst du <b>entern</b> und in den Hafen schleppen: Das sind deine Bauplätze. Sie docken als Plattformen am Stadtrand an (Fähnchen: noch frei), dort stehen auch deine Bauten.</p></details>
     <details name="rules"><summary>Bauen</summary>
     <p>Mit Holz und Stein baust du privat oder <b>lieferst Aufträge</b>. Lieferungen füllen das Lagerhaus und bringen ein Fähnchen. Wird ein öffentliches Gebäude errichtet, kassieren Bauherr und alle Fähnchen.</p></details>
     <details name="rules"><summary>Kamera und Stadt</summary>
     <p><b>Kamera mit Maus:</b> rechte Taste ziehen dreht, Umschalt + Ziehen verschiebt, das Mausrad zoomt. <b>Am Touchscreen:</b> ein Finger dreht und neigt, zwei Finger spreizen oder zusammenziehen zoomt, zwei Finger gemeinsam ziehen verschiebt. Die Ebenen haben Farben: <b style="color:#ff9f43">Unten</b>, <b style="color:#3fe0ff">Mitte</b>, <b style="color:#ff7ad9">Oben</b>.</p>
-    <p><b>Stadt:</b> Klick auf den Turm oder die Felder darum. Die Bewohner stehen vor ihren Gebäuden und haben Geschichten und Aufgaben (angenommene Aufgaben – goldener Ring: läuft, grüner Ring: bereit zum Abgeben). Ansprechen kannst du sie, wenn dein Schiff im Hafen liegt. Annehmen und Zuhören kostet keinen Arbeiter.</p></details>
+    <p><b>Stadt:</b> Klick auf den Turm oder die Felder darum. Die Bewohner stehen vor ihren Gebäuden und haben Geschichten und Aufgaben (angenommene Aufgaben – goldener Ring: läuft, grüner Ring: bereit zum Abgeben). Ansprechen kannst du sie, wenn dein Schiff im Hafen liegt; höchstens 3 Aufträge sind gleichzeitig offen. Die Ansicht „Stadt“ blendet den Ätherraum aus, „Übersicht“ zeigt wieder alles. Annehmen und Zuhören kostet keinen Arbeiter.</p></details>
     <details name="rules"><summary>Wind und Einschläge</summary>
     <p>Die Pfeile zeigen, wohin der Wind die Inseln am Rundenende treibt. Rammen sie dein Schiff, gibt es Schaden. In Runde 7 erwacht der Schlundwyrm.</p>
     <p><b>Einschläge:</b> Eine Insel, die in die Stadt treibt, zerbricht dort und beschädigt so viele Gebäude, wie ihre Wucht angibt (Widerstand 1–2: 1, 3: 2, 4: 3; bis Runde 3 immer 1). Je nach Turmseite trifft es dein Viertel, das des Rivalen oder die öffentlichen Gebäude. Beschädigte Gebäude wirken und zählen nicht; ein Treffer auf ein Viertel, in dem schon alles beschädigt ist, zerstört eines. <b>Abfangen</b> mit dem Schiff verhindert den Einschlag (Arbeiterwert + Kanonen mindestens Wucht + 1). <b>Reparieren</b> ist eine Stadtaktion: je Gebäude 1 Holz oder Stein, mit jeder heilen Werkstatt eines mehr. Abfangen und öffentliche Reparatur bringen Fähnchen.</p></details>
@@ -756,7 +785,8 @@
     <p><b>Schiff reparieren</b> geschieht im Hafen von selbst und kostet 1 Material je Schaden; jede heile Werkstatt macht einen kostenlos. Ohne Material bleiben höchstens 2 Schäden.</p>
     <p><b>Ätherschild:</b> Mit einem heilen Labor fängt er 1 Schaden am Schiff oder 1 Wucht gegen dein Viertel ab (ab Forschung Stufe 2: zwei). <b>Stadtgeschütz:</b> Steht der Regierungssitz, senkt deine Militärstufe die Wucht gegen dein Viertel oder die öffentlichen Gebäude. Beide laden sich mit jedem Wind neu. Beschädigte Gebäude geben keinen Bonus, bis sie repariert sind.</p></details>
     <details name="rules"><summary>Ende</summary>
-    <p>Ende: Kriegsdenkmal steht und jemand hat ${A.FAME_GOAL} Ruf, spätestens nach Runde ${A.MAX_ROUND}.</p></details>`;
+    <p><b>Ende:</b> Kriegsdenkmal steht und jemand hat ${A.FAME_GOAL} Ruf, spätestens nach Runde ${A.MAX_ROUND}.</p>
+    <p><b>Sieg:</b> Die meisten Punkte: Ruf + 2 je heilem Wohnhaus + Einfluss (Stufe × Faktor). Der Punktestand oben zeigt die Rechnung.</p></details>`;
 
   function start() {
     busy = false;
@@ -788,9 +818,11 @@
   }
 
   $('help').onclick = () => { if (!dlg.open) modal(RULES + '<button>Zurück</button>', () => dlg.close(), 'rules'); };
-  const speaker = () => { $('mute').textContent = Snd.muted() ? '🔇 Ton aus' : '🔊 Ton an'; };
+  const speaker = () => { $('mute').innerHTML = Snd.muted() ? '🔇 <span class="lbl">Ton aus</span>' : '🔊 <span class="lbl">Ton an</span>'; };
   $('mute').onclick = () => { Snd.setMuted(!Snd.muted()); speaker(); Snd.play('turn'); };
   speaker();
+  $('costs').onclick = () => { if (!dlg.open && G && !G.over) showCosts(); };
+  $('score').onclick = () => { if (!dlg.open && G) showScore(); };
   $('report').onclick = () => { if (!dlg.open && G && !G.over) showReport(); };
   $('restart').onclick = () => { if (!dlg.open) start(); };
   // Escape darf keine Entscheidung überspringen

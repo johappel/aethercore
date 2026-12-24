@@ -38,6 +38,8 @@
     cv.parentNode.insertBefore(backdrop, cv.parentNode.firstChild);
     const sky = window.AetherSky && window.AetherSky.create(backdrop, cam);
     let goal = null, w = 0, h = 0, raf = 0, scene = null, onFrame = null;
+    let inTown = false;                                    // Stadtansicht: der Ätherraum ist ausgeblendet
+    const town = () => inTown && (goal || cam).dist < 13;  // herausgezoomt ist wieder alles da
 
     /* ---------- Animation ----------
        set() vergleicht den neuen Stand mit dem letzten: Was sich bewegt hat, gleitet; Ereignisse bekommen Ring und Schrift. */
@@ -310,7 +312,7 @@
       }
       // Schatten in Ebenenfarbe und Lot zum Boden
       const flying = [...G.islands, ...G.players, ...G.beasts];
-      for (const o of flying) {
+      for (const o of town() ? [] : flying) {
         // ohne Bodengitter nur für das eigene Schiff und das Objekt unter der Maus
         if (!(scene.ground || o === G.players[0] || (hover && o.q === hover.q && o.r === hover.r))) continue;
         const c = world(o);
@@ -321,7 +323,8 @@
 
       ctx = top;
       const close = cam.dist < 13 && Math.hypot(cam.x, cam.z) < 2;     // in der Nahansicht der Stadt durchsichtig
-      const alphaOf = (o) => (o.level !== undefined && (close || (focus !== null && o.level !== focus)) ? 0.16 : 1);
+      const hidden = town();
+      const alphaOf = (o) => (o.level === undefined ? 1 : hidden ? 0 : close || (focus !== null && o.level !== focus) ? 0.16 : 1);
       const over = hover && marks.find((m) => m.q === hover.q && m.r === hover.r);
       if (models) models.render(G, cam, w, h, alphaOf, over && mode === 'fly' ? over : null,
         (folk || []).map((f) => ({ ...f, ...folkAt(f.slot) })));
@@ -359,7 +362,7 @@
         if (mode !== 'fly') poly(flat(world(m), HEIGHT[m.level], 0.9), null, '#9ff0ff', 2);
         else if (scene.reach) poly(flat(world(m), HEIGHT[m.level], 0.9), '#9ff0ff26', '#9ff0ff66', 1);
       }
-      for (const t of tweens.values()) {                   // Windspur: woher etwas gerade geweht wird
+      for (const t of hidden ? [] : tweens.values()) {     // Windspur: woher etwas gerade geweht wird
         if (!t.trail || now >= t.start + t.ms) continue;
         const a = project(world(t.from, t.from.h)), c = stateOf(t, now), b = project(world(c, c.h));
         if (Math.hypot(b.x - a.x, b.y - a.y) > 4) dashed(a, b, '#eaffff', 5);
@@ -405,7 +408,7 @@
       effects = effects.filter((e) => now < e.start + e.ms);
       for (const e of effects) {                           // Ring am Ort, Schrift steigt auf
         const k = (now - e.start) / e.ms;
-        if (k < 0) continue;
+        if (k < 0 || (hidden && e.at.h !== 1.2)) continue;
         if (e.crash) { burst(e, k); continue; }
         ctx.globalAlpha = 1 - k * k;
         poly(flat(world(e.at), e.at.h - 0.2, 0.3 + k * 1.3), null, e.color, 3);
@@ -515,8 +518,9 @@
         }
         if (moving(performance.now())) queue(); },
       redraw: render,
-      preset: (name) => fly(PRESETS[name]),
-      focusOn: (p) => fly({ x: world(p).x, z: world(p).z, y: (HEIGHT[p.level] || 0) + 0.3, dist: 8 }),
+      preset: (name) => { inTown = name === 'city'; fly(PRESETS[name]); },
+      town,
+      focusOn: (p) => (inTown = false) || fly({ x: world(p).x, z: world(p).z, y: (HEIGHT[p.level] || 0) + 0.3, dist: 8 }),
       screen, cam,
       point: (p, y) => project(world(p, y)),
       folk: (slot) => { const f = folkAt(slot); return project({ x: f.x, y: f.y + 0.24, z: f.z }); },

@@ -68,8 +68,8 @@
       const lost = Math.max(0, A.cargoUsed(P) - (A.HULL - P.damage - o.dmg));
       if (lost) lose += `, ${lost} Fracht geht verloren`;
     }
-    const strength = t.type === 'ship' ? `Du ${o.base} gegen ${o.foe}, beide ziehen Marken`
-      : `Du ${o.base} gegen Stärke ${o.foe}, ${o.foe > o.base ? `die Marken müssen +${o.foe - o.base} bringen` : `die Marken dürfen ${o.base - o.foe} kosten`}`;
+    const strength = t.type === 'ship' ? `Du: ${o.sum} = ${o.base}, gegen ${o.foeSum} = ${o.foe}. Beide ziehen Marken.`
+      : `${o.sum} = ${o.base}, gegen ${o.foe}: ${o.foe > o.base ? `die Marken müssen +${o.foe - o.base} bringen` : `die Marken dürfen ${o.base - o.foe} kosten`}`;
     return { chance, strength, win, lose, text: `Chance ${chance} % · ${strength}\nSieg: ${win}\nNiederlage: ${lose}` };
   }
 
@@ -118,8 +118,9 @@
     const mine = A.score(P).total, theirs = A.score(R).total;
     const goal = [
       missing.length ? `Der Stadt fehlen noch: ${missing.join(', ')}.` : 'Das Denkmal steht, die Stadt ist wieder ganz.',
+      `Die Partie endet, wenn das Denkmal steht und jemand ${A.FAME_GOAL} Ruf hat, spätestens nach Runde ${A.MAX_ROUND}.`,
       fame ? `Dir fehlen noch ${fame} von ${A.FAME_GOAL} Ruf.` : `Du hast die ${A.FAME_GOAL} Ruf erreicht.`,
-      `Würde jetzt gewertet: du ${mine}, ${R.name} ${theirs}.`,
+      `Gewonnen hat, wer am Ende die meisten Punkte hat. Stand jetzt: du ${mine}, ${R.name} ${theirs}.`,
     ];
     const left = A.MAX_ROUND - G.round;
     const time = `Runde ${G.round} von ${A.MAX_ROUND}, ${left ? `danach noch ${left}` : 'es ist die letzte'}.` +
@@ -145,7 +146,7 @@
     return MOMENTS.filter(([id, when]) => !seen.has(id) && when(G)).map(([id, , text]) => { seen.add(id); return text; });
   }
 
-  const INTRO = 'Ich bin Pixel, dein Lotsenfunke! Unser Ziel: Ruf sammeln, die Stadt wieder aufbauen und am Ende den Rat führen. Fang so an: Flieg zu einer grünen oder blaugrauen Insel auf gleicher Höhe und ernte sie.';
+  const INTRO = 'Ich bin Pixel, dein Lotsenfunke! Unser Ziel: am Ende die meisten Punkte haben und den Rat führen. Dafür zählen Ruf, Wohnhäuser und Einfluss. Fang so an: Flieg zu einer grünen oder blaugrauen Insel auf gleicher Höhe und ernte sie.';
 
   const api = { place, warning, advice, news, preview, report, moments, INTRO };
   root.AetherCompanion = api;

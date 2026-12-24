@@ -80,6 +80,9 @@
     '🍺': p('M4 7h12v14H4z', '#e9a52c') + l('M16 10h3q3 4 0 8h-3', STEEL, 2) + p('M3 8c-1-5 4-6 6-4 2-3 7-2 7 1 2 0 2 3 0 3z', '#fff'),
     '🏁': l('M4 22V3', WOOD) + p('M5 3h16v11H5z', PAPER) + p('M5 3h4v4H5zM13 3h4v4h-4zM9 7h4v4H9zM17 7h4v4h-4zM5 11h4v3H5zM13 11h4v3h-4z', INK, ' stroke="none"'),
     '🔴': dot(RED), '🟢': dot(GREEN),
+    '🗺️': p('M2 5l6-2 8 3 6-2v15l-6 2-8-3-6 2z', PAPER) + l('M8 3v15M16 6v15', WOOD, 1.2) + l('M5 14q3-6 7-3t6-2', RED, 1.6),
+    '❓': c(12, 12, 10, BRASS) + l('M9 9q0-3 3-3t3 3q0 2-3 3.5v1.5', INK, 2.6) + c(12, 18, 1.5, INK, ' stroke="none"'),
+    '🔄': l('M19 9a8 8 0 0 0-14 1M5 15a8 8 0 0 0 14-1', BRASS, 3) + p('M21 3v8h-8zM3 21v-8h8z', BRASS),
   };
 
   /* mit und ohne Varianten-Zeichen U+FE0F gleich behandeln */

@@ -65,6 +65,7 @@
   const NAMES = { wood: 'Holz', stone: 'Stein', gold: 'Gold', lore: 'Wissen', fame: 'Ruf' };
   const DEEDS = { harvest: 'Ernten', high: 'Ernten oben', low: 'Ernten unten', boards: 'Geenterte Stücke', kills: 'Besiegte Bestien', houses: 'Wohnhäuser' };
 
+  const MAX_OPEN = 3;                                      // so viele Aufträge gleichzeitig
   const byId = (id) => PLACES.find((p) => p.id === id);
   const log = () => ({ step: {}, active: {} });             // Stand je Ort
   const current = (S, place) => place.quests[S.step[place.id] || 0];
@@ -92,8 +93,12 @@
     return progress(S, P, place).ready ? 'ready' : 'active';
   }
 
+  const full = (S) => Object.keys(S.active).length >= MAX_OPEN;
+  /* Ablegen: der Fortschritt verfällt, die Person bietet den Auftrag später wieder an */
+  const drop = (S, place) => delete S.active[place.id];
+
   function accept(S, P, place) {
-    if (status(S, P, place) !== 'offer') return false;
+    if (status(S, P, place) !== 'offer' || full(S)) return false;
     const n = current(S, place).need;
     S.active[place.id] = n.deed ? P.deeds[n.deed] : 0;
     return true;
@@ -118,7 +123,7 @@
       (R.cannons ? `An Bord: ${R.cannons} Kanone(n). Pass auf.` : 'Noch keine Kanonen an Bord.');
   }
 
-  const api = { PLACES, byId, log, current, progress, status, accept, complete, rewardText, gossip };
+  const api = { PLACES, MAX_OPEN, byId, log, current, progress, status, full, drop, accept, complete, rewardText, gossip };
   root.AetherStory = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

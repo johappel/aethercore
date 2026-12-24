@@ -238,7 +238,7 @@
     const P = G.players[pi];
     return P.workers.map((w, i) => ({ w, i })).filter(({ w }) => {
       if (w.used || w[zone] === undefined) return false;
-      if (w.kind === 'hero') return zone === 'city' ? inPort(P) : !inPort(P);
+      if (w.kind === 'hero') return zone !== 'city' || inPort(P);   // im Hafen wählt er: Stadt oder Äther
       return true;
     }).map(({ i }) => i);
   }
@@ -443,21 +443,24 @@
     return sumCache[n];
   }
 
+  const sumText = (value, cannons, high) => `${value} Arbeiter + ${cannons} Kanonen + ${high ? 1 : 0} Höhe`;
+
   /* Kampfvorschau: exakte Siegchance und Einsatz, ohne den Zustand oder den Zufall zu verändern */
   function odds(G, pi, t, value) {
     const P = G.players[pi], mine = fateSums(P.hero);
     if (t.type === 'beast') {
       const b = beastAt(G, t);
       const base = value + P.cannons + (P.level > b.level ? 1 : 0);
+      const sum = sumText(value, P.cannons, P.level > b.level);
       const chance = mine.filter((s) => base + s >= b.power).length / mine.length;
-      return { chance, base, foe: b.power, name: b.name, hp: b.hp, fame: b.boss ? 10 : 3, lore: b.boss ? 2 : 1, gold: 1, dmg: Math.max(0, (b.boss ? 2 : 1) - shieldLeft(P)) };
+      return { chance, base, sum, foe: b.power, name: b.name, hp: b.hp, fame: b.boss ? 10 : 3, lore: b.boss ? 2 : 1, gold: 1, dmg: Math.max(0, (b.boss ? 2 : 1) - shieldLeft(P)) };
     }
     const O = G.players[t.index], theirs = fateSums(O.hero);
     const base = value + P.cannons + (P.level > O.level ? 1 : 0);
     const foe = 2 + O.cannons + (O.level > P.level ? 1 : 0);
     let wins = 0;
     for (const a of mine) for (const d of theirs) if (base + a > foe + d) wins++;
-    return { chance: wins / (mine.length * theirs.length), base, foe, name: O.name, fame: 1, dmg: Math.max(0, 1 - shieldLeft(P)) };
+    return { chance: wins / (mine.length * theirs.length), base, foe, sum: sumText(value, P.cannons, P.level > O.level), foeSum: `2 Grundwert + ${O.cannons} Kanonen + ${O.level > P.level ? 1 : 0} Höhe`, name: O.name, fame: 1, dmg: Math.max(0, 1 - shieldLeft(P)) };
   }
 
   function fight(G, pi, t, value) {
@@ -469,7 +472,7 @@
       const marks = mine.drawn.map((x) => (x > 0 ? '+' : '') + x).join(' ');
       if (atk >= b.power) {
         b.hp--;
-        log(G, `⚔️ ${P.name} trifft ${b.name}: ${atk} gegen ${b.power} (Marken ${marks}).`);
+        log(G, `⚔️ ${P.name} trifft ${b.name}: ${atk} gegen ${b.power} (${sumText(value, P.cannons, P.level > b.level)}, Marken ${marks}).`);
         if (b.hp <= 0) {
           const fame = b.boss ? 10 : 3;
           P.deeds.kills++;
@@ -478,7 +481,7 @@
           log(G, `🏆 ${b.name} ist besiegt! +${fame} Ruf und Altes Wissen für ${P.name}.`);
         }
       } else {
-        log(G, `⚔️ ${b.name} wehrt ${P.name} ab: ${atk} gegen ${b.power} (Marken ${marks}).`);
+        log(G, `⚔️ ${b.name} wehrt ${P.name} ab: ${atk} gegen ${b.power} (${sumText(value, P.cannons, P.level > b.level)}, Marken ${marks}).`);
         damage(G, pi, b.boss ? 2 : 1);
       }
       return;
@@ -543,38 +546,53 @@
   }
   const canPay = (have, c) => have.wood >= c.wood && have.stone >= c.stone;
 
-  /* Liste aller Stadtaktionen mit Verfügbarkeit, für UI und KI */
+  /* Was zu einer Zahlung noch fehlt, in Worten (leer = bezahlbar) */
+  const NEED = { wood: 'Holz', stone: 'Stein', gold: 'Gold', lore: 'Wissen' };
+  const lack = (have, need, where = '') => Object.keys(NEED).filter((k) => (need[k] || 0) > have[k])
+    .map((k) => `${need[k] - have[k]} ${NEED[k]}${where}`);
+
+  /* Liste aller Stadtaktionen samt Kosten und dem, was fehlt, für UI und KI */
   function cityOptions(G, pi, value) {
     const P = G.players[pi], out = [];
-    const add = (id, label, detail, ok) => out.push({ id, label, detail, ok: !!ok });
+    const add = (id, label, cost, effect, missing) => {
+      const miss = missing.filter(Boolean);
+      out.push({ id, label, cost, detail: `${cost} · ${effect}`, missing: miss, ok: !miss.length });
+    };
+    const house = (id) => (works(G, id) ? '' : `${PUBLIC[id].name}${G.broken[id] ? ' (beschädigt)' : ''}`);
     for (const [id, b] of Object.entries(BUILDINGS)) {
       const c = buildCost(P, id, value);
-      add('build:' + id, `${b.name} bauen`, `${c.wood} Holz, ${c.stone} Stein${c.lore ? ', 1 Wissen' : ''} · ${b.text}`,
-        P.plots > 0 && canPay(P.stock, c) && P.lore >= c.lore && !(id === 'werk' && P.works >= 2));
+      add('build:' + id, `${b.name} bauen`, `${c.wood} Holz, ${c.stone} Stein${c.lore ? `, ${c.lore} Wissen` : ''}`, b.text,
+        [...lack({ ...P.stock, lore: P.lore }, c), P.plots > 0 ? '' : '1 freier Bauplatz',
+          id === 'werk' && P.works >= 2 ? 'nicht möglich: höchstens 2 Werkstätten' : '']);
     }
     for (const own of [true, false]) {
       const { broken, n } = repairable(G, pi, own);
       if (broken) add('repair:' + (own ? 'own' : 'city'), own ? 'Eigenes Viertel reparieren' : 'Öffentliche Gebäude reparieren',
-        `${Math.max(1, n)} von ${broken} beschädigt · je 1 Holz oder Stein${own ? '' : ' · je 1 Fähnchen'}`, n > 0);
+        'je 1 Holz oder Stein', `${Math.max(1, n)} von ${broken} beschädigt${own ? '' : ' · je 1 Fähnchen'}`, [n > 0 ? '' : '1 Holz oder Stein']);
     }
-    G.orders.forEach((o, i) => add('order:' + i, `Liefern: ${o.name}`,
-      `${o.wood} Holz, ${o.stone} Stein → ${o.fame} Ruf, ${o.gold} Gold, 1 Fähnchen`, canPay(P.stock, o)));
+    G.orders.forEach((o, i) => add('order:' + i, `Liefern: ${o.name}`, `${o.wood} Holz, ${o.stone} Stein`,
+      `${o.fame} Ruf, ${o.gold} Gold, 1 Fähnchen`, lack(P.stock, o)));
     for (const [id, b] of Object.entries(PUBLIC)) {
       if (G.built[id]) continue;
-      add('public:' + id, `${b.name} errichten`,
-        `Lagerhaus: ${b.wood} Holz, ${b.stone} Stein → ${b.fame} Ruf je Bauherr und Fähnchen · ${b.text}`, canPay(G.warehouse, b));
+      add('public:' + id, `${b.name} errichten`, `Lagerhaus: ${b.wood} Holz, ${b.stone} Stein`,
+        `${b.fame} Ruf je Bauherr und Fähnchen · ${b.text}`, lack(G.warehouse, b, ' im Lagerhaus'));
     }
-    if (works(G, 'handel')) {
-      add('cannon', 'Kanone kaufen', '3 Gold → Kampfkraft +1', P.gold >= 3 && P.cannons < 3);
-      if (P.harpoons < 2) add('harpoon', 'Zweite Harpune kaufen', '4 Gold → zwei Bruchstücke gleichzeitig schleppen', P.gold >= 4);
-      add('market', 'Schwarzmarkt', '2 Ressourcen → 2 Gold', P.stock.wood + P.stock.stone >= 2);
-      add('steal', 'Korruption', '1 Gold → 2 Ressourcen aus dem Lagerhaus, −1 Ruf', P.gold >= 1 && G.warehouse.wood + G.warehouse.stone >= 2);
-    }
-    if (works(G, 'taverne')) add('hire', 'Matrosen anheuern', `${Math.max(2, 6 - value)} Gold, braucht ein Wohnhaus`,
-      P.gold >= Math.max(2, 6 - value) && P.sailors.length < 2 + intact(P, 'haus'));
-    if (works(G, 'rat')) for (const [id, name] of Object.entries(TRACKS))
-      add('track:' + id, `Einfluss: ${name}`, `Stufe ${P.tracks[id]} → ${P.tracks[id] + 1} für 2 Gold oder 1 Wissen${id === 'militaer' ? ' · Stadtgeschütz +1' : id === 'forschung' ? ' · ab Stufe 2 doppelter Ätherschild' : ''}`,
-        P.tracks[id] < 3 && (P.gold >= 2 || P.lore >= 1));
+    add('cannon', 'Kanone kaufen', '3 Gold', 'Kampfkraft +1',
+      [house('handel'), ...lack(P, { gold: 3 }), P.cannons < 3 ? '' : 'nicht möglich: höchstens 3 Kanonen']);
+    if (P.harpoons < 2) add('harpoon', 'Zweite Harpune kaufen', '4 Gold', 'zwei Bruchstücke gleichzeitig schleppen',
+      [house('handel'), ...lack(P, { gold: 4 })]);
+    const goods = P.stock.wood + P.stock.stone, depot = G.warehouse.wood + G.warehouse.stone;
+    add('market', 'Schwarzmarkt', '2 Ressourcen', '2 Gold',
+      [house('handel'), goods < 2 ? `${2 - goods} Holz oder Stein` : '']);
+    add('steal', 'Korruption', '1 Gold', '2 Ressourcen aus dem Lagerhaus, −1 Ruf',
+      [house('handel'), ...lack(P, { gold: 1 }), depot < 2 ? `${2 - depot} Ressource(n) im Lagerhaus` : '']);
+    const fee = Math.max(2, 6 - value);
+    add('hire', 'Matrosen anheuern', `${fee} Gold`, 'braucht ein Wohnhaus',
+      [house('taverne'), ...lack(P, { gold: fee }), P.sailors.length < 2 + intact(P, 'haus') ? '' : '1 Wohnhaus']);
+    for (const [id, name] of Object.entries(TRACKS))
+      add('track:' + id, `Einfluss: ${name}`, '2 Gold oder 1 Wissen',
+        `Stufe ${P.tracks[id]} → ${P.tracks[id] + 1}${id === 'militaer' ? ' · Stadtgeschütz +1' : id === 'forschung' ? ' · ab Stufe 2 doppelter Ätherschild' : ''}`,
+        [house('rat'), P.gold >= 2 || P.lore >= 1 ? '' : `${2 - P.gold} Gold oder 1 Wissen`, P.tracks[id] < 3 ? '' : 'nicht möglich: höchste Stufe erreicht']);
     return out;
   }
 
@@ -633,7 +651,11 @@
     const t = P.tracks, f = factors(P);
     const parts = { Ruf: P.fame, Wohnhäuser: 2 * intact(P, 'haus'), Militär: t.militaer * f.militaer,
       Wirtschaft: t.wirtschaft * f.wirtschaft, Forschung: t.forschung * f.forschung };
-    return { parts, total: Object.values(parts).reduce((a, b) => a + b, 0) };
+    const how = { Ruf: 'gesammelter Ruf', Wohnhäuser: `${intact(P, 'haus')} heile Wohnhäuser × 2`,
+      Militär: `Stufe ${t.militaer} × ${f.militaer} (Kanonen + 1)`,
+      Wirtschaft: `Stufe ${t.wirtschaft} × ${f.wirtschaft} (je 2 Gold 1, höchstens 5)`,
+      Forschung: `Stufe ${t.forschung} × ${f.forschung} (heile Labore × 3 + Wissen)` };
+    return { parts, how, total: Object.values(parts).reduce((a, b) => a + b, 0) };
   }
 
   const hasMove = (G, pi) => workersFor(G, pi, 'ether').length || workersFor(G, pi, 'city').length;
