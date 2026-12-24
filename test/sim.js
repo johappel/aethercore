@@ -53,7 +53,7 @@ for (let seed = 1; seed <= 300; seed++) {
     }
     assert(G.warehouse.wood >= 0 && G.warehouse.stone >= 0);
   }
-  const s = G.players.map((P) => A.score(P).total);
+  const s = G.players.map((_, i) => A.score(G, i).total);
   stats.games++; stats.rounds += G.round; stats.score += s[0] + s[1];
   if (G.built.denkmal) stats.monument++;
   if (G.round >= 7 && !G.beasts.some((b) => b.boss)) stats.boss++;
@@ -92,10 +92,27 @@ for (const [pay, gold, lore] of [['gold', 3, 2], ['lore', 5, 1]]) {
   Object.assign(me, { gold: 5, lore: 2 });
   F.built.rat = 1;
   const worker = A.workersFor(F, 0, 'city').pop(), id = 'track:forschung:' + pay;
-  const o = A.cityOptions(F, 0, 2).find((x) => x.id === id), before = A.score(me).total;
+  const o = A.cityOptions(F, 0, 2).find((x) => x.id === id), before = A.score(F, 0).total;
   assert(A.act(F, { type: 'city', worker, id }), 'Einfluss mit ' + pay);
   assert.deepStrictEqual([me.gold, me.lore], [gold, lore]);
-  assert(o.detail.includes(`${Math.abs(A.score(me).total - before)} Punkt`), 'Vorschau ' + o.detail);
+  assert.strictEqual(A.score(F, 0).total - before, A.CONTEST);
+  assert(o.detail.includes(`+${A.CONTEST} Punkte`), 'Vorschau ' + o.detail);
+}
+// Paket 3: Einfluss als Wettstreit
+{
+  const F = A.newGame({ seed: 4 }), [me, other] = F.players;
+  const points = () => [0, 1].map((i) => A.score(F, i).parts['Wirtschaft']);
+  assert.deepStrictEqual(points(), [0, 0], 'beide Stufe 0');
+  me.tracks.wirtschaft = 1;
+  assert.deepStrictEqual(points(), [6, 0]);
+  other.tracks.wirtschaft = 1;
+  assert.deepStrictEqual(points(), [3, 3]);
+  assert.deepStrictEqual(A.trackSwing(F, 0, 'wirtschaft'), { own: 3, rival: -3 });
+  me.tracks.wirtschaft = 2;
+  const gold = [me.gold, other.gold], round = F.round;
+  while (F.round === round && !F.over) assert(A.act(F, { type: 'pass' }));
+  assert.strictEqual((me.gold - gold[0]) - (other.gold - gold[1]), 1, 'Wirtschaft ab Stufe 2 bringt Gold');
+  console.log('Paket 3 ok');
 }
 // Verbrauchte Arbeiter merken sich ihre Tat, bis die nächste Runde beginnt
 {

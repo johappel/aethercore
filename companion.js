@@ -148,7 +148,7 @@
     const P = G.players[0], R = G.players[1];
     const missing = Object.entries(A.PUBLIC).filter(([id]) => !G.built[id]).map(([, b]) => b.name);
     const fame = Math.max(0, A.FAME_GOAL - P.fame);
-    const mine = A.score(P).total, theirs = A.score(R).total;
+    const mine = A.score(G, 0).total, theirs = A.score(G, 1).total;
     const goal = [
       missing.length ? `Der Stadt fehlen noch: ${missing.join(', ')}.` : 'Das Denkmal steht, die Stadt ist wieder ganz.',
       `Die Partie endet, wenn das Denkmal steht und jemand ${A.FAME_GOAL} Ruf hat, spätestens nach Runde ${A.MAX_ROUND}.`,

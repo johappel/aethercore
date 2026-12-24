@@ -121,6 +121,9 @@
     denkmal: { name: 'Kriegsdenkmal', wood: 5, stone: 5, fame: 8, gold: 0, text: 'Leitet das Spielende ein' },
   };
   const TRACKS = { militaer: 'Militär', wirtschaft: 'Wirtschaft', forschung: 'Forschung' };
+  /* Endwertung je Bereich: Die höhere Stufe bekommt CONTEST Punkte, bei Gleichstand beide die Hälfte */
+  const CONTEST = 6, ECONOMY_FROM = 2;
+  const contest = (mine, theirs) => (mine > theirs ? CONTEST : mine === theirs && mine ? CONTEST / 2 : 0);
 
   /* Inselfunde: statt der Ernte mitnehmen. Jeder liegt höchstens einmal an Bord. */
   const FIND_CHANCE = 0.25, SPIKE = 2;
@@ -751,9 +754,12 @@
 
   const trackGold = (P) => (P.staff.includes('politiker') ? 1 : 2);
 
-  /* Wie sich die Endwertung durch diesen Einflusskauf sofort ändert, samt dem ausgegebenen Gold oder Wissen */
-  const trackGain = (P, id, price) => score({ ...P, gold: P.gold - (price.gold || 0), lore: P.lore - (price.lore || 0),
-    tracks: { ...P.tracks, [id]: P.tracks[id] + 1 } }).total - score(P).total;
+  /* Wie sich die Endwertung durch eine weitere Stufe ändert: für mich (own) und für die Gegenseite (rival) */
+  function trackSwing(G, pi, id) {
+    const mine = G.players[pi].tracks[id], theirs = G.players[1 - pi].tracks[id];
+    return { own: contest(mine + 1, theirs) - contest(mine, theirs), rival: contest(theirs, mine + 1) - contest(theirs, mine) };
+  }
+  const swingText = ({ own, rival }) => [own ? `jetzt +${own} Punkte` : '', rival ? `Gegner −${-rival}` : ''].filter(Boolean).join(', ') || 'Punkte unverändert';
 
   const hireFee = (value) => Math.max(2, 6 - value);
   const hasRoom = (P) => P.sailors.length < 2 + intact(P, 'haus');
@@ -847,9 +853,9 @@
     for (const [id, name] of Object.entries(TRACKS))
       for (const [pay, price, label] of pays) {
         const missing = [pay === 'siegel' ? '' : house('rat'), ...lack(P, price), P.tracks[id] < 3 ? '' : 'nicht möglich: höchste Stufe erreicht'];
-        const gain = missing.some(Boolean) ? null : trackGain(P, id, price);
+        const gain = missing.some(Boolean) ? '' : ` · ${swingText(trackSwing(G, pi, id))}`;
         add(`track:${id}:${pay}`, `Einfluss: ${name} mit ${label}`, label,
-          `Stufe ${P.tracks[id]} → ${P.tracks[id] + 1}${gain === null ? '' : ` · jetzt ${gain < 0 ? '−' : '+'}${Math.abs(gain)} ${Math.abs(gain) === 1 ? 'Punkt' : 'Punkte'}`}${id === 'militaer' ? ' · Stadtgeschütz +1' : id === 'forschung' ? ' · ab Stufe 2 doppelter Ätherschild' : ''}`,
+          `Stufe ${P.tracks[id]} → ${P.tracks[id] + 1}${gain}${id === 'militaer' ? ' · Stadtgeschütz +1' : id === 'forschung' ? ' · ab Stufe 2 doppelter Ätherschild' : ` · ab Stufe ${ECONOMY_FROM} +1 Gold je Runde`}`,
           missing);
       }
     return out;
@@ -929,17 +935,14 @@
   }
 
   /* ---------- Zugfolge ---------- */
-  // Womit die Einflussstufen in der Endwertung malgenommen werden
-  const factors = (P) => ({ militaer: P.cannons + 1, wirtschaft: Math.min(Math.floor(P.gold / 2), 5), forschung: intact(P, 'labor') * 3 + P.lore });
-
-  function score(P) {
-    const t = P.tracks, f = factors(P);
-    const parts = { Ruf: P.fame, Wohnhäuser: 2 * intact(P, 'haus'), Militär: t.militaer * f.militaer,
-      Wirtschaft: t.wirtschaft * f.wirtschaft, Forschung: t.forschung * f.forschung };
-    const how = { Ruf: 'gesammelter Ruf', Wohnhäuser: `${intact(P, 'haus')} heile Wohnhäuser × 2`,
-      Militär: `Stufe ${t.militaer} × ${f.militaer} (Kanonen + 1)`,
-      Wirtschaft: `Stufe ${t.wirtschaft} × ${f.wirtschaft} (je 2 Gold 1, höchstens 5)`,
-      Forschung: `Stufe ${t.forschung} × ${f.forschung} (heile Labore × 3 + Wissen)` };
+  function score(G, pi) {
+    const P = G.players[pi], R = G.players[1 - pi];
+    const parts = { Ruf: P.fame, Wohnhäuser: 2 * intact(P, 'haus') };
+    const how = { Ruf: 'gesammelter Ruf', Wohnhäuser: `${intact(P, 'haus')} heile Wohnhäuser × 2` };
+    for (const [id, name] of Object.entries(TRACKS)) {
+      parts[name] = contest(P.tracks[id], R.tracks[id]);
+      how[name] = `Stufe ${P.tracks[id]} gegen ${R.tracks[id]}`;
+    }
     return { parts, how, total: Object.values(parts).reduce((a, b) => a + b, 0) };
   }
 
@@ -977,7 +980,7 @@
     applyWind(G);
     G.wind = drawWind(G);
     G.players.forEach((P, i) => {
-      P.gold += intact(P, 'labor');
+      P.gold += intact(P, 'labor') + (P.tracks.wirtschaft >= ECONOMY_FROM ? 1 : 0);
       if (G.round % 2 === 0 && P.staff.includes('gelehrte')) P.lore++;
       arrive(G, i); refreshWorkers(P);
     });
@@ -1069,7 +1072,7 @@
 
   const api = { baseValue, riskNeed, hull, MAX_HOLDS, SKILLS, STAFF, ERRANDS, FINDS, REQUESTS, SPIKE, fightValue, hasRoom, trackGold, buildCost, prey, R, HULL, MAX_ROUND, FAME_GOAL, DIRS, DIR_NAMES, LEVELS, HEROES, heroOf, faceOf, EVENTS, BUILDINGS, PUBLIC, TRACKS, ALL,
     dist, isCity, inPort, inBoard, newGame, act, odds, resolve, forecast, range, reachable, harvestable, boardable, targets,
-    workersFor, cityOptions, cargoUsed, cargoFree, score, factors, intact, works, threats, interceptable, RESCUE_FAME, repairable, shieldLeft, gunLeft, SIDES };
+    workersFor, cityOptions, cargoUsed, cargoFree, score, trackSwing, CONTEST, ECONOMY_FROM, intact, works, threats, interceptable, RESCUE_FAME, repairable, shieldLeft, gunLeft, SIDES };
   root.Aether = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

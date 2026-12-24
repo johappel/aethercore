@@ -3,6 +3,15 @@
   'use strict';
   const A = typeof module !== 'undefined' ? require('./engine.js') : root.Aether;
 
+  /* Was eine weitere Stufe bringt: Vorsprung in der Endwertung und die sofortige Wirkung */
+  function levelValue(G, pi, id) {
+    const P = G.players[pi], { own, rival } = A.trackSwing(G, pi, id);
+    const now = id === 'militaer' ? (A.works(G, 'rat') ? 4 : 0)
+      : id === 'forschung' ? (P.tracks.forschung === 1 && A.intact(P, 'labor') ? 4 : 0)
+        : P.tracks.wirtschaft === A.ECONOMY_FROM - 1 ? Math.max(0, 14 - G.round) : 0;
+    return (own - rival) * 2 + now;
+  }
+
   function cityValue(G, pi, o) {
     const P = G.players[pi];
     const [kind, arg] = o.id.split(':');
@@ -21,10 +30,10 @@
     if (kind === 'build') return arg === 'haus' ? 24 : arg === 'werk' ? 26 : 22;
     if (kind === 'request') {
       const r = A.REQUESTS[arg][G.requests[arg]];
-      return 6 + r.fame * 2 + (r.track && P.tracks[r.track] < 3 ? A.factors(P)[r.track] : 0);
+      return 6 + r.fame * 2 + (r.track && P.tracks[r.track] < 3 ? levelValue(G, pi, r.track) : 0);
     }
-    if (kind === 'track' && o.id.endsWith(':siegel')) return 28 + A.factors(P)[arg];
-    if (kind === 'track') return 9 + (G.round > 8 ? 10 : 0) + A.factors(P)[arg] * 0.5;
+    if (kind === 'track' && o.id.endsWith(':siegel')) return 28 + levelValue(G, pi, arg);
+    if (kind === 'track') { const v = levelValue(G, pi, arg); return v ? 4 + v + (G.round > 8 ? 6 : 0) : 1; }
     if (kind === 'cannon') return 14;
     if (kind === 'hold') return G.round > 11 ? 0 : 9;
     if (kind === 'harpoon') return 10;

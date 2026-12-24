@@ -248,11 +248,12 @@
       [has(P.towed.length, 'Ein kahles Bruchstück entern'), has(false, 'Mit dem Bruchstück in den Hafen fliegen')]));
 
     /* Einfluss */
-    const factor = { militaer: ['⚔️', `Kanonen + 1 = ${P.cannons + 1}`], wirtschaft: ['💰', `je 2 Gold 1, höchstens 5 = ${A.factors(P).wirtschaft}`], forschung: ['🔬', `Labore × 3 + Wissen = ${A.factors(P).forschung}`] };
+    const me = G.players.indexOf(P), points = A.score(G, me).parts, rival = G.players[1 - me];
+    const factor = { militaer: ['⚔️', ` Stadtgeschütz: ${A.gunLeft(G, P)} Ladung.`], wirtschaft: ['💰', ` Ab Stufe ${A.ECONOMY_FROM} 1 Gold je Runde.`], forschung: ['🔬', ` Ätherschild (braucht ein Labor): ${A.shieldLeft(P)} Ladung.`] };
     const tracks = Object.entries(A.TRACKS).map(([id, name]) => {
-      const n = P.tracks[id], [icon, how] = factor[id];
-      return slot(n ? 'full' : G.built.rat ? 'open' : 'locked', icon, `${name}<em class="pips">${[0, 1, 2].map((k) => `<b class="${k < n ? 'on' : ''}"></b>`).join('')}</em><em class="val">${A.score(P).parts[name]} P.</em>`, `Einfluss: ${name}`,
-        `Endwertung: Stufe ${n} × (${how}) = ${A.score(P).parts[name]} Punkte.${id === 'militaer' ? ` Stadtgeschütz: ${A.gunLeft(G, P)} Ladung.` : id === 'forschung' ? ` Ätherschild (braucht ein Labor): ${A.shieldLeft(P)} Ladung.` : ''}`,
+      const n = P.tracks[id], [icon, now] = factor[id];
+      return slot(n ? 'full' : G.built.rat ? 'open' : 'locked', icon, `${name}<em class="pips">${[0, 1, 2].map((k) => `<b class="${k < n ? 'on' : ''}"></b>`).join('')}</em><em class="val">${points[name]} P.</em>`, `Einfluss: ${name}`,
+        `Endwertung: Stufe ${n} gegen ${rival.tracks[id]} = ${points[name]} Punkte (höhere Stufe ${A.CONTEST}, Gleichstand ${A.CONTEST / 2}).${now}`,
         n >= 3 ? [] : [has(G.built.rat, 'Der Regierungssitz steht'), has(P.gold >= A.trackGold(P) || P.lore >= 1, `${A.trackGold(P)} Gold oder 1 Wissen`), has(false, `Stadtaktion „Einfluss: ${name}“`)]);
     });
 

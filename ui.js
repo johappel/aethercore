@@ -296,7 +296,7 @@
 
   /* Endwertung, wie sie jetzt ausfiele, für beide Seiten mit Rechenweg */
   function showScore() {
-    const s = G.players.map(A.score), name = A.heroOf(G.players[1]).name;
+    const s = G.players.map((_, i) => A.score(G, i)), name = A.heroOf(G.players[1]).name;
     const rows = Object.keys(s[0].parts).map((k) => `<tr><th scope="row">${k}</th>${s.map((x) => `<td><b>${x.parts[k]}</b><br><span class="dim">${x.how[k]}</span></td>`).join('')}</tr>`).join('');
     modal(`<h2>Punktestand</h2><p>Gewonnen hat, wer am Ende die meisten Punkte hat. Das Denkmal mit ${A.FAME_GOAL} Ruf beendet nur die Partie.</p>
       <table class="sums"><thead><tr><th></th><th>Du</th><th>${name}</th></tr></thead><tbody>${rows}<tr><th scope="row">Gesamt</th>${s.map((x) => `<td><b>${x.total}</b></td>`).join('')}</tr></tbody></table><button>Schließen</button>`, () => dlg.close(), 'report');
@@ -481,7 +481,7 @@
 
   function render() {
     $('round').innerHTML = `Runde <b>${G.round}</b>/${A.MAX_ROUND}<span class="goal"> · Ende: Denkmal und ${A.FAME_GOAL} Ruf</span>`;
-    $('score').innerHTML = `🏆 <span class="lbl">Punkte</span> <b>${A.score(G.players[0]).total}</b> : ${A.score(G.players[1]).total}`;
+    $('score').innerHTML = `🏆 <span class="lbl">Punkte</span> <b>${A.score(G, 0).total}</b> : ${A.score(G, 1).total}`;
     $('wind').innerHTML = `💨 Nächster Wind: <b>${G.wind.name}</b> nach <b>${A.DIR_NAMES[G.wind.dir]}</b> <span class="dim">(Oben ${G.wind.moves[2]} · Mitte ${G.wind.moves[1]} · Unten ${G.wind.moves[0]})</span>`;
     const built = Object.entries(A.PUBLIC).map(([id, b]) => `<div class="${A.works(G, id) ? '' : 'dim'}">${G.broken[id] ? '⚠️' : G.built[id] ? '✅' : '🏚️'} ${b.name}${G.broken[id] ? ' (beschädigt)' : G.built[id] ? '' : ` (${b.wood}/${b.stone})`}</div>`).join('');
     $('me').innerHTML = Card.small(G, 0, !acting, shown);
@@ -546,7 +546,7 @@
   }
 
   function showEnd() {
-    const s = G.players.map(A.score);
+    const s = G.players.map((_, i) => A.score(G, i));
     const rows = Object.keys(s[0].parts).map((k) => `<div class="row"><span>${k}</span><span>${s[0].parts[k]} : ${s[1].parts[k]}</span></div>`).join('');
     const title = s[0].total > s[1].total ? 'Du führst den Stadtrat!' : s[0].total < s[1].total ? `${A.heroOf(G.players[1]).name} übernimmt den Vorsitz` : 'Unentschieden';
     const duel = G.players.map((P, i) => `<div class="${s[i].total < s[1 - i].total ? 'lost' : ''}">${Card.portrait(A.faceOf(P), true)}<span>${i ? A.heroOf(P).name : 'Du'}</span><b>${s[i].total}</b></div>`).join('');
@@ -847,7 +847,7 @@
     <p><b>Ätherschild:</b> Mit einem heilen Labor fängt er 1 Schaden am Schiff oder 1 Wucht gegen dein Viertel ab (ab Forschung Stufe 2: zwei). <b>Stadtgeschütz:</b> Steht der Regierungssitz, senkt deine Militärstufe die Wucht gegen dein Viertel oder die öffentlichen Gebäude. Beide laden sich mit jedem Wind neu. Beschädigte Gebäude geben keinen Bonus, bis sie repariert sind.</p></details>
     <details name="rules"><summary>Ende</summary>
     <p><b>Ende:</b> Kriegsdenkmal steht und jemand hat ${A.FAME_GOAL} Ruf, spätestens nach Runde ${A.MAX_ROUND}.</p>
-    <p><b>Sieg:</b> Die meisten Punkte: Ruf + 2 je heilem Wohnhaus + Einfluss (Stufe × Faktor). Der Punktestand oben zeigt die Rechnung.</p></details>`;
+    <p><b>Sieg:</b> Die meisten Punkte: Ruf + 2 je heilem Wohnhaus + Einfluss. <b>Einfluss ist ein Wettstreit:</b> Wer in Militär, Wirtschaft oder Forschung die höhere Stufe hat, bekommt ${A.CONTEST} Punkte, bei Gleichstand beide ${A.CONTEST / 2}. Sofort wirken Militär (Stadtgeschütz), Forschung (ab Stufe 2 doppelter Ätherschild) und Wirtschaft (ab Stufe ${A.ECONOMY_FROM} 1 Gold je Runde). Der Punktestand oben zeigt die Rechnung.</p></details>`;
 
   function start() {
     busy = false;
