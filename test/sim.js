@@ -76,6 +76,17 @@ console.log('Stadtaufgaben erfüllt:', solved);
   St.drop(S2, open[0]);
   assert(St.accept(S2, P2, open[St.MAX_OPEN]), 'Nach dem Ablegen');
 }
+// Einfluss: die gewählte Bezahlung zählt, und die Punktevorschau stimmt
+for (const [pay, gold, lore] of [['gold', 3, 2], ['lore', 5, 1]]) {
+  const F = A.newGame({ seed: 4 }), me = F.players[0];
+  Object.assign(me, { gold: 5, lore: 2 });
+  F.built.rat = 1;
+  const worker = A.workersFor(F, 0, 'city').pop(), id = 'track:forschung:' + pay;
+  const o = A.cityOptions(F, 0, 2).find((x) => x.id === id), before = A.score(me).total;
+  assert(A.act(F, { type: 'city', worker, id }), 'Einfluss mit ' + pay);
+  assert.deepStrictEqual([me.gold, me.lore], [gold, lore]);
+  assert(o.detail.includes(`${Math.abs(A.score(me).total - before)} Punkt`), 'Vorschau ' + o.detail);
+}
 // Anführer: im Hafen Äther oder Stadt, draußen nur Äther
 {
   const F = A.newGame({ seed: 3 });

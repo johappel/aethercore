@@ -551,6 +551,10 @@
   const lack = (have, need, where = '') => Object.keys(NEED).filter((k) => (need[k] || 0) > have[k])
     .map((k) => `${need[k] - have[k]} ${NEED[k]}${where}`);
 
+  /* Wie sich die Endwertung durch diesen Einflusskauf sofort ändert, samt dem ausgegebenen Gold oder Wissen */
+  const trackGain = (P, id, price) => score({ ...P, gold: P.gold - (price.gold || 0), lore: P.lore - (price.lore || 0),
+    tracks: { ...P.tracks, [id]: P.tracks[id] + 1 } }).total - score(P).total;
+
   /* Liste aller Stadtaktionen samt Kosten und dem, was fehlt, für UI und KI */
   function cityOptions(G, pi, value) {
     const P = G.players[pi], out = [];
@@ -590,15 +594,19 @@
     add('hire', 'Matrosen anheuern', `${fee} Gold`, 'braucht ein Wohnhaus',
       [house('taverne'), ...lack(P, { gold: fee }), P.sailors.length < 2 + intact(P, 'haus') ? '' : '1 Wohnhaus']);
     for (const [id, name] of Object.entries(TRACKS))
-      add('track:' + id, `Einfluss: ${name}`, '2 Gold oder 1 Wissen',
-        `Stufe ${P.tracks[id]} → ${P.tracks[id] + 1}${id === 'militaer' ? ' · Stadtgeschütz +1' : id === 'forschung' ? ' · ab Stufe 2 doppelter Ätherschild' : ''}`,
-        [house('rat'), P.gold >= 2 || P.lore >= 1 ? '' : `${2 - P.gold} Gold oder 1 Wissen`, P.tracks[id] < 3 ? '' : 'nicht möglich: höchste Stufe erreicht']);
+      for (const [pay, price, label] of [['lore', { lore: 1 }, '1 Wissen'], ['gold', { gold: 2 }, '2 Gold']]) {
+        const missing = [house('rat'), ...lack(P, price), P.tracks[id] < 3 ? '' : 'nicht möglich: höchste Stufe erreicht'];
+        const gain = missing.some(Boolean) ? null : trackGain(P, id, price);
+        add(`track:${id}:${pay}`, `Einfluss: ${name} mit ${label}`, label,
+          `Stufe ${P.tracks[id]} → ${P.tracks[id] + 1}${gain === null ? '' : ` · jetzt ${gain < 0 ? '−' : '+'}${Math.abs(gain)} ${Math.abs(gain) === 1 ? 'Punkt' : 'Punkte'}`}${id === 'militaer' ? ' · Stadtgeschütz +1' : id === 'forschung' ? ' · ab Stufe 2 doppelter Ätherschild' : ''}`,
+          missing);
+      }
     return out;
   }
 
   function doCity(G, pi, id, value) {
     const P = G.players[pi];
-    const [kind, arg] = id.split(':');
+    const [kind, arg, pay] = id.split(':');
     const take = (from, to) => { const k = from.wood >= from.stone ? 'wood' : 'stone'; from[k]--; if (to) to[k]++; };
     if (kind === 'repair') {
       const own = arg === 'own';
@@ -637,7 +645,7 @@
     else if (kind === 'steal') { P.gold--; take(G.warehouse, P.stock); take(G.warehouse, P.stock); P.fame--; log(G, `🗝️ ${P.name} bedient sich am Lagerhaus.`); }
     else if (kind === 'hire') { P.gold -= Math.max(2, 6 - value); P.sailors.push(3); log(G, `🍺 ${P.name} heuert einen Matrosen an.`); }
     else if (kind === 'track') {
-      if (P.lore >= 1) P.lore--; else P.gold -= 2;
+      if (pay === 'lore') P.lore--; else P.gold -= 2;
       P.tracks[arg]++;
       log(G, `📜 ${P.name} gewinnt Einfluss: ${TRACKS[arg]} Stufe ${P.tracks[arg]}.`);
     }
