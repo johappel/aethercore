@@ -491,23 +491,29 @@
 
   /* Was eine Wahl bringt: Ernte samt Zu- oder Abschlag (begrenzt durch den Frachtraum), dann die Extras */
   function outcome(pd, fx) {
+    const sequel = !pd.base;
     const P = G.players[pd.player], want = Math.max(0, pd.base + (fx.res || 0)), got = Math.min(A.cargoFree(P), want);
-    const parts = [`${got} ${pd.type === 'wood' ? '🌲 Holz' : '⛰️ Stein'}${got < want ? ' (Frachtraum voll)' : ''}`];
+    const goods = pd.type === 'wood' ? '🌲 Holz' : '⛰️ Stein';
+    const parts = sequel ? (fx.res ? [`${fx.res > 0 ? '+' : '−'}${Math.abs(fx.res)} ${goods}`] : []) : [`${got} ${goods}${got < want ? ' (Frachtraum voll)' : ''}`];
     if (fx.gold) parts.push(`+${fx.gold} 🪙 Gold`);
     if (fx.lore) parts.push(`+${fx.lore} 📘 Wissen`);
     if (fx.fame) parts.push(`+${fx.fame} ⭐ Ruf`);
     if (fx.dmg) parts.push(`<b class="bad">💥 ${fx.dmg} Schaden</b>`);
-    return parts.join(', ');
+    if (fx.errand) parts.push(`📌 ${A.ERRANDS[fx.errand].name} (Lohn im Hafen)`);
+    if (fx.find) parts.push(`${A.FINDS[fx.find].icon} ${A.FINDS[fx.find].name}`);
+    if (fx.next) parts.push('✨ die Geschichte geht weiter');
+    return parts.join(', ') || 'nichts gewonnen, nichts verloren';
   }
   function showEvent() {
     const Art = window.AetherArt, pd = G.pending, two = pd.events.length > 1;
     const cards = pd.events.map((e, i) => {
       const ev = A.EVENTS[e];
-      return `<article class="playcard">${Art.scene(e)}<h3>${ev.name}</h3><p>${ev.text}</p>
+      const tale = window.AetherTales[ev.name];
+      return `<article class="playcard">${Art.scene(ev.art ?? e)}<h3>${ev.name}</h3><p>${tale ? tale.intro : ev.text}</p>
         <button class="choice" data-e="${i}" data-r="0"><b>Sicher: ${ev.safe[0]}</b><span>${outcome(pd, ev.safe[1])}</span></button>
-        <button class="choice" data-e="${i}" data-r="1"><b>🎲 Riskant: ${ev.risk[0]}</b><span>Würfel ${pd.need}–6${pd.need < 4 ? ' 🍀' : ''}: ${outcome(pd, ev.risk[1])}</span><span>Würfel 1–${pd.need - 1}: ${outcome(pd, ev.risk[2])}, Lärm lockt oft Bestien an</span></button></article>`;
+        <button class="choice" data-e="${i}" data-r="1"><b>🎲 Riskant: ${ev.risk[0]}</b><span>Würfel ${pd.need}–6${pd.need < 4 ? ' 🍀' : ''}: ${outcome(pd, ev.risk[1])}</span><span>Würfel 1–${pd.need - 1}: ${outcome(pd, ev.risk[2])}${ev.sequel ? '' : ', Lärm lockt oft Bestien an'}</span></button></article>`;
     }).join('');
-    const lead = two ? '<b>Wähle eine einzige Möglichkeit.</b> Kaelen sieht zwei Ereignisse, das andere verfällt.' : '<b>Wähle eine Möglichkeit.</b>';
+    const lead = A.EVENTS[pd.events[0]].sequel ? '<b>Die Geschichte geht weiter …</b>' : two ? '<b>Wähle eine einzige Möglichkeit.</b> Kaelen sieht zwei Ereignisse, das andere verfällt.' : '<b>Wähle eine Möglichkeit.</b>';
     const P = G.players[pd.player];
     const f = A.FINDS[pd.find];
     const find = f ? `<button class="choice find" data-e="0" data-r="find"><b>${f.icon} Fund bergen statt ernten: ${f.name}</b><span>${f.text}. Keine Ressourcen, kein Risiko.</span></button>` : '';
@@ -515,9 +521,11 @@
     modal(`<h2>Ereignis</h2><div>${lead}</div><div class="draw">${cards}</div>${find}${state}`, (b) => {
       const drawn = pd.events[+b.dataset.e];
       const text = A.resolve(G, +b.dataset.e, b.dataset.r === 'find' ? 'find' : b.dataset.r === '1');
-      const roll = /^Würfel (\d)/.exec(text);
-      modal(`<div class="result"><h2>${A.EVENTS[drawn].name}</h2>${Art.scene(drawn)}${roll ? Art.die(+roll[1]) : ''}<div><p>${text}</p></div><button>Weiter</button></div>`,
-        () => { dlg.close(); advance(true); }, 'event');
+      const ev = A.EVENTS[drawn], scene = G.scene, tale = window.AetherTales[ev.name];
+      const beast = scene && scene.beast ? `<p class="story alarm-story">🐙 Ein Schrei über euch! Der Lärm hat etwas geweckt: <b>${scene.beast.name}</b> (Stärke ${scene.beast.power}) schiebt sich aus den Wolken. In ${scene.beast.fuse} Runden greift sie an.</p>` : '';
+      const crash = scene && scene.crashed ? '<p class="story">Das Schiff sackt ab. Ein Schlepper bringt euch mit letzter Kraft in den Hafen.</p>' : '';
+      modal(`<div class="result"><h2>${ev.name}</h2>${Art.scene(ev.art ?? drawn)}${scene && scene.roll ? Art.die(scene.roll) : ''}${scene ? `<p class="story">${tale[scene.ending]}</p>` : ''}${beast}${crash}<div><p>${text}</p></div><button>${G.pending ? 'Wie geht es weiter?' : 'Weiter'}</button></div>`,
+        () => { if (G.pending) return showEvent(); dlg.close(); advance(true); }, 'event');
     }, 'event');
   }
 
@@ -568,10 +576,11 @@
       }
       const a = AI.choose(G);
       if (!A.act(G, a)) A.act(G, { type: 'pass' });
-      if (G.pending) A.resolve(G, ...AI.chooseEvent(G));
+      while (G.pending) A.resolve(G, ...AI.chooseEvent(G));
       if (!(await play({ fallback: a.type === 'fly' ? `${rival} fliegt.` : '' }))) return;
     }
     if (game !== G) return;
+    if (await showTales()) return;
     if (G.current === 0) news = C.news(G.log.slice(G.log.lastIndexOf(seenLog) + 1));
     acting = false;
     busy = false; render();
@@ -586,6 +595,17 @@
       return showEvent();
     }
     roundReport();
+  }
+
+  /* Das Ende einer Nebengeschichte im Hafen, eines nach dem anderen; true = Partie wurde inzwischen neu begonnen */
+  async function showTales() {
+    const game = G;
+    for (const t of G.tales.splice(0).filter((x) => x.player === 0)) {
+      await new Promise((done) => modal(`<div class="result"><h2>${A.ERRANDS[t.errand].icon} ${t.title}</h2><p class="story">${t.text}</p><div><p>${t.summary}</p></div><button>Weiter</button></div>`,
+        () => { dlg.close(); done(); }, 'event'));
+      if (game !== G) return true;
+    }
+    return false;
   }
 
   function doAct(a) {

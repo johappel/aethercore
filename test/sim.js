@@ -224,6 +224,28 @@ assert.strictEqual(A.newGame({ seed: 1 }).beasts.length, 0, 'erste Runde friedli
   while (F.round === round) A.act(F, { type: 'pass' });
   assert(option(), 'neuer Aushang');
 }
+// Geschichten: jede hat Auftakt und drei Enden; Fortsetzung und Versprechen wirken
+{
+  const T = require('../tales.js');
+  for (const e of A.EVENTS) assert(['intro', 'safe', 'win', 'lose'].every((k) => T[e.name]?.[k]), 'Geschichte fehlt: ' + e.name);
+  const F = A.newGame({ seed: 14 }), me = F.players[0];
+  assert(me.name.endsWith(' (Du)'), me.name);
+  Object.assign(me, { q: -4, r: 0 });
+  const at = (name) => A.EVENTS.findIndex((e) => e.name === name);
+  F.pending = { player: 0, islandId: 0, find: null, base: 2, type: 'wood', need: 1, events: [at('Schwebende Bibliothek')] };
+  A.resolve(F, 0, true);
+  assert.deepStrictEqual(F.pending.events, [at('Der letzte Bibliothekar')]);
+  A.resolve(F, 0, true);
+  assert.deepStrictEqual([me.finds, me.cargo.wood, F.pending], [['siegel'], 2, null]);
+  F.pending = { player: 0, islandId: 0, find: null, base: 2, type: 'wood', need: 1, events: [at('Gestrandete Siedler')] };
+  A.resolve(F, 0, true);
+  assert.deepStrictEqual(me.errands, ['familie']);
+  const fame = me.fame;
+  Object.assign(me, { q: -3, r: 0, level: 1 });
+  F.islands = []; F.current = 0; me.passed = false;
+  assert(A.act(F, { type: 'fly', worker: 1, q: -2, r: 0, level: 1 }));
+  assert.deepStrictEqual([me.errands, me.fame - fame, F.tales.length], [[], 1, 1]);
+}
 for (const hero of ids) {
   let wins = 0, chance = 0;
   const N = 20000;

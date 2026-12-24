@@ -106,7 +106,7 @@
   function chooseEvent(G) {
     const pd = G.pending, P = G.players[pd.player];
     const luck = (7 - pd.need) / 6;
-    const worth = (fx) => (fx.res || 0) + (fx.gold || 0) + (fx.lore || 0) * 3 + (fx.fame || 0) * 2 - (fx.dmg || 0) * (P.damage >= 2 ? 6 : 2);
+    const worth = (fx) => (fx.errand ? 3 : 0) + (fx.find ? 4 : 0) + (fx.next ? 1 : 0) + (fx.res || 0) + (fx.gold || 0) + (fx.lore || 0) * 3 + (fx.fame || 0) * 2 - (fx.dmg || 0) * (P.damage >= 2 ? 6 : 2);
     let best = [0, false], bestV = -1e9;
     if (pd.find) {                                          // Fund gegen Ernte: wertvoll, solange noch Zeit ist, ihn zu nutzen
       bestV = { plan: P.plots ? 4 : 1, stachel: G.beasts.some((b) => b.boss) ? 5 : 1, siegel: 5 }[pd.find] - (G.round > 12 && pd.find !== 'siegel' ? 4 : 0);

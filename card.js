@@ -164,6 +164,7 @@
       ${depot(stock)}
       <div class="line"><span>Viertel</span><span class="plates">${[...Array(P.houses).fill('haus'), ...Array(P.works).fill('werk'), ...Array(P.labs).fill('labor'), ...Array(P.plots).fill('frei')].map(plate).join('')}${Object.values(P.broken).some(Boolean) ? ` <span title="beschädigte Gebäude">⚠️ ${Object.values(P.broken).reduce((a, b) => a + b, 0)} beschädigt</span>` : ''}${A.shieldLeft(P) ? ` <span title="Ätherschild">🔮 ${A.shieldLeft(P)}</span>` : ''}${A.gunLeft(G, P) ? ` <span title="Stadtgeschütz">💥 ${A.gunLeft(G, P)}</span>` : ''}</span></div>
       ${P.finds.length ? `<div class="line"><span>Funde</span><span>${P.finds.map((id) => `<span title="${A.FINDS[id].name}: ${A.FINDS[id].text}">${A.FINDS[id].icon} ${A.FINDS[id].name}</span>`).join(' ')}</span></div>` : ''}
+      ${P.errands.length ? `<div class="line"><span>Versprochen</span><span>${P.errands.map((id) => `<span title="Erfüllt sich im Hafen">${A.ERRANDS[id].icon} ${A.ERRANDS[id].name}</span>`).join(' ')}</span></div>` : ''}
       <div class="dim">${A.inPort(P) ? 'im Hafen' : 'im Äther'} · Ebene ${A.LEVELS[P.level]} · Arbeiter frei ${left} 🔍</div>
     </div>`;
   }

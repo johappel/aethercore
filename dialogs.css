@@ -32,6 +32,8 @@ dialog button.choice.find { width: 320px; max-width: 100%; margin: 0 auto 10px; 
 .hold-strip { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; padding: 6px 16px; background: #140f2cf0; border: 1px solid var(--line); border-radius: 30px; }
 .hold-strip .face { width: 40px; height: 40px; }
 .hold-strip .bad { color: #ff6b5e; }
+.result .story { display: block; max-width: 560px; border-radius: 12px; font: italic 16px/1.5 Georgia, serif; }
+.result .alarm-story { border-color: #ff6b5e; }
 .result .die { width: 86px; height: 86px; animation: roll .7s cubic-bezier(.2, .8, .3, 1) both; }
 .result p { display: inline-block; margin: 10px auto; padding: 8px 18px; background: #140f2cf0; border: 1px solid var(--gold); border-radius: 20px; font-size: 16px; }
 .result .scene { display: block; width: 320px; max-width: 100%; margin: 8px auto; border-radius: 12px; border: 1px solid #9c7d46; background: radial-gradient(circle at 50% 30%, #4a2f8a, #1c1247); }

@@ -34,7 +34,7 @@
     ['Mittsturm', 0, 2, 1], ['Steigwind', 2, 1, 1], ['Magnetischer Orkan', 2, 2, 2],
   ];
 
-  // res: Ertrag, dmg: Schaden, gold, lore, fame
+  // res: Ertrag, dmg: Schaden, gold, lore, fame; next: Fortsetzung, errand: Versprechen für den Hafen, find: Inselfund
   const EVENTS = [
     { name: 'Verlassenes Schmugglerversteck', text: 'Zwischen den Wurzeln klemmt eine rostige Kiste. Sie tickt.',
       safe: ['Stehen lassen', { res: 1 }], risk: ['Aufbrechen', { gold: 3 }, { dmg: 1 }] },
@@ -47,16 +47,37 @@
     { name: 'Wrack der Morgenstern', text: 'Ein Schiff aus der Kriegszeit hängt kopfüber an der Klippe.',
       safe: ['Planken bergen', { res: 2 }], risk: ['Kapitänskajüte', { lore: 1, gold: 2 }, { dmg: 1 }] },
     { name: 'Schwebende Bibliothek', text: 'Seiten kreisen wie Vögel um einen geborstenen Turm.',
-      safe: ['Eine Seite fangen', { gold: 1 }], risk: ['Hineinklettern', { lore: 2 }, { res: -2 }] },
+      safe: ['Eine Seite fangen', { gold: 1 }], risk: ['Hineinklettern', { lore: 1, next: 'Der letzte Bibliothekar' }, { res: -2 }] },
     { name: 'Gestrandete Siedler', text: 'Rauchzeichen! Eine Familie harrt seit Monaten aus.',
-      safe: ['Vorräte dalassen', { res: -1, fame: 2 }], risk: ['Alle mitnehmen', { fame: 3, res: 1 }, { dmg: 1 }] },
+      safe: ['Vorräte dalassen', { res: -1, fame: 2 }], risk: ['Alle mitnehmen', { fame: 2, res: 1, errand: 'familie' }, { dmg: 1 }] },
     { name: 'Kristallnest', text: 'Faustgroße Kristalle. Darüber kreist etwas mit zu vielen Flügeln.',
-      safe: ['Leise ernten', {}], risk: ['Kristalle greifen', { gold: 4 }, { dmg: 1 }] },
+      safe: ['Leise ernten', {}], risk: ['Kristalle greifen', { gold: 4 }, { dmg: 1, next: 'Die Brut erwacht' }] },
     { name: 'Alter Wächter', text: 'Ein bronzener Automat hebt langsam den Kopf.',
       safe: ['Verbeugen und gehen', { res: 1 }], risk: ['Kern ausbauen', { lore: 1, fame: 2 }, { dmg: 2 }] },
     { name: 'Reiche Ernte', text: 'Selten ist eine Insel so still und so voll.',
       safe: ['Zügig laden', { res: 1 }], risk: ['Alles mitnehmen', { res: 3 }, { res: -1 }] },
+    { name: 'Die Einsiedlerin', text: 'Auf der Insel wohnt jemand.', art: 6,
+      safe: ['Den Brief mitnehmen', { errand: 'brief' }], risk: ['Beim Windrad helfen', { next: 'Ihr Versteck' }, { res: -1 }] },
+    { name: 'Der fahrende Händler', text: 'Ein zerfetztes Segel winkt.', art: 4,
+      safe: ['Kurz handeln', { res: -1, gold: 2 }], risk: ['Ihn lotsen', { errand: 'haendler' }, { dmg: 1 }] },
+    /* Fortsetzungen: kommen nur nach ihrer Vorgeschichte, ohne Ernte */
+    { name: 'Die Brut erwacht', text: 'Das Nest war nicht leer.', art: 7, sequel: true,
+      safe: ['Vorräte opfern und fliehen', { res: -1 }], risk: ['Die Mutter vertreiben', { gold: 2, fame: 1 }, { dmg: 1 }] },
+    { name: 'Der letzte Bibliothekar', text: 'Die Lampe brennt für ihn.', art: 5, sequel: true,
+      safe: ['Höflich ablehnen', { gold: 1 }], risk: ['Beim Sortieren helfen', { find: 'siegel' }, { res: -1 }] },
+    { name: 'Ihr Versteck', text: 'Die Einsiedlerin hat noch etwas für dich.', art: 0, sequel: true,
+      safe: ['Bescheiden ablehnen', { gold: 2 }], risk: ['Hinabsteigen', { find: 'plan' }, {}] },
   ];
+  const WILD = EVENTS.filter((e) => !e.sequel);              // was beim Ernten gezogen werden kann
+  /* Versprechen aus den Geschichten: Sie erfüllen sich, sobald das Schiff im Hafen liegt */
+  const ERRANDS = {
+    familie: { icon: '👨‍👩‍👧', name: 'Die Siedlerfamilie heimbringen', reward: { fame: 1, gold: 1 },
+      title: 'Die Familie ist angekommen', text: 'Am Kai fällt die Mutter einer Nachbarin um den Hals, die sie für tot gehalten hat. Das kleine Kind schenkt dir den Holzvogel. „Damit du zurückfindest“, sagt es. Am Abend spricht die halbe Stadt von euch.' },
+    brief: { icon: '✉️', name: 'Den Brief zustellen', reward: { fame: 1, lore: 1 },
+      title: 'Der Brief kommt an', text: 'Ihr Sohn lebt. Er liest den Brief zweimal, dann setzt er sich auf die Stufen und weint. „Sie hat mir aufgeschrieben, was sie über die alte Welt weiß. Nehmt eine Abschrift.“' },
+    haendler: { icon: '💰', name: 'Der Dank des Händlers', reward: { gold: 4 },
+      title: 'Der Händler bedankt sich', text: 'Er wartet schon, frisch rasiert und mit neuem Hut. „Ich zahle meine Schulden“, sagt er laut genug, dass alle es hören, und zählt dir die Münzen einzeln in die Hand.' },
+  };
 
   /* Matrosen aus der Taverne bringen je eine Fähigkeit mit, die nur bei ihrem eigenen Einsatz wirkt */
   const SKILLS = {
@@ -157,13 +178,13 @@
     const heroes = opts.heroes || ['kaelen', 'gideon'];
     const G = { seed: opts.seed ?? (Math.random() * 1e9) | 0, round: 1, start: 0, current: 0, nextId: 1,
       islands: [], beasts: [], log: [], pending: null, over: false, lastRound: false, orders: [],
-      warehouse: { wood: 2, stone: 2 }, flags: [0, 0], built: {}, broken: {}, requests: {}, players: [] };
+      warehouse: { wood: 2, stone: 2 }, flags: [0, 0], built: {}, broken: {}, requests: {}, tales: [], players: [] };
     G.game = G.seed;                  // feste Kennung der Partie; seed selbst ändert sich mit jedem Zufall
     G.players = heroes.map((h, i) => ({
-      hero: h, look: opts.looks?.[i] || USUAL[h], name: i === 0 ? 'Du' : heroOf({ hero: h, look: opts.looks?.[i] }).name, q: i === 0 ? -2 : 2, r: 0, level: 1,
+      hero: h, look: opts.looks?.[i] || USUAL[h], name: heroOf({ hero: h, look: opts.looks?.[i] }).name + (i === 0 ? ' (Du)' : ''), q: i === 0 ? -2 : 2, r: 0, level: 1,
       damage: 0, cargo: { wood: 0, stone: 0 }, stock: { wood: 1, stone: 1 }, gold: 2, lore: 0, fame: 0,
       broken: { haus: 0, werk: 0, labor: 0 }, used: { shield: 0, gun: 0 }, cannons: 0, harpoons: h === 'rox' ? 2 : 1, towed: [], plots: 1, houses: 0, works: 0, labs: 0,
-      sailors: [{ name: 'Piet', v: 2 }, { name: 'Ysa', v: 3 }], clerks: [2], staff: [], finds: [], tracks: { militaer: 0, wirtschaft: 0, forschung: 0 },
+      sailors: [{ name: 'Piet', v: 2 }, { name: 'Ysa', v: 3 }], clerks: [2], staff: [], finds: [], errands: [], tracks: { militaer: 0, wirtschaft: 0, forschung: 0 },
       workers: [], passed: false,
       deeds: { harvest: 0, high: 0, low: 0, boards: 0, kills: 0 },
     }));
@@ -219,6 +240,7 @@
     if (G.beasts.filter((b) => !b.boss).length >= MAX_BEASTS || rnd(G) >= p) return;
     const b = spawnBeast(G, false, G.players[pi]);
     if (b) log(G, `🐙 Der Lärm lockt eine Bestie an: ${b.name}, Stärke ${b.power}. Sie greift in ${b.fuse} Runden an.`);
+    return b;
   }
 
   /* Wen eine Bestie jagt: das nächste Schiff außerhalb des Hafens (bei Gleichstand, wer die Runde beginnt) */
@@ -381,6 +403,18 @@
     P.cargo = { wood: 0, stone: 0 };
     dock(G, P);
     if (P.damage) repairShip(G, P);
+    keepPromises(G, pi);
+  }
+
+  function keepPromises(G, pi) {
+    const P = G.players[pi];
+    for (const id of P.errands.splice(0)) {
+      const e = ERRANDS[id];
+      for (const [k, v] of Object.entries(e.reward)) P[k] += v;
+      const summary = Object.entries(e.reward).map(([k, v]) => `+${v} ${NEED[k] || 'Ruf'}`).join(', ');
+      G.tales.push({ player: pi, errand: id, title: e.title, text: e.text, summary });
+      log(G, `${e.icon} ${P.name} – ${e.title}: ${summary}`);
+    }
   }
 
   function repairShip(G, P) {
@@ -618,8 +652,8 @@
   /* ---------- Ernten und Ereignisse ---------- */
   function startHarvest(G, pi, island, value, skill) {
     const P = G.players[pi];
-    const events = [pick(G, EVENTS)];
-    if (P.hero === 'kaelen') events.push(pick(G, EVENTS.filter((e) => e !== events[0])));
+    const events = [pick(G, WILD)];
+    if (P.hero === 'kaelen') events.push(pick(G, WILD.filter((e) => e !== events[0])));
     const loose = Object.keys(FINDS).filter((id) => !holds(P, id));
     const find = loose.length && rnd(G) < FIND_CHANCE ? pick(G, loose) : null;
     G.pending = { player: pi, islandId: island.id, find, base: 2 + Math.floor(value / 2) + (skill === 'ernte' ? 1 : 0), type: island.type,
@@ -638,6 +672,7 @@
       P.finds.push(pd.find);
       barren(G, pd.islandId);
       G.pending = null;
+      G.scene = null;
       log(G, `${f.icon} ${P.name} birgt einen Fund: ${f.name}.`);
       lure(G, pd.player, 0.08);
       return `${f.name}: ${f.text}.`;
@@ -645,20 +680,34 @@
     const ev = EVENTS[pd.events[eventNo]];
     let fx, roll = 0;
     if (risk) { roll = 1 + int(G, 6); fx = ev.risk[roll >= pd.need ? 1 : 2]; } else fx = ev.safe[1];
-    const amount = Math.min(cargoFree(P), Math.max(0, pd.base + (fx.res || 0)));
+    const change = pd.base + (fx.res || 0);                    // in Fortsetzungen ist base 0: dann geht auch Fracht verloren
+    const amount = ev.sequel && change < 0 ? -Math.min(P.cargo[pd.type], -change) : Math.min(cargoFree(P), Math.max(0, change));
     P.cargo[pd.type] += amount;
     P.gold += fx.gold || 0; P.lore += fx.lore || 0; P.fame += fx.fame || 0;
     barren(G, pd.islandId);
     G.pending = null;
-    const parts = [`+${amount} ${pd.type === 'wood' ? 'Holz' : 'Stein'}`];
+    const parts = ev.sequel && !amount ? [] : [`${amount < 0 ? '−' : '+'}${Math.abs(amount)} ${pd.type === 'wood' ? 'Holz' : 'Stein'}`];
     if (fx.gold) parts.push(`+${fx.gold} Gold`);
     if (fx.lore) parts.push(`+${fx.lore} Wissen`);
     if (fx.fame) parts.push(`+${fx.fame} Ruf`);
     if (fx.dmg) parts.push(`${fx.dmg} Schaden`);
+    if (fx.errand) { P.errands.push(fx.errand); parts.push(`Versprechen: ${ERRANDS[fx.errand].name}`); }
+    if (fx.find) {
+      if (holds(P, fx.find)) { P.gold += 2; parts.push('+2 Gold'); }
+      else { P.finds.push(fx.find); parts.push(`Fund: ${FINDS[fx.find].name}`); }
+    }
+    if (!parts.length) parts.push('nichts gewonnen, nichts verloren');
     const summary = (risk ? `Würfel ${roll}: ${roll >= pd.need ? 'Erfolg' : 'Fehlschlag'}. ` : '') + parts.join(', ');
     log(G, `🌿 ${P.name} – ${ev.name}: ${summary}`);
-    lure(G, pd.player, risk && roll < pd.need ? 0.5 : 0.08);      // vor dem Schaden: beim Absturz wäre das Schiff schon fort
+    // vor dem Schaden: beim Absturz wäre das Schiff schon fort
+    const beast = ev.sequel ? null : lure(G, pd.player, risk && roll < pd.need ? 0.5 : 0.08);
+    const before = P.damage;
     if (fx.dmg) damage(G, pd.player, fx.dmg);
+    const crashed = P.damage > before && inPort(P);
+    G.scene = { event: pd.events[eventNo], ending: !risk ? 'safe' : roll >= pd.need ? 'win' : 'lose', roll, summary, crashed,
+      beast: beast ? { name: beast.name, power: beast.power, fuse: beast.fuse } : null };
+    if (fx.next && !crashed) G.pending = { player: pd.player, base: 0, type: pd.type, need: pd.need, find: null,
+      events: [EVENTS.findIndex((e) => e.name === fx.next)] };
     return summary;
   }
 
@@ -968,7 +1017,7 @@
     return s;
   }
 
-  const api = { SKILLS, STAFF, FINDS, REQUESTS, SPIKE, fightValue, hasRoom, trackGold, buildCost, prey, R, HULL, MAX_ROUND, FAME_GOAL, DIRS, DIR_NAMES, LEVELS, HEROES, heroOf, faceOf, EVENTS, BUILDINGS, PUBLIC, TRACKS, ALL,
+  const api = { SKILLS, STAFF, ERRANDS, FINDS, REQUESTS, SPIKE, fightValue, hasRoom, trackGold, buildCost, prey, R, HULL, MAX_ROUND, FAME_GOAL, DIRS, DIR_NAMES, LEVELS, HEROES, heroOf, faceOf, EVENTS, BUILDINGS, PUBLIC, TRACKS, ALL,
     dist, isCity, inPort, inBoard, newGame, act, odds, resolve, forecast, range, reachable, harvestable, boardable, targets,
     workersFor, cityOptions, cargoUsed, cargoFree, score, factors, intact, works, threats, interceptable, repairable, shieldLeft, gunLeft, SIDES };
   root.Aether = api;

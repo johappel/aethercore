@@ -8,6 +8,7 @@ Stand 24.12.2026. Aufwand: **klein** = Text/Anzeige, **mittel** = neue Oberfläc
 - Paket 2: Bestien greifen nach 3 Runden das nächste Schiff außerhalb des Hafens an (1 Schaden), der Schlundwyrm alle 2 Runden die Stadt (Wucht 2), Ernten, Entern und Kämpfen können Bestien anlocken. Offen für das Testspiel: Das Denkmal steht in der Simulation seltener (140 statt 190 von 300 Partien).
 - Paket 3: Taverne mit 3 Matrosen zur Auswahl (Raufbold, Sammler, Glückspilz), Ersetzen bei vollem Schiff, Fachleute (Schreiner, Maurer, Wissenschaftler, Politiker), Tausch 2:1 im Handelshaus mit Hinweis in der Kostenübersicht, Profil je Person auf der Charakterkarte. Unterhalt: keiner, nur einmalig. Offen für das Testspiel: Preise.
 - Paket 4: Inselfunde (Baumeisterplan, Wyrmstachel, Altes Siegel; 25 % je Ernte, statt der Ressourcen) und je ein Auftrag an jedem stehenden öffentlichen Gebäude (Ruf, meist +1 Einfluss, neu in der nächsten Runde). Offen für das Testspiel: Häufigkeit und Belohnungen.
+- Geschichten: Jedes Ereignis hat Auftakt und Ende (tales.js), einige mit Fortsetzung oder einem Versprechen, das sich im Hafen erfüllt. Spielermeldungen nennen den Champion mit „(Du)“.
 
 ## 1. Antworten auf die Spielerfragen (Stand heute im Code)
 
