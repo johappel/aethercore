@@ -26,7 +26,8 @@
   function spotValue(G, pi, n, value) {
     const P = G.players[pi];
     const load = A.cargoUsed(P);
-    const wantHome = load >= 3 || P.towed.length || P.damage >= 3;
+    const hunted = P.damage >= 2 && G.beasts.some((b) => !b.boss && b.fuse <= 1 && A.prey(G, b) === pi);
+    const wantHome = load >= 3 || P.towed.length || P.damage >= 3 || hunted;
     let v = 0;
     const dHome = A.dist(n, { q: 0, r: 0 }) - 2;
     if (wantHome) v += A.inPort(n) ? 30 + load * 2 + P.towed.length * 6 : 14 - dHome * 4;
@@ -66,7 +67,7 @@
         const target = t.type === 'beast' ? G.beasts.find((b) => b.q === t.q && b.r === t.r) : null;
         const need = target ? target.power : 3 + G.players[t.index].cannons;
         const edge = value + P.cannons + 1.5 - need;
-        const prize = target ? (target.boss ? 34 : 23) : 6 + A.cargoUsed(G.players[t.index]) * 4;
+        const prize = target ? (target.boss ? 34 : 23) + (target.fuse <= 1 ? 5 : 0) : 6 + A.cargoUsed(G.players[t.index]) * 4;
         if (edge >= 0) offer(prize + edge, { type: 'fight', worker: w, q: t.q, r: t.r });
       }
       if (A.cargoFree(P)) for (const i of A.harvestable(G, pi)) offer(25 + value, { type: 'harvest', worker: w, q: i.q, r: i.r });

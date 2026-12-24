@@ -7,6 +7,8 @@
   const DIR_NAMES = ['Ost', 'Nordost', 'Nordwest', 'West', 'Südwest', 'Südost'];
   const LEVELS = ['Unten', 'Mitte', 'Oben'];
   const MAX_ROUND = 14, FAME_GOAL = 30, HULL = 6;
+  /* Rundenenden bis zum Angriff: Bestien jagen Schiffe, der Schlundwyrm die Stadt */
+  const FUSE = 3, WYRM_FUSE = 2, WYRM_FORCE = 2, MAX_BEASTS = 2;
 
   const HEROES = {
     kaelen: { name: 'Kaelen', title: 'die Windreiterin', city: 2, ether: 2, color: '#5fd38a',
@@ -143,13 +145,62 @@
     return { name: pick(G, names[tier]), wood, stone: size - wood, fame: [2, 4, 7][tier], gold: [1, 2, 3][tier] };
   }
 
-  function spawnBeast(G, boss) {
-    const spots = ALL.filter((p) => free(G, p) && dist(p, CENTER) >= 4 && G.players.every((s) => dist(s, p) > 2));
-    if (!spots.length) return;
-    const p = pick(G, spots);
-    G.beasts.push(boss
-      ? { q: p.q, r: p.r, level: 1, boss: true, name: 'Schlundwyrm', power: 9, hp: 3 }
-      : { q: p.q, r: p.r, level: int(G, 3), boss: false, name: pick(G, ['Ätherqualle', 'Sturmrochen', 'Rostharpyie']), power: 4 + int(G, 2), hp: 1 });
+  /* near: das Schiff, dessen Lärm die Bestie anlockt; sie taucht zwei bis drei Felder daneben auf */
+  function spawnBeast(G, boss, near) {
+    const spots = ALL.filter((p) => free(G, p) && (near
+      ? dist(p, near) >= 2 && dist(p, near) <= 3 && G.players.every((s) => dist(s, p) > 1)
+      : dist(p, CENTER) >= 4 && G.players.every((s) => dist(s, p) > 2)));
+    if (!spots.length) return null;
+    const p = pick(G, spots), at = { id: G.nextId++, q: p.q, r: p.r };
+    const b = boss
+      ? { ...at, level: 1, boss: true, name: 'Schlundwyrm', power: 9, hp: 3, fuse: WYRM_FUSE, aim: wyrmAim(G) }
+      : { ...at, level: near ? near.level : int(G, 3), boss: false, name: pick(G, ['Ätherqualle', 'Sturmrochen', 'Rostharpyie']), power: 4 + int(G, 2), hp: 1, fuse: FUSE };
+    G.beasts.push(b);
+    return b;
+  }
+
+  /* Ernten, Entern und Luftkämpfe machen Lärm: mit der Wahrscheinlichkeit p lockt das eine Bestie an */
+  function lure(G, pi, p) {
+    if (G.beasts.filter((b) => !b.boss).length >= MAX_BEASTS || rnd(G) >= p) return;
+    const b = spawnBeast(G, false, G.players[pi]);
+    if (b) log(G, `🐙 Der Lärm lockt eine Bestie an: ${b.name}, Stärke ${b.power}. Sie greift in ${b.fuse} Runden an.`);
+  }
+
+  /* Wen eine Bestie jagt: das nächste Schiff außerhalb des Hafens (bei Gleichstand, wer die Runde beginnt) */
+  function prey(G, b) {
+    const out = G.players.map((P, i) => i).filter((i) => !inPort(G.players[i]));
+    const far = (i) => dist(G.players[i], b) * 2 + (i === G.start ? 0 : 1);
+    return out.length ? out.reduce((a, i) => (far(i) < far(a) ? i : a)) : null;
+  }
+
+  /* Der Wyrm nimmt sich reihum die öffentlichen Gebäude und die Viertel vor (null = öffentlich) */
+  function wyrmAim(G, last) {
+    const order = [null, 0, 1];
+    let n = last === undefined ? 0 : (order.indexOf(last) + 1) % order.length;
+    if (order[n] === null && !CIVIC.some((id) => G.built[id])) n++;
+    return order[n];
+  }
+
+  /* Am Rundenende: Uhren laufen ab, wer bei null ist, schlägt zu */
+  function beastsAct(G) {
+    for (const b of G.beasts) {
+      if (b.fuse > 1) { b.fuse--; continue; }
+      if (b.boss) {
+        log(G, `🐉 Der Schlundwyrm peitscht ${b.aim === null ? 'die öffentlichen Gebäude' : 'das Viertel von ' + G.players[b.aim].name} (Wucht ${WYRM_FORCE})!`);
+        const rest = defend(G, b.aim, WYRM_FORCE);
+        if (rest) strike(G, b.aim, rest);
+        b.fuse = WYRM_FUSE; b.aim = wyrmAim(G, b.aim);
+        continue;
+      }
+      const i = prey(G, b);
+      if (i === null) continue;                            // alle im Hafen: sie lauert weiter
+      const P = G.players[i];
+      const spot = DIRS.map((_, d) => step(P, d)).filter((n) => free(G, n)).sort((x, y) => dist(x, b) - dist(y, b))[0];
+      if (spot) { b.q = spot.q; b.r = spot.r; }
+      b.level = P.level; b.fuse = FUSE;
+      log(G, `🐙 ${b.name} fällt über das Schiff von ${P.name} her!`);
+      damage(G, i, 1);
+    }
   }
 
   /* ---------- Gebäude, Schäden, Abwehr ---------- */
@@ -484,6 +535,7 @@
         log(G, `⚔️ ${b.name} wehrt ${P.name} ab: ${atk} gegen ${b.power} (${sumText(value, P.cannons, P.level > b.level)}, Marken ${marks}).`);
         damage(G, pi, b.boss ? 2 : 1);
       }
+      lure(G, pi, 0.2);
       return;
     }
     const oi = t.index, O = G.players[oi];
@@ -504,6 +556,7 @@
     W.fame += 1;
     log(G, `⚔️ Luftkampf ${atk} gegen ${def}: ${W.name} siegt, erbeutet ${loot} und erhält 1 Ruf.`);
     damage(G, li, 1);
+    lure(G, pi, 0.25);
   }
 
   /* ---------- Ernten und Ereignisse ---------- */
@@ -533,6 +586,7 @@
     if (fx.dmg) parts.push(`${fx.dmg} Schaden`);
     const summary = (risk ? `Würfel ${roll}: ${roll >= 4 ? 'Erfolg' : 'Fehlschlag'}. ` : '') + parts.join(', ');
     log(G, `🌿 ${P.name} – ${ev.name}: ${summary}`);
+    lure(G, pd.player, risk && roll < 4 ? 0.5 : 0.08);      // vor dem Schaden: beim Absturz wäre das Schiff schon fort
     if (fx.dmg) damage(G, pd.player, fx.dmg);
     return summary;
   }
@@ -692,6 +746,7 @@
     applyWind(G);
     G.wind = drawWind(G);
     G.players.forEach((P, i) => { P.gold += intact(P, 'labor'); arrive(G, i); refreshWorkers(P); });
+    beastsAct(G);
     // Die Welt wächst nach: kahle Ränder werden neu besiedelt
     const green = G.islands.filter((x) => !x.barren).length;
     for (const isl of G.islands.filter((x) => x.barren && dist(x, CENTER) >= 4).slice(0, Math.max(0, 7 - green))) isl.barren = false;
@@ -699,8 +754,8 @@
       const spots = ALL.filter((p) => free(G, p) && dist(p, CENTER) === R);
       G.islands.push(freshIsland(G, pick(G, spots), int(G, 3)));
     }
-    if (G.round % 3 === 0 && G.beasts.filter((b) => !b.boss).length < 2) spawnBeast(G, false);
-    if (G.round === 7) { spawnBeast(G, true); log(G, '🐉 Aus dem Abgrund steigt der Schlundwyrm! Drei Treffer bezwingen ihn.'); }
+    if (G.round % 3 === 0 && G.beasts.filter((b) => !b.boss).length < MAX_BEASTS) spawnBeast(G, false);
+    if (G.round === 7) { spawnBeast(G, true); log(G, `🐉 Aus dem Abgrund steigt der Schlundwyrm! Drei Treffer bezwingen ihn, sonst greift er alle ${WYRM_FUSE} Runden die Stadt an.`); }
     log(G, `— Runde ${G.round} —`);
     if (!hasMove(G, G.current)) nextTurn(G);
   }
@@ -738,6 +793,7 @@
       G.islands.splice(G.islands.indexOf(isl), 1);
       log(G, `🪝 ${P.name} entert ein Bruchstück und nimmt es in Schlepp.`);
       if (inPort(P)) dock(G, P);                          // schon im Hafen: sofort andocken
+      else lure(G, pi, 0.25);
     } else if (a.type === 'intercept') {
       const t = interceptable(G, pi, a.worker).find((i) => i.q === a.q && i.r === a.r);
       if (!t) return false;
@@ -765,7 +821,7 @@
     return s;
   }
 
-  const api = { R, HULL, MAX_ROUND, FAME_GOAL, DIRS, DIR_NAMES, LEVELS, HEROES, heroOf, faceOf, EVENTS, BUILDINGS, PUBLIC, TRACKS, ALL,
+  const api = { prey, R, HULL, MAX_ROUND, FAME_GOAL, DIRS, DIR_NAMES, LEVELS, HEROES, heroOf, faceOf, EVENTS, BUILDINGS, PUBLIC, TRACKS, ALL,
     dist, isCity, inPort, inBoard, newGame, act, odds, resolve, forecast, range, reachable, harvestable, boardable, targets,
     workersFor, cityOptions, cargoUsed, cargoFree, score, factors, intact, works, threats, interceptable, repairable, shieldLeft, gunLeft, SIDES };
   root.Aether = api;

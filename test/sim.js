@@ -5,14 +5,20 @@ const AI = require('../ai.js');
 const C = require('../companion.js');
 
 const ids = Object.keys(A.HEROES);
-const stats = { games: 0, rounds: 0, monument: 0, boss: 0, wins: {}, score: 0, actions: {} };
+const stats = { raids: 0, wyrm: 0, lured: 0, games: 0, rounds: 0, monument: 0, boss: 0, wins: {}, score: 0, actions: {} };
 
 for (let seed = 1; seed <= 300; seed++) {
   const heroes = [ids[seed % 3], ids[(seed + 1) % 3]];
   const G = A.newGame({ seed, heroes });
-  let n = 0;
+  let n = 0, seen = 0;
   while (!G.over) {
     assert(n++ < 1500, `Endlosschleife bei Seed ${seed}`);
+    for (const line of G.log.slice(G.log.length - Math.min(G.log.length, (G.logged || 0) - seen))) {
+      if (line.includes('fällt über')) stats.raids++;
+      if (line.includes('Schlundwyrm peitscht')) stats.wyrm++;
+      if (line.includes('Lärm lockt')) stats.lured++;
+    }
+    seen = G.logged;
     if (G.pending) { A.resolve(G, ...AI.chooseEvent(G)); continue; }
     // Vorschau und Lagebericht dürfen den Spielstand nicht verändern
     const before = JSON.stringify(G);
@@ -104,6 +110,37 @@ for (const [pay, gold, lore] of [['gold', 3, 2], ['lore', 5, 1]]) {
   assert(C.islandHelp(F, isl, 1).includes('Entern: möglich'));
   me.workers.forEach((w) => { w.used = true; });
   assert(C.islandHelp(F, isl, null).includes('kein Äther-Arbeiter'));
+}
+// Bestien: die Uhr läuft, dann trifft es das nächste Schiff; im Hafen ist man sicher
+{
+  const F = A.newGame({ seed: 9 }), [me, foe] = F.players;
+  const b = F.beasts[0];
+  const endRound = () => { F.players.forEach((P) => { P.passed = false; }); while (F.round === r) A.act(F, { type: 'pass' }); };
+  let r = F.round;
+  F.islands = [];
+  Object.assign(me, { q: -4, r: 0 });
+  Object.assign(b, { q: -5, r: 2, fuse: 2 });
+  assert.strictEqual(A.prey(F, b), 0);
+  endRound();
+  assert.strictEqual(b.fuse, 1);
+  assert.strictEqual(me.damage, 0, 'noch kein Angriff');
+  r = F.round;
+  endRound();
+  assert.strictEqual(me.damage, 1, 'Angriff');
+  assert.strictEqual(foe.damage, 0, 'Hafen ist sicher');
+  assert.strictEqual(A.dist(b, me), 1);
+  assert.strictEqual(b.fuse, 3);
+}
+// Schlundwyrm: trifft die Stadt, danach ist ein anderes Ziel dran
+{
+  const F = A.newGame({ seed: 10 });
+  F.islands = [];
+  F.round = 7;
+  F.beasts = [{ id: 999, q: -5, r: 0, level: 1, boss: true, name: 'Schlundwyrm', power: 9, hp: 3, fuse: 1, aim: 0 }];
+  F.players[0].houses = 2;
+  while (F.round === 7) A.act(F, { type: 'pass' });
+  assert.strictEqual(F.players[0].broken.haus, 2, 'Wyrm trifft das Viertel');
+  assert.strictEqual(F.beasts.find((b) => b.boss).aim, 1);
 }
 // Anführer: im Hafen Äther oder Stadt, draußen nur Äther
 {

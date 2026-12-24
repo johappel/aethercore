@@ -18,11 +18,23 @@
     return `Wir schweben ${height}. ` + (near.length ? `Neben uns: ${near.join(', ')}.` : 'Ringsum nur Wind und violettes Leuchten.');
   }
 
+  /* Wann und wen eine Bestie angreift, in Worten */
+  function threat(G, b) {
+    const when = b.fuse > 1 ? `in ${b.fuse} Runden` : 'am Ende dieser Runde';
+    if (b.boss) return `greift ${when} ${b.aim === null ? 'die öffentlichen Gebäude' : b.aim === 0 ? 'dein Viertel' : 'das Viertel von ' + G.players[b.aim].name} an`;
+    const i = A.prey(G, b);
+    return `greift ${when} an: ${i === null ? 'alle Schiffe liegen sicher im Hafen' : i === 0 ? 'dein Schiff ist am nächsten' : `${G.players[i].name} ist am nächsten`}`;
+  }
+
   function warning(G) {
     const next = A.forecast(G), P = G.players[0];
     if (next.players[0].damage > P.damage) return '⚠️ Achtung: Bleiben wir hier, rammt uns beim nächsten Wind eine Insel!';
     const hit = next.hits.find((h) => h.city && h.city.owner !== 1);
     if (hit) return `⚠️ Beim nächsten Wind trifft eine Insel (Wucht ${hit.city.force}) ${hit.city.owner === 0 ? 'unser Viertel' : 'die öffentlichen Gebäude'}. Fangen wir sie ab?`;
+    const hunter = G.beasts.find((b) => !b.boss && b.fuse <= 1 && A.prey(next, b) === 0);
+    if (hunter) return `⚠️ ${hunter.name} greift am Ende der Runde unser Schiff an! Besiegen oder in den Hafen.`;
+    const wyrm = G.beasts.find((b) => b.boss && b.fuse <= 1 && b.aim !== 1);
+    if (wyrm) return `⚠️ Der Schlundwyrm greift am Ende der Runde ${wyrm.aim === 0 ? 'unser Viertel' : 'die öffentlichen Gebäude'} an!`;
     if (P.damage >= 3) return '⚠️ Der Rumpf ächzt. Ab in den Hafen und reparieren, das kostet Material.';
     if (!A.cargoFree(P)) return 'Der Frachtraum ist voll. Entladen können wir nur im Hafen.';
     if (P.towed.length) return 'Wir haben ein Bruchstück im Schlepp. Erst im Hafen gehört es uns.';
@@ -53,7 +65,7 @@
 
   /* Was seit dem letzten eigenen Zug passiert ist (nur das Wichtige) */
   function news(lines) {
-    return lines.filter((l) => /💨|🪨|🌪️|🏰|🐉|🏛️|💥|⚔️|🏆|☄️|🏚️|🔥|🔮/.test(l)).slice(-3);
+    return lines.filter((l) => /🐙|💨|🪨|🌪️|🏰|🐉|🏛️|💥|⚔️|🏆|☄️|🏚️|🔥|🔮/.test(l)).slice(-3);
   }
 
   /* Was ein Kampf bringt und kostet, in Worten */
@@ -165,7 +177,7 @@
 
   const INTRO = 'Ich bin Pixel, dein Lotsenfunke! Unser Ziel: am Ende die meisten Punkte haben und den Rat führen. Dafür zählen Ruf, Wohnhäuser und Einfluss. Fang so an: Flieg zu einer grünen oder blaugrauen Insel auf gleicher Höhe und ernte sie.';
 
-  const api = { place, warning, advice, news, islandHelp, preview, report, moments, INTRO };
+  const api = { threat, place, warning, advice, news, islandHelp, preview, report, moments, INTRO };
   root.AetherCompanion = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

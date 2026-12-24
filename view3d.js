@@ -104,7 +104,7 @@
         const far = t && A.dist(t.to, i) > 3;               // über den Rand gefallen: neu auftauchen
         move(id, to, blowing ? 5200 : 2600, blowing ? 0.5 : 0, old && (!t || far) ? { q: to.q, r: to.r, h: to.h - 2.5 } : null);
       });
-      G.beasts.forEach((b) => move('b' + b.name + b.level, spot(b), blowing ? 5200 : 2600));
+      G.beasts.forEach((b) => move('b' + b.id, spot(b), blowing ? 5200 : 2600));
       G.players.forEach((P, k) => {
         const to = spot(P), t = tweens.get('s' + k);
         const flew = t && (t.to.q !== to.q || t.to.r !== to.r || t.to.h !== to.h);
@@ -139,7 +139,7 @@
       const at = (id, o) => { const t = tweens.get(id); return jolt(id, t ? { ...o, ...stateOf(t, now) } : o, now); };
       return { ...G,
         islands: G.islands.map((i) => at('i' + i.id, i)),
-        beasts: G.beasts.map((b) => at('b' + b.name + b.level, b)),
+        beasts: G.beasts.map((b) => at('b' + b.id, b)),
         players: G.players.map((P, k) => ({ ...at('s' + k, P), towAt: at('t' + k, P), rise: tweens.get('d' + k) ? stateOf(tweens.get('d' + k), now).h : 0 })) };
     }
     const moving = (now) => !calm && ([...tweens.values()].some((t) => now < t.start + t.ms) || effects.some((e) => now < e.start + e.ms));
@@ -336,6 +336,7 @@
       G.beasts.forEach((b) => things.push({ p: b, y: high(b), draw: (c, y) => {
         text(b.boss ? '🐉' : '🦑', { ...c, y: y + 0.25 }, '#fff', b.boss ? 1.6 : 1.0);
         text(`Stärke ${b.power}${b.boss ? ' ♥' + b.hp : ''}`, { ...c, y: y - 0.45 }, '#ff9b8a', 0.3);
+        text(`⏳ ${b.fuse}`, { ...c, y: y - 0.85 }, b.fuse > 1 ? '#ffe08a' : '#ff5c4d', 0.3);
       } }));
       if (!models) A.DIRS.forEach((d) => {                   // Holzstege von der Stadt in den Hafen
         const from = world({ q: d[0], r: d[1] }), to = world({ q: d[0] * 2, r: d[1] * 2 });
