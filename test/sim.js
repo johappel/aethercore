@@ -5,6 +5,8 @@ const AI = require('../ai.js');
 const C = require('../companion.js');
 
 const ids = Object.keys(A.HEROES);
+// Die erste Runde ist friedlich: Tests, die eine Bestie brauchen, setzen sie selbst
+const addBeast = (G) => { const b = { id: 998, q: -5, r: 0, level: 1, boss: false, name: 'Sturmrochen', power: 4, hp: 1, fuse: 3 }; G.beasts.push(b); return b; };
 const stats = { finds: 0, requests: 0, raids: 0, wyrm: 0, lured: 0, games: 0, rounds: 0, monument: 0, boss: 0, wins: {}, score: 0, actions: {} };
 
 for (let seed = 1; seed <= 300; seed++) {
@@ -116,7 +118,7 @@ for (const [pay, gold, lore] of [['gold', 3, 2], ['lore', 5, 1]]) {
 // Bestien: die Uhr läuft, dann trifft es das nächste Schiff; im Hafen ist man sicher
 {
   const F = A.newGame({ seed: 9 }), [me, foe] = F.players;
-  const b = F.beasts[0];
+  const b = addBeast(F);
   const endRound = () => { F.players.forEach((P) => { P.passed = false; }); while (F.round === r) A.act(F, { type: 'pass' }); };
   let r = F.round;
   F.islands = [];
@@ -144,6 +146,7 @@ for (const [pay, gold, lore] of [['gold', 3, 2], ['lore', 5, 1]]) {
   assert.strictEqual(F.players[0].broken.haus, 2, 'Wyrm trifft das Viertel');
   assert.strictEqual(F.beasts.find((b) => b.boss).aim, 1);
 }
+assert.strictEqual(A.newGame({ seed: 1 }).beasts.length, 0, 'erste Runde friedlich');
 // Anführer: im Hafen Äther oder Stadt, draußen nur Äther
 {
   const F = A.newGame({ seed: 3 });
@@ -197,7 +200,7 @@ for (const [pay, gold, lore] of [['gold', 3, 2], ['lore', 5, 1]]) {
   me.finds = ['siegel'];
   assert(city('track:militaer:siegel'), 'Siegel ohne Regierungssitz');
   assert.deepStrictEqual([me.tracks.militaer, me.finds], [1, []]);
-  const b = F.beasts[0];
+  const b = addBeast(F);
   Object.assign(b, { boss: true, power: 9 });
   const t = { type: 'beast', q: b.q, r: b.r }, plain = A.odds(F, 0, t, 3).base;
   me.finds = ['stachel'];
@@ -226,7 +229,7 @@ for (const hero of ids) {
   const N = 20000;
   for (let seed = 1; seed <= N; seed++) {
     const F = A.newGame({ seed, heroes: [hero, ids.find((h) => h !== hero)] });
-    const b = F.beasts[0], me = F.players[0];
+    const b = addBeast(F), me = F.players[0];
     Object.assign(me, { q: b.q, r: b.r + (b.r > 0 ? -1 : 1), level: b.level, cannons: 0 });
     const t = { type: 'beast', q: b.q, r: b.r };
     chance += A.odds(F, 0, t, 3).chance;

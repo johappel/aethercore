@@ -174,7 +174,6 @@
     for (let n = 0; n < 3; n++) G.orders.push(newOrder(G));
     G.tavern = [];
     for (let n = 0; n < 3; n++) G.tavern.push(newSailor(G));
-    spawnBeast(G, false);
     G.wind = drawWind(G);
     G.players.forEach(refreshWorkers);
     log(G, 'Die Splitterwelt erwacht. Runde 1 beginnt.');
