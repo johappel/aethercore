@@ -747,7 +747,7 @@
     <details name="rules"><summary>Bauen</summary>
     <p>Mit Holz und Stein baust du privat oder <b>lieferst Aufträge</b>. Lieferungen füllen das Lagerhaus und bringen ein Fähnchen. Wird ein öffentliches Gebäude errichtet, kassieren Bauherr und alle Fähnchen.</p></details>
     <details name="rules"><summary>Kamera und Stadt</summary>
-    <p><b>Kamera:</b> nur mit der rechten Maustaste: Ziehen dreht, Umschalt + Ziehen verschiebt, das Mausrad zoomt. Die Ebenen haben Farben: <b style="color:#ff9f43">Unten</b>, <b style="color:#3fe0ff">Mitte</b>, <b style="color:#ff7ad9">Oben</b>.</p>
+    <p><b>Kamera mit Maus:</b> rechte Taste ziehen dreht, Umschalt + Ziehen verschiebt, das Mausrad zoomt. <b>Am Touchscreen:</b> ein Finger dreht und neigt, zwei Finger spreizen oder zusammenziehen zoomt, zwei Finger gemeinsam ziehen verschiebt. Die Ebenen haben Farben: <b style="color:#ff9f43">Unten</b>, <b style="color:#3fe0ff">Mitte</b>, <b style="color:#ff7ad9">Oben</b>.</p>
     <p><b>Stadt:</b> Klick auf den Turm oder die Felder darum. Die Bewohner stehen vor ihren Gebäuden und haben Geschichten und Aufgaben (angenommene Aufgaben – goldener Ring: läuft, grüner Ring: bereit zum Abgeben). Ansprechen kannst du sie, wenn dein Schiff im Hafen liegt. Annehmen und Zuhören kostet keinen Arbeiter.</p></details>
     <details name="rules"><summary>Wind und Einschläge</summary>
     <p>Die Pfeile zeigen, wohin der Wind die Inseln am Rundenende treibt. Rammen sie dein Schiff, gibt es Schaden. In Runde 7 erwacht der Schlundwyrm.</p>

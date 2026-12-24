@@ -439,37 +439,67 @@
       queue();
     }
 
-    /* Maus: nur rechts bewegt die Kamera (mit Umschalt schieben), Rad zoomt. Ein Finger dreht. */
+    /* Maus: nur rechts bewegt die Kamera (mit Umschalt schieben), Rad zoomt.
+       Touch: ein Finger dreht, zwei Finger zoomen (spreizen) und schieben. */
     let drag = null, moved = false;
+    const fingers = new Map();
+    const pan = (dx, dy) => {
+      const k = cam.dist / Math.min(w, h * 1.45);
+      cam.x = Math.max(-9, Math.min(9, cam.x - (dx * Math.cos(cam.yaw) + dy * Math.sin(cam.yaw)) * k));
+      cam.z = Math.max(-9, Math.min(9, cam.z - (dy * Math.cos(cam.yaw) - dx * Math.sin(cam.yaw)) * k));
+    };
+    const zoom = (factor) => { cam.dist = Math.max(7, Math.min(40, cam.dist * factor)); };
+    const pinch = () => {
+      const [a, b] = [...fingers.values()];
+      return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, gap: Math.hypot(a.x - b.x, a.y - b.y) };
+    };
+    const release = (e) => {
+      fingers.delete(e.pointerId);
+      if (!fingers.size) drag = null;    // nach zwei Fingern dreht der verbliebene nicht weiter
+    };
     cv.addEventListener('contextmenu', (e) => e.preventDefault());
     cv.addEventListener('pointerdown', (e) => {
-      drag = { sx: e.clientX, sy: e.clientY, x: e.clientX, y: e.clientY, pan: e.shiftKey, turn: e.button === 2 || e.pointerType === 'touch', total: 0 };
-      moved = false;
       cv.setPointerCapture(e.pointerId);
+      if (e.pointerType === 'touch') {
+        if (e.isPrimary) fingers.clear();
+        fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (fingers.size > 1) { drag = null; moved = true; return; }   // Geste, kein Tippen
+      }
+      drag = { id: e.pointerId, sx: e.clientX, sy: e.clientY, x: e.clientX, y: e.clientY, pan: e.shiftKey, turn: e.button === 2 || e.pointerType === 'touch' };
+      moved = false;
     });
     cv.addEventListener('pointermove', (e) => {
-      if (!drag) return;
+      if (fingers.has(e.pointerId)) {
+        const before = fingers.size === 2 && pinch();
+        fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (before) {
+          const now = pinch();
+          goal = null;
+          if (before.gap > 0 && now.gap > 0) zoom(before.gap / now.gap);
+          pan(now.x - before.x, now.y - before.y);
+          queue();
+          return;
+        }
+      }
+      if (!drag || drag.id !== e.pointerId) return;
       const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
-      drag.x = e.clientX; drag.y = e.clientY; drag.total += Math.abs(dx) + Math.abs(dy);
+      drag.x = e.clientX; drag.y = e.clientY;
       if (!moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 9) return;
       moved = true;                      // verzogener Linksklick: kein Flug
       if (!drag.turn) return;
       goal = null;
-      if (drag.pan) {
-        const k = cam.dist / Math.min(w, h * 1.45);
-        cam.x = Math.max(-9, Math.min(9, cam.x - (dx * Math.cos(cam.yaw) + dy * Math.sin(cam.yaw)) * k));
-        cam.z = Math.max(-9, Math.min(9, cam.z - (dy * Math.cos(cam.yaw) - dx * Math.sin(cam.yaw)) * k));
-      } else {
+      if (drag.pan) pan(dx, dy);
+      else {
         cam.yaw += dx * 0.008;
         cam.pitch = Math.max(0.12, Math.min(1.5, cam.pitch + dy * 0.006));
       }
       queue();
     });
-    cv.addEventListener('pointerup', () => { drag = null; });
-    cv.addEventListener('pointercancel', () => { drag = null; });
+    cv.addEventListener('pointerup', release);
+    cv.addEventListener('pointercancel', release);
     cv.addEventListener('wheel', (e) => {
       e.preventDefault(); goal = null;
-      cam.dist = Math.max(7, Math.min(40, cam.dist * Math.exp(e.deltaY * 0.001)));
+      zoom(Math.exp(e.deltaY * 0.001));
       queue();
     }, { passive: false });
 
