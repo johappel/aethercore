@@ -44,6 +44,7 @@
   /* Vorschlag für den nächsten Zug samt Begründung */
   function advice(G) {
     const a = AI.choose(G), P = G.players[0];
+    if (a.type === 'end') return { action: a, text: 'Mehr lohnt sich in diesem Zug nicht. Du kannst ihn beenden.' };
     if (a.type === 'pass') return { action: a, text: 'Viel bleibt diese Runde nicht zu tun. Du kannst passen.' };
     const w = P.workers[a.worker];
     const who = { hero: 'deinen Anführer', sailor: `${w.name} (Äther ${w.ether})`, clerk: 'deinen Angestellten' }[w.kind];
@@ -77,7 +78,7 @@
     let lose = o.dmg ? `${o.dmg} Schaden` : 'der Ätherschild hält';
     if (P.damage + o.dmg >= A.HULL - 1) lose += ' – Absturz!';
     else {
-      const lost = Math.max(0, A.cargoUsed(P) - (A.HULL - P.damage - o.dmg));
+      const lost = Math.max(0, A.cargoUsed(P) - (A.hull(P) - P.damage - o.dmg));
       if (lost) lose += `, ${lost} Fracht geht verloren`;
     }
     const strength = t.type === 'ship' ? `Du: ${o.sum} = ${o.base}, gegen ${o.foeSum} = ${o.foe}. Beide ziehen Marken.`
@@ -89,16 +90,17 @@
   function islandHelp(G, isl, wi) {
     const P = G.players[0], free = A.workersFor(G, 0, 'ether');
     const value = free.includes(wi) ? P.workers[wi].ether : Math.max(0, ...free.map((i) => P.workers[i].ether));
+    const guard = free.includes(wi) ? A.baseValue(P.workers[wi]) : Math.max(0, ...free.map((i) => A.baseValue(P.workers[i])));
     const near = A.dist(isl, P) === 1, out = [];
     const why = (list) => (list.some(Boolean) ? list.filter(Boolean).join(', ') : 'möglich');
     const apart = near ? '' : 'Schiff muss direkt daneben liegen';
-    const idle = free.length ? '' : 'kein Äther-Arbeiter mehr frei';
+    const idle = free.length ? '' : G.done.ether ? 'in diesem Zug warst du schon im Äther' : 'kein Äther-Arbeiter mehr frei';
     if (isl.barren) out.push(`🪝 Entern: ${why([apart, P.towed.length < P.harpoons ? '' : 'keine Harpune frei', idle,
       !idle && value < isl.resist ? `braucht Wert ${isl.resist}, du hast ${value}` : ''])}`);
     const t = A.threats(G).find((x) => x.id === isl.id);
     if (!t) out.push('🛡️ Abfangen: nicht nötig, trifft die Stadt nicht beim nächsten Wind');
     else out.push(`☄️ Trifft beim nächsten Wind die Stadt (Wucht ${t.force})`, `🛡️ Abfangen: ${why([apart, idle,
-      !idle && value + P.cannons < t.force + 1 ? `braucht Wert + Kanonen ${t.force + 1}, du hast ${value + P.cannons}` : ''])}`);
+      !idle && guard + P.cannons < t.force + 1 ? `braucht Wert + Kanonen ${t.force + 1}, du hast ${guard + P.cannons}` : ''])}`);
     return out.join('\n');
   }
 

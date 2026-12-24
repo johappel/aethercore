@@ -47,6 +47,11 @@ header button { border-radius: 18px; background: #2b2350dd; padding: 4px 10px; }
 #actions button:disabled .dim { color: #756e96; }
 #actions details[open] { background: #0d0a1ff2; border: 1px solid var(--line); border-radius: 12px; padding: 6px 8px; margin-bottom: 6px; }
 #actions details .choices { max-height: 28vh; overflow-y: auto; }
+/* Stadtaktionen nach Reitern */
+.tabs { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin-bottom: 5px; }
+.tabs button { border-radius: 16px; padding: 3px 11px; font-size: 13px; }
+.tabs button b { display: inline-block; min-width: 17px; margin-left: 3px; border-radius: 9px; background: #0007; color: #8ff0f5; font-size: 11px; }
+.choices .none { grid-column: 1 / -1; margin: 0; color: var(--dim); font-size: 12px; text-shadow: 0 1px 4px #000; }
 #camera span { display: none; }
 #actions details summary { cursor: pointer; pointer-events: auto; color: var(--dim); font-size: 12px; margin-bottom: 4px; }
 #actions .odds, #actions .warn { background: #0d0a1fe6; border-radius: 8px; padding: 5px 10px; }
@@ -143,6 +148,7 @@ dialog h2 { font-family: Georgia, serif; color: var(--gold); margin-top: 0; }
 .line { display: flex; justify-content: space-between; gap: 6px; font-size: 13px; }
 .mini i { display: inline-block; width: 19px; height: 19px; margin-left: 2px; border: 1px dashed var(--line); border-radius: 4px; font: normal 11px/17px system-ui; text-align: center; vertical-align: middle; }
 .mini i.full { border-style: solid; background: #0006; }
+.mini.long { display: inline-grid; grid-template-columns: repeat(5, auto); gap: 2px 0; }
 dialog.wide { max-width: 780px; }
 .sheet .head .face { width: 104px; height: 104px; }
 .sheet .head > div:nth-of-type(1) { flex: 1; }

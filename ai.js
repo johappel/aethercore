@@ -6,6 +6,11 @@
   function cityValue(G, pi, o) {
     const P = G.players[pi];
     const [kind, arg] = o.id.split(':');
+    if (kind === 'work') {
+      if (arg === 'gold') return P.gold < 8 ? 9 : 1;
+      const other = arg === 'wood' ? 'stone' : 'wood';
+      return P.stock[arg] < 5 ? (P.stock[arg] < P.stock[other] ? 11 : 10) : 1;
+    }
     if (kind === 'repair') return (arg === 'own' ? 30 : 24) + A.repairable(G, pi, arg === 'own').n * 4;
     if (kind === 'public') {
       const mine = 1 + G.flags[pi];
@@ -20,11 +25,13 @@
     }
     if (kind === 'track' && o.id.endsWith(':siegel')) return 28 + A.factors(P)[arg];
     if (kind === 'track') return 9 + (G.round > 8 ? 10 : 0) + A.factors(P)[arg] * 0.5;
-    if (kind === 'cannon') return 11;
+    if (kind === 'cannon') return 14;
+    if (kind === 'hold') return G.round > 11 ? 0 : 9;
     if (kind === 'harpoon') return 10;
     if (kind === 'hire') {
       const old = P.sailors[+o.id.split(':')[2]];
-      return !old ? 18 : old.skill ? 0 : old.v < 3 ? 14 : 9;
+      if (!old) return 18;
+      return old.skill ? 0 : old.v <= G.tavern[+arg].v ? 14 : 4;
     }
     if (kind === 'staff') {
       if (G.round > 10) return 0;
@@ -44,7 +51,7 @@
   }
 
   /* Wie lohnend ist eine Position? */
-  function spotValue(G, pi, n, value) {
+  function spotValue(G, pi, n, value, strength) {
     const P = G.players[pi];
     const load = A.cargoUsed(P);
     const hunted = P.damage >= 2 && G.beasts.some((b) => !b.boss && b.fuse <= 1 && A.prey(G, b) === pi);
@@ -61,18 +68,18 @@
         } else if (d === 1 && P.towed.length < P.harpoons && P.plots < 2 && value >= i.resist) v = Math.max(v, 18);
       }
     }
-    for (const b of G.beasts) if (A.dist(b, n) === 1 && value + P.cannons + 2 >= b.power) v = Math.max(v, b.boss ? 24 : 17);
+    for (const b of G.beasts) if (A.dist(b, n) === 1 && strength + P.cannons + 2 >= b.power) v = Math.max(v, b.boss ? 24 : 17);
     return v;
   }
 
   function choose(G) {
     const pi = G.current, P = G.players[pi];
-    let best = { type: 'pass' }, bestV = 0;
+    let best = { type: G.done.ether || G.done.city ? 'end' : 'pass' }, bestV = 0;
     const offer = (v, a) => { if (v > bestV) { bestV = v; best = a; } };
 
     for (const w of A.workersFor(G, pi, 'city')) {
       const value = P.workers[w].city;
-      for (const o of A.cityOptions(G, pi, value)) if (o.ok) offer(cityValue(G, pi, o), { type: 'city', worker: w, id: o.id });
+      for (const o of A.cityOptions(G, pi, value, P.workers[w].kind)) if (o.ok) offer(cityValue(G, pi, o), { type: 'city', worker: w, id: o.id });
     }
     const ether = A.workersFor(G, pi, 'ether');
     // Abfangen lohnt, wenn der Einschlag mich oder alle träfe
@@ -96,9 +103,10 @@
       }
       if (A.cargoFree(P)) for (const i of A.harvestable(G, pi)) offer(25 + value + (P.workers[w].skill ? 1 : 0), { type: 'harvest', worker: w, q: i.q, r: i.r });
       if (P.plots < 3) for (const i of A.boardable(G, pi, w)) offer(21 - value * 0.5, { type: 'board', worker: w, q: i.q, r: i.r });
-      const here = spotValue(G, pi, P, value);
+      const strength = A.fightValue(P.workers[w]);
+      const here = spotValue(G, pi, P, value, strength);
       for (const n of A.reachable(G, pi, w)) {
-        const gain = spotValue(G, pi, n, value);
+        const gain = spotValue(G, pi, n, value, strength);
         if (gain > here + 1) offer(gain * 0.75 - n.cost * 0.1 - value * 0.2, { type: 'fly', worker: w, q: n.q, r: n.r, level: n.level });
       }
     }

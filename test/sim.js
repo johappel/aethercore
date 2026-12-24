@@ -49,7 +49,7 @@ for (let seed = 1; seed <= 300; seed++) {
     for (const P of G.players) {
       for (const v of [P.gold, P.lore, P.stock.wood, P.stock.stone, P.cargo.wood, P.cargo.stone, P.plots])
         assert(v >= 0, `Negativer Wert, Seed ${seed}`);
-      assert(A.cargoUsed(P) <= A.HULL - P.damage, `Überladen, Seed ${seed}`);
+      assert(A.cargoUsed(P) <= A.hull(P) - P.damage, `Überladen, Seed ${seed}`);
     }
     assert(G.warehouse.wood >= 0 && G.warehouse.stone >= 0);
   }
@@ -158,7 +158,7 @@ assert.strictEqual(A.newGame({ seed: 1 }).beasts.length, 0, 'erste Runde friedli
 {
   const F = A.newGame({ seed: 11 }), me = F.players[0];
   const city = (id) => {
-    me.workers.forEach((w) => { w.used = false; }); me.passed = false; F.current = 0;
+    me.workers.forEach((w) => { w.used = false; }); me.passed = false; F.current = 0; F.done = {};
     return A.act(F, { type: 'city', worker: A.workersFor(F, 0, 'city').pop(), id });
   };
   Object.assign(F.built, { taverne: 1, handel: 1 });
@@ -187,7 +187,7 @@ assert.strictEqual(A.newGame({ seed: 1 }).beasts.length, 0, 'erste Runde friedli
 {
   const F = A.newGame({ seed: 12 }), me = F.players[0];
   const city = (id) => {
-    me.workers.forEach((w) => { w.used = false; }); me.passed = false; F.current = 0;
+    me.workers.forEach((w) => { w.used = false; }); me.passed = false; F.current = 0; F.done = {};
     return A.act(F, { type: 'city', worker: A.workersFor(F, 0, 'city').pop(), id });
   };
   F.pending = { player: 0, islandId: F.islands[0].id, find: 'plan', base: 3, type: 'wood', need: 4, events: [0] };
@@ -216,7 +216,7 @@ assert.strictEqual(A.newGame({ seed: 1 }).beasts.length, 0, 'erste Runde friedli
   const r = A.REQUESTS.handel[F.requests.handel];
   Object.assign(me, { stock: { wood: 5, stone: 5 }, gold: 9, fame: 0 });
   assert(option().ok);
-  F.current = 0; me.passed = false; me.workers.forEach((w) => { w.used = false; });
+  F.current = 0; F.done = {}; me.passed = false; me.workers.forEach((w) => { w.used = false; });
   assert(A.act(F, { type: 'city', worker: A.workersFor(F, 0, 'city').pop(), id: 'request:handel' }));
   assert.deepStrictEqual([me.fame, me.tracks.wirtschaft, me.stock.wood], [r.fame, 1, 5 - (r.cost.wood || 0)]);
   assert(!option(), 'erledigt');
@@ -242,7 +242,7 @@ assert.strictEqual(A.newGame({ seed: 1 }).beasts.length, 0, 'erste Runde friedli
   assert.deepStrictEqual(me.errands, ['familie']);
   const fame = me.fame;
   Object.assign(me, { q: -3, r: 0, level: 1 });
-  F.islands = []; F.current = 0; me.passed = false;
+  F.islands = []; F.current = 0; F.done = {}; me.passed = false;
   assert(A.act(F, { type: 'fly', worker: 1, q: -2, r: 0, level: 1 }));
   assert.deepStrictEqual([me.errands, me.fame - fame, F.tales.length], [[], 1, 1]);
 }
@@ -329,4 +329,42 @@ console.log({ ...stats, rounds: stats.rounds / stats.games, score: stats.score /
   }
   assert(done, 'kein Abfangen gefunden');
   console.log('Rettung ok');
+}
+
+/* Werkstätten zählen nicht im Kampf; Würfelschwelle und Frachtraum-Ausbau */
+{
+  assert.deepStrictEqual([A.riskNeed(3), A.riskNeed(4), A.riskNeed(3, 'glueck'), A.riskNeed(5, 'glueck')], [4, 3, 3, 2]);
+  assert.strictEqual(A.fightValue({ ether: 5, fight: 3, skill: 'kampf' }), 4);
+  const F = A.newGame({ seed: 15 }), me = F.players[0];
+  assert(F.tavern.every((s) => s.v === 2), 'Tavernen-Matrosen haben Wert 2');
+  F.built.handel = 1; me.gold = 9;
+  for (const want of [8, 10]) {
+    F.current = 0; F.done = {}; me.passed = false; me.workers.forEach((w) => { w.used = false; });
+    assert(A.act(F, { type: 'city', worker: A.workersFor(F, 0, 'city').pop(), id: 'hold' }));
+    assert.strictEqual(A.cargoFree(me), want);
+  }
+  assert(!A.cityOptions(F, 0, 2).some((o) => o.id === 'hold'), 'höchstens zweimal');
+  me.works = 2;
+  F.current = 0; me.passed = false; const round = F.round;
+  while (F.round === round) A.act(F, { type: 'pass' });
+  assert.deepStrictEqual([me.workers[0].ether - me.workers[0].fight, A.fightValue(me.workers[1])], [2, 2]);
+  console.log('Paket 1 ok');
+}
+
+/* Ein Zug: je ein Einsatz in Äther und Stadt; Tagwerk einmal je Art und Runde */
+{
+  const F = A.newGame({ seed: 16 }), me = F.players[0];
+  assert(!A.act(F, { type: 'end' }), 'ohne Einsatz kein Zugende');
+  const clerk = me.workers.findIndex((w) => w.kind === 'clerk');
+  assert(!A.act(F, { type: 'city', worker: 0, id: 'work:gold' }), 'Anführer macht kein Tagwerk');
+  assert(A.act(F, { type: 'city', worker: clerk, id: 'work:wood' }));
+  assert.deepStrictEqual([me.stock.wood, F.current, F.done.city], [2, 0, true]);
+  assert.deepStrictEqual(A.workersFor(F, 0, 'city'), [], 'nur ein Stadteinsatz je Zug');
+  assert(A.cityOptions(F, 0, 2, 'clerk').find((o) => o.id === 'work:stone').ok === false, 'Trümmer nur einmal');
+  const t = A.reachable(F, 0, 1)[0];
+  assert(A.act(F, { type: 'fly', worker: 1, q: t.q, r: t.r, level: t.level }));
+  assert.deepStrictEqual([F.current, F.done], [1, {}], 'nach beiden Einsätzen ist der andere dran');
+  assert(A.act(F, { type: 'city', worker: A.workersFor(F, 1, 'city').pop(), id: 'work:gold' }) && A.act(F, { type: 'end' }));
+  assert.strictEqual(F.current, 0);
+  console.log('Paket 2 ok');
 }

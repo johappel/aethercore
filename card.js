@@ -148,7 +148,8 @@
   /* Frachtraum: beschädigte Plätze fallen von hinten weg */
   function hold(P) {
     const list = [...Array(P.cargo.wood).fill('🌲'), ...Array(P.cargo.stone).fill('⛰️')];
-    return Array.from({ length: A.HULL }, (_, k) => (k >= A.HULL - P.damage ? '💥' : list[k] || ''));
+    const size = A.hull(P);
+    return Array.from({ length: size }, (_, k) => (k >= size - P.damage ? '💥' : list[k] || ''));
   }
 
   /* seen: angezeigte Wertung, solange noch gezählt wird */
@@ -160,7 +161,7 @@
     return `<div class="card hero ${turn ? (i ? 'acting' : 'mine') : 'idle'}" data-card="${i}" role="button" tabindex="0" style="--who:${h.color}" title="Anklicken: große Ansicht">
       <div class="head">${portrait(A.faceOf(P))}<div><h3>${i === 0 ? 'Du · ' : ''}${h.name}</h3><div class="dim">${h.title}</div>${turn ? `<div class="turn">${i ? '⏳' : '▶'} am Zug</div>` : ''}</div></div>
       ${stats(seen || P)}
-      <div class="line"><span>Schiff</span><span class="mini">${hold({ cargo, damage: P.damage }).map((x) => `<i class="${x ? 'full' : ''}">${x}</i>`).join('')}</span></div>
+      <div class="line"><span>Schiff</span><span class="mini${A.hull(P) > A.HULL ? ' long' : ''}">${hold({ cargo, damage: P.damage, holds: P.holds }).map((x) => `<i class="${x ? 'full' : ''}">${x}</i>`).join('')}</span></div>
       ${depot(stock)}
       <div class="line"><span>Viertel</span><span class="plates">${[...Array(P.houses).fill('haus'), ...Array(P.works).fill('werk'), ...Array(P.labs).fill('labor'), ...Array(P.plots).fill('frei')].map(plate).join('')}${Object.values(P.broken).some(Boolean) ? ` <span title="beschädigte Gebäude">⚠️ ${Object.values(P.broken).reduce((a, b) => a + b, 0)} beschädigt</span>` : ''}${A.shieldLeft(P) ? ` <span title="Ätherschild">🔮 ${A.shieldLeft(P)}</span>` : ''}${A.gunLeft(G, P) ? ` <span title="Stadtgeschütz">💥 ${A.gunLeft(G, P)}</span>` : ''}</span></div>
       ${P.finds.length ? `<div class="line"><span>Funde</span><span>${P.finds.map((id) => `<span title="${A.FINDS[id].name}: ${A.FINDS[id].text}">${A.FINDS[id].icon} ${A.FINDS[id].name}</span>`).join(' ')}</span></div>` : ''}
@@ -215,12 +216,12 @@
         : `Kann: fliegen, ernten, entern, kämpfen, abfangen${w.kind === 'hero' ? ', im Hafen auch Stadtaktionen' : ''}.`;
       const extra = w.kind === 'hero' ? h.text : skill ? `${skill.icon} ${skill.name}: ${skill.text}.` : w.kind === 'sailor' ? 'Ohne besondere Fähigkeit.' : '';
       return slot(w.used ? 'full used' : 'full', skill ? icon + skill.icon : icon, `${name}<em class="val">${value}</em>`, w.kind === 'sailor' ? `${name}, Matrose` : name,
-        `${where} ${can} ${extra} ${w.used ? `Diese Runde schon eingesetzt (${w.did}).` : 'Noch frei.'} Werkstätten geben allen Arbeitern +1.`);
+        `${where} ${can} ${extra} ${w.used ? `Diese Runde schon eingesetzt (${w.did}).` : 'Noch frei.'} ${w.fight !== undefined && w.fight !== w.ether ? `Im Kampf und beim Abfangen zählt Wert ${w.fight}. ` : ''}Werkstätten geben +1, nur nicht im Kampf und beim Abfangen.`);
     });
     for (const id of P.staff) { const s = A.STAFF[id]; crew.push(slot('full', s.icon, s.name, s.name, `Fachkraft: ${s.text}. Wirkt von selbst, braucht keinen Zug.`)); }
     const hire = Math.max(2, 6 - 3), maxSailors = 2 + P.houses;
     for (let k = P.sailors.length; k < maxSailors; k++) crew.push(slot(G.built.taverne ? 'open' : 'locked', '⚓', 'Matrose', 'Platz für einen Matrosen',
-      `Ein weiterer Arbeiter für den Äther (Wert 3) mit Fähigkeit. In der Taverne warten: ${G.tavern.map((s) => `${s.name} (${A.SKILLS[s.skill].name})`).join(', ')}.`,
+      `Ein weiterer Arbeiter für den Äther (Wert 2) mit Fähigkeit. In der Taverne warten: ${G.tavern.map((s) => `${s.name} (${A.SKILLS[s.skill].name})`).join(', ')}.`,
       [has(G.built.taverne, 'Die Taverne steht'), has(P.gold >= hire, `${hire} bis 5 Gold, je nach Wert deines Arbeiters (du hast ${P.gold})`), has(false, 'Stadtaktion „Matrosen anheuern“')]));
     crew.push(slot(P.plots > 0 ? 'open' : 'locked', '👥', 'mehr Leute', 'Noch mehr Personal',
       'Jedes Wohnhaus bringt einen Angestellten sofort und schafft Platz für einen weiteren Matrosen.', [has(P.plots > 0, 'Ein freier Bauplatz'), has(false, 'Wohnhaus bauen')]));
