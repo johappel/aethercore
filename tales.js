@@ -13,7 +13,7 @@
       intro: 'Als die Sonne hinter die Splitter sinkt, beginnen die Pilze zu summen. Die älteste Stimme an Bord wird leise: Es ist ein Wiegenlied, das seit dem Krieg niemand mehr gesungen hat.',
       safe: 'Mit Tüchern vor dem Gesicht arbeitet ihr schweigend. Erst weit draußen nimmt jemand das Tuch ab und summt die Melodie weiter.',
       win: 'Die Gläser leuchten im Frachtraum. In ihrem Lied stecken Worte, alte Worte. Die Gelehrten der Turmstadt werden dafür Schlange stehen.',
-      lose: 'Ein Atemzug zu viel. Die Mannschaft tanzt, weint und wirft Ladung über Bord, um Platz für Menschen zu schaffen, die nicht mehr leben.' },
+      lose: 'Ein Atemzug zu viel. Die Mannschaft tanzt und weint und räumt Platz für Menschen frei, die nicht mehr leben. Verladen wird an diesem Abend wenig.' },
     'Magnetader': {
       intro: 'Der Kompass dreht sich wie ein Kreisel. Mitten im Fels klafft ein blauer Riss, aus dem es knistert: ein Splitter des Magnetherzens, das die Welt einst zusammenhielt.',
       safe: 'Ihr haltet Abstand und erntet am Rand. Das Knistern folgt euch noch, bis die Insel im Dunst verschwindet.',
@@ -26,14 +26,14 @@
       lose: 'Das Maul schnappt zu. Bis ihr den Kameraden freigeschnitten habt, ist das Deck verwüstet. Er lebt, aber er redet nicht über Blumen.' },
     'Wrack der Morgenstern': {
       intro: 'Die Morgenstern! Als Kinder habt ihr Lieder über sie gesungen. Jetzt hängt sie kopfüber an der Klippe, und bei jedem Windstoß ächzt ihr Kiel.',
-      safe: 'Ihr nehmt nur die Planken, die schon lose sind. Beim Abschied grüßt jemand zum Wrack hinüber.',
+      safe: 'Ihr nehmt nur, was schon lose ist. Beim Abschied grüßt jemand zum Wrack hinüber.',
       win: 'An einem Seil baumelnd erreichst du die Kajüte. Das Logbuch ist trocken. Der letzte Eintrag: „Wir geben die Stadt nicht auf.“',
       lose: 'Der Kiel bricht. Das Wrack reißt das Seil mit, und dein Schiff bekommt den Schlag ab. Die Morgenstern verschwindet für immer im Abgrund.' },
     'Schwebende Bibliothek': {
       intro: 'Blätter wirbeln um einen Turm ohne Fundament. Auf dem obersten Absatz brennt eine Lampe. Jemand liest dort noch.',
       safe: 'Die gefangene Seite ist eine Rechnung über zwölf Fässer Lampenöl. Ein Sammler zahlt trotzdem dafür.',
       win: 'Du springst von Stufe zu Stufe, während Bücher an dir vorbeiziehen. Ganz oben hebt eine Gestalt den Kopf und winkt dich heran.',
-      lose: 'Ein Schwarm aus Seiten fegt durch den Frachtraum und trägt davon, was nicht festgezurrt ist. Die Lampe im Turm erlischt.' },
+      lose: 'Ein Schwarm aus Seiten fegt über das Deck. Bis ihr wieder etwas seht, ist die halbe Ernte liegen geblieben. Die Lampe im Turm erlischt.' },
     'Gestrandete Siedler': {
       intro: 'Eine Frau schwenkt eine brennende Decke. Hinter ihr ein Mann mit geschientem Bein und zwei Kinder, das kleinere hält einen Holzvogel. „Sieben Monate“, sagt sie. „Die Insel treibt auf den Abgrund zu.“',
       safe: 'Ihr werft Zwieback und Wasser hinüber. Die Kinder winken, bis man sie nicht mehr sieht. An Bord sagt lange niemand etwas, aber alle wissen, dass es klug war.',
@@ -46,19 +46,19 @@
       lose: 'Ein Kristall bricht mit hellem Klang. Krallen fahren über die Hülle – und aus dem Nest kommt ein zweites Kreischen.' },
     'Alter Wächter': {
       intro: '„Losung?“, knarrt der Automat. Grünspan bedeckt seine Schultern. Er bewacht eine Tür, hinter der längst nichts mehr ist als Himmel.',
-      safe: 'Du verbeugst dich. Er verbeugt sich auch, sehr langsam, und deutet auf die besten Stämme der Insel.',
+      safe: 'Du verbeugst dich. Er verbeugt sich auch, sehr langsam, und deutet auf die ergiebigste Stelle der Insel.',
       win: 'Du öffnest die Klappe in seiner Brust. „Wachablösung?“, fragt er fast erleichtert, und seine Augen erlöschen. Den Kern trägst du wie etwas Lebendiges.',
       lose: 'Falsche Losung. Seine Faust trifft die Bordwand zweimal, ehe ihr ablegen könnt.' },
     'Reiche Ernte': {
       intro: 'Keine Vögel, kein Wind, nur Früchte, die schwer von den Ästen hängen. Der Jüngste an Bord fragt, warum hier sonst niemand erntet.',
       safe: 'Ihr ladet zügig und fragt nicht weiter. Als ihr ablegt, raschelt es tief im Unterholz.',
       win: 'Bis unter die Decke voll! Am Abend gibt es gebratene Früchte, und jemand holt die Fiedel heraus.',
-      lose: 'Unter der Schale wimmelt es. Die halbe Ladung geht über Bord, die andere Hälfte riecht.' },
+      lose: 'Unter manchen Schalen wimmelt es. Ihr sortiert lange aus und nehmt weniger mit, als ihr gehofft hattet.' },
     'Die Einsiedlerin': {
       intro: 'Vor einer Hütte aus Schiffsblech sitzt eine alte Frau und flickt ein Windrad. „Zwanzig Jahre kein Besuch“, sagt sie, „und jetzt habt ihr es eilig?“ Auf dem Tisch liegt ein versiegelter Brief an die Turmstadt.',
       safe: 'Du steckst den Brief ein. „Er ist für meinen Sohn“, sagt sie leise. „Falls er noch lebt.“',
       win: 'Gemeinsam bringt ihr das Windrad zum Drehen. Sie mustert dich lange. „Du fragst nicht, was du dafür bekommst. Komm mit.“',
-      lose: 'Das Windrad zerlegt sich beim ersten Stoß. Sie schimpft, ihr opfert eigenes Material, und sie schimpft weiter.' },
+      lose: 'Das Windrad zerlegt sich beim ersten Stoß. Sie schimpft, ihr flickt es bis zum Abend, und sie schimpft weiter. Für die Ernte bleibt weniger Zeit.' },
     'Der fahrende Händler': {
       intro: 'Ein Händler sitzt auf seinen Ballen, sein Segel in Fetzen. „Piraten“, sagt er. „Oder ich habe schlecht geknotet. Fliegt ihr mir voraus, teile ich den Gewinn.“',
       safe: 'Ihr tauscht Ladung gegen Münzen. Er zählt zweimal nach, ihr dreimal.',

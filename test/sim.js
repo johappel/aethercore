@@ -281,3 +281,27 @@ console.log({ ...stats, rounds: stats.rounds / stats.games, score: stats.score /
   assert.strictEqual(fall.F.scene.crashed, true, 'Absturz wird gemeldet');
   console.log('Absturzmeldung ok');
 }
+
+/* Schild und Versprechen im Hafen */
+{
+  const ev = (name) => A.EVENTS.findIndex((e) => e.name === name);
+  const play = (name, need, setup) => {
+    const F = A.newGame({ seed: 3 }), P = F.players[0];
+    Object.assign(P, { q: 2, r: 0 }, setup);
+    F.pending = { player: 0, islandId: F.islands[0].id, find: null, base: 0, type: 'wood', need, events: [ev(name)] };
+    return { F, P, text: A.resolve(F, 0, true) };
+  };
+  const home = play('Gestrandete Siedler', 1, {});
+  assert.strictEqual(home.P.errands.length, 0, 'im Hafen sofort eingelöst');
+  assert.strictEqual(home.F.tales.length, 1);
+  const away = play('Gestrandete Siedler', 1, { q: 4 });
+  assert.deepStrictEqual(away.P.errands, ['familie']);
+  const lab = play('Magnetader', 7, { labs: 1 });
+  assert.strictEqual(lab.F.scene.shielded, 1);
+  assert.strictEqual(lab.P.damage, 0, 'Schild fängt den Treffer');
+  assert(lab.text.includes('Ätherschild') && !lab.text.includes(', 1 Schaden'), lab.text);
+  const hit = play('Magnetader', 7, {});
+  assert.strictEqual(hit.F.scene.shielded, 0);
+  assert(hit.text.includes('1 Schaden'));
+  console.log('Hafen-Versprechen ok');
+}

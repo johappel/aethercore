@@ -45,7 +45,7 @@
     { name: 'Rankenmaul', text: 'Eine mannshohe Blüte schnappt nach dem Lastenkran.',
       safe: ['Kappen und weg', {}], risk: ['Magen ausräumen', { gold: 2, res: 1 }, { dmg: 1 }] },
     { name: 'Wrack der Morgenstern', text: 'Ein Schiff aus der Kriegszeit hängt kopfüber an der Klippe.',
-      safe: ['Planken bergen', { res: 2 }], risk: ['Kapitänskajüte', { lore: 1, gold: 2 }, { dmg: 1 }] },
+      safe: ['Loses bergen', { res: 2 }], risk: ['Kapitänskajüte', { lore: 1, gold: 2 }, { dmg: 1 }] },
     { name: 'Schwebende Bibliothek', text: 'Seiten kreisen wie Vögel um einen geborstenen Turm.',
       safe: ['Eine Seite fangen', { gold: 1 }], risk: ['Hineinklettern', { lore: 1, next: 'Der letzte Bibliothekar' }, { res: -2 }] },
     { name: 'Gestrandete Siedler', text: 'Rauchzeichen! Eine Familie harrt seit Monaten aus.',
@@ -692,7 +692,9 @@
     if (fx.gold) parts.push(`+${fx.gold} Gold`);
     if (fx.lore) parts.push(`+${fx.lore} Wissen`);
     if (fx.fame) parts.push(`+${fx.fame} Ruf`);
-    if (fx.dmg) parts.push(`${fx.dmg} Schaden`);
+    const shielded = Math.min(fx.dmg || 0, shieldLeft(P));
+    if (shielded) parts.push(`Ätherschild fängt ${shielded} Schaden`);
+    if (fx.dmg > shielded) parts.push(`${fx.dmg - shielded} Schaden`);
     if (fx.errand) { P.errands.push(fx.errand); parts.push(`Versprechen: ${ERRANDS[fx.errand].name}`); }
     if (fx.find) {
       if (holds(P, fx.find)) { P.gold += 2; parts.push('+2 Gold'); }
@@ -704,7 +706,8 @@
     // vor dem Schaden: beim Absturz wäre das Schiff schon fort
     const beast = ev.sequel ? null : lure(G, pd.player, risk && roll < pd.need ? 0.5 : 0.08);
     const crashed = !!fx.dmg && damage(G, pd.player, fx.dmg);
-    G.scene = { event: pd.events[eventNo], ending: !risk ? 'safe' : roll >= pd.need ? 'win' : 'lose', roll, summary, crashed,
+    if (fx.errand && inPort(P)) keepPromises(G, pd.player);   // schon im Hafen: gleich einlösen
+    G.scene = { event: pd.events[eventNo], ending: !risk ? 'safe' : roll >= pd.need ? 'win' : 'lose', roll, summary, crashed, shielded,
       beast: beast ? { name: beast.name, power: beast.power, fuse: beast.fuse } : null };
     if (fx.next && !crashed) G.pending = { player: pd.player, base: 0, type: pd.type, need: pd.need, find: null,
       events: [EVENTS.findIndex((e) => e.name === fx.next)] };

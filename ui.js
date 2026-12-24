@@ -524,7 +524,8 @@
       const ev = A.EVENTS[drawn], scene = G.scene, tale = window.AetherTales[ev.name];
       const beast = scene && scene.beast ? `<p class="story alarm-story">🐙 Ein Schrei über euch! Der Lärm hat etwas geweckt: <b>${scene.beast.name}</b> (Stärke ${scene.beast.power}) schiebt sich aus den Wolken. In ${scene.beast.fuse} Runden greift sie an.</p>` : '';
       const crash = scene && scene.crashed ? '<p class="story">Das Schiff sackt ab. Ein Schlepper bringt euch mit letzter Kraft in den Hafen.</p>' : '';
-      modal(`<div class="result"><h2>${ev.name}</h2>${Art.scene(ev.art ?? drawn)}${scene && scene.roll ? Art.die(scene.roll) : ''}${scene ? `<p class="story">${tale[scene.ending]}</p>` : ''}${beast}${crash}<div><p>${text}</p></div><button>${G.pending ? 'Wie geht es weiter?' : 'Weiter'}</button></div>`,
+      const shield = scene && scene.shielded ? '<p class="story">🔮 Der Ätherschild flammt auf und fängt den Schlag ab.</p>' : '';
+      modal(`<div class="result"><h2>${ev.name}</h2>${Art.scene(ev.art ?? drawn)}${scene && scene.roll ? Art.die(scene.roll) : ''}${scene ? `<p class="story">${tale[scene.ending]}</p>` : ''}${shield}${beast}${crash}<div><p>${text}</p></div><button>${G.pending ? 'Wie geht es weiter?' : 'Weiter'}</button></div>`,
         () => { if (G.pending) return showEvent(); dlg.close(); advance(true); }, 'event');
     }, 'event');
   }
