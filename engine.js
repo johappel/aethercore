@@ -87,6 +87,39 @@
   };
   const TRACKS = { militaer: 'Militär', wirtschaft: 'Wirtschaft', forschung: 'Forschung' };
 
+  /* Inselfunde: statt der Ernte mitnehmen. Jeder liegt höchstens einmal an Bord. */
+  const FIND_CHANCE = 0.25, SPIKE = 2;
+  const FINDS = {
+    plan: { icon: '📐', name: 'Baumeisterplan', text: 'Dein nächster Bau im Viertel kostet 1 Material weniger' },
+    stachel: { icon: '🔱', name: 'Wyrmstachel', text: `+${SPIKE} Kampf gegen den Schlundwyrm, bis die Partie endet` },
+    siegel: { icon: '🔖', name: 'Altes Siegel', text: '1 Stufe Einfluss gratis, auch ohne Regierungssitz' },
+  };
+  /* Aufträge der Gebäude: Steht eines, hängt dort einer aus, offen für beide. Nach dem Erfüllen folgt in der nächsten Runde ein neuer. */
+  const REQUESTS = {
+    handel: [
+      { name: 'Marktstände zimmern', cost: { wood: 2, stone: 1 }, fame: 2, track: 'wirtschaft' },
+      { name: 'Waage neu eichen', cost: { stone: 1, gold: 2 }, fame: 2, track: 'wirtschaft' },
+    ],
+    taverne: [
+      { name: 'Bürgerwehr verpflegen', cost: { wood: 2, gold: 1 }, fame: 2, track: 'militaer' },
+      { name: 'Übungsplatz abstecken', cost: { wood: 1, stone: 2 }, fame: 2, track: 'militaer' },
+    ],
+    rat: [
+      { name: 'Chronik abschreiben', cost: { lore: 1 }, fame: 2, track: 'forschung' },
+      { name: 'Sternwarte flicken', cost: { wood: 1, stone: 2 }, fame: 2, track: 'forschung' },
+    ],
+    denkmal: [
+      { name: 'Namen in Stein meißeln', cost: { stone: 3 }, fame: 5 },
+      { name: 'Gedenkfeier ausrichten', cost: { wood: 2, gold: 2 }, fame: 5 },
+    ],
+  };
+  const requestOf = (G, id) => (works(G, id) && G.requests[id] != null ? REQUESTS[id][G.requests[id]] : null);
+  const newRequest = (G, id) => { G.requests[id] = int(G, REQUESTS[id].length); };
+  const costText = (c) => Object.keys(c).filter((k) => c[k]).map((k) => `${c[k]} ${NEED[k]}`).join(', ');
+  const holds = (P, id) => P.finds.includes(id);
+  const spend = (P, id) => { P.finds.splice(P.finds.indexOf(id), 1); };
+  const spike = (P, b) => (b.boss && holds(P, 'stachel') ? SPIKE : 0);
+
   /* ---------- Hex-Helfer ---------- */
   const key = (q, r) => q + ',' + r;
   const dist = (a, b) => (Math.abs(a.q - b.q) + Math.abs(a.r - b.r) + Math.abs(a.q + a.r - b.q - b.r)) / 2;
@@ -124,13 +157,13 @@
     const heroes = opts.heroes || ['kaelen', 'gideon'];
     const G = { seed: opts.seed ?? (Math.random() * 1e9) | 0, round: 1, start: 0, current: 0, nextId: 1,
       islands: [], beasts: [], log: [], pending: null, over: false, lastRound: false, orders: [],
-      warehouse: { wood: 2, stone: 2 }, flags: [0, 0], built: {}, broken: {}, players: [] };
+      warehouse: { wood: 2, stone: 2 }, flags: [0, 0], built: {}, broken: {}, requests: {}, players: [] };
     G.game = G.seed;                  // feste Kennung der Partie; seed selbst ändert sich mit jedem Zufall
     G.players = heroes.map((h, i) => ({
       hero: h, look: opts.looks?.[i] || USUAL[h], name: i === 0 ? 'Du' : heroOf({ hero: h, look: opts.looks?.[i] }).name, q: i === 0 ? -2 : 2, r: 0, level: 1,
       damage: 0, cargo: { wood: 0, stone: 0 }, stock: { wood: 1, stone: 1 }, gold: 2, lore: 0, fame: 0,
       broken: { haus: 0, werk: 0, labor: 0 }, used: { shield: 0, gun: 0 }, cannons: 0, harpoons: h === 'rox' ? 2 : 1, towed: [], plots: 1, houses: 0, works: 0, labs: 0,
-      sailors: [{ name: 'Piet', v: 2 }, { name: 'Ysa', v: 3 }], clerks: [2], staff: [], tracks: { militaer: 0, wirtschaft: 0, forschung: 0 },
+      sailors: [{ name: 'Piet', v: 2 }, { name: 'Ysa', v: 3 }], clerks: [2], staff: [], finds: [], tracks: { militaer: 0, wirtschaft: 0, forschung: 0 },
       workers: [], passed: false,
       deeds: { harvest: 0, high: 0, low: 0, boards: 0, kills: 0 },
     }));
@@ -517,15 +550,15 @@
     return sumCache[n];
   }
 
-  const sumText = (value, cannons, high) => `${value} Arbeiter + ${cannons} Kanonen + ${high ? 1 : 0} Höhe`;
+  const sumText = (value, cannons, high, extra) => `${value} Arbeiter + ${cannons} Kanonen + ${high ? 1 : 0} Höhe${extra ? ` + ${extra} Wyrmstachel` : ''}`;
 
   /* Kampfvorschau: exakte Siegchance und Einsatz, ohne den Zustand oder den Zufall zu verändern */
   function odds(G, pi, t, value) {
     const P = G.players[pi], mine = fateSums(P.hero);
     if (t.type === 'beast') {
       const b = beastAt(G, t);
-      const base = value + P.cannons + (P.level > b.level ? 1 : 0);
-      const sum = sumText(value, P.cannons, P.level > b.level);
+      const base = value + P.cannons + (P.level > b.level ? 1 : 0) + spike(P, b);
+      const sum = sumText(value, P.cannons, P.level > b.level, spike(P, b));
       const chance = mine.filter((s) => base + s >= b.power).length / mine.length;
       return { chance, base, sum, foe: b.power, name: b.name, hp: b.hp, fame: b.boss ? 10 : 3, lore: b.boss ? 2 : 1, gold: 1, dmg: Math.max(0, (b.boss ? 2 : 1) - shieldLeft(P)) };
     }
@@ -542,11 +575,12 @@
     const mine = fate(G, P.hero);
     if (t.type === 'beast') {
       const b = beastAt(G, t);
-      const atk = value + P.cannons + (P.level > b.level ? 1 : 0) + mine.sum;
+      const atk = value + P.cannons + (P.level > b.level ? 1 : 0) + spike(P, b) + mine.sum;
+      const text = sumText(value, P.cannons, P.level > b.level, spike(P, b));
       const marks = mine.drawn.map((x) => (x > 0 ? '+' : '') + x).join(' ');
       if (atk >= b.power) {
         b.hp--;
-        log(G, `⚔️ ${P.name} trifft ${b.name}: ${atk} gegen ${b.power} (${sumText(value, P.cannons, P.level > b.level)}, Marken ${marks}).`);
+        log(G, `⚔️ ${P.name} trifft ${b.name}: ${atk} gegen ${b.power} (${text}, Marken ${marks}).`);
         if (b.hp <= 0) {
           const fame = b.boss ? 10 : 3;
           P.deeds.kills++;
@@ -555,7 +589,7 @@
           log(G, `🏆 ${b.name} ist besiegt! +${fame} Ruf und Altes Wissen für ${P.name}.`);
         }
       } else {
-        log(G, `⚔️ ${b.name} wehrt ${P.name} ab: ${atk} gegen ${b.power} (${sumText(value, P.cannons, P.level > b.level)}, Marken ${marks}).`);
+        log(G, `⚔️ ${b.name} wehrt ${P.name} ab: ${atk} gegen ${b.power} (${text}, Marken ${marks}).`);
         damage(G, pi, b.boss ? 2 : 1);
       }
       lure(G, pi, 0.2);
@@ -587,21 +621,35 @@
     const P = G.players[pi];
     const events = [pick(G, EVENTS)];
     if (P.hero === 'kaelen') events.push(pick(G, EVENTS.filter((e) => e !== events[0])));
-    G.pending = { player: pi, islandId: island.id, base: 2 + Math.floor(value / 2) + (skill === 'ernte' ? 1 : 0), type: island.type,
+    const loose = Object.keys(FINDS).filter((id) => !holds(P, id));
+    const find = loose.length && rnd(G) < FIND_CHANCE ? pick(G, loose) : null;
+    G.pending = { player: pi, islandId: island.id, find, base: 2 + Math.floor(value / 2) + (skill === 'ernte' ? 1 : 0), type: island.type,
       need: skill === 'glueck' ? 3 : 4,
       events: events.map((e) => EVENTS.indexOf(e)) };
   }
 
+  const barren = (G, id) => { const isl = G.islands.find((i) => i.id === id); if (isl) isl.barren = true; };
+
+  /* risk: true = wagen, false = sicher, 'find' = statt der Ernte den Fund bergen */
   function resolveEvent(G, eventNo, risk) {
     const pd = G.pending, P = G.players[pd.player];
+    if (risk === 'find') {
+      if (!pd.find) return null;
+      const f = FINDS[pd.find];
+      P.finds.push(pd.find);
+      barren(G, pd.islandId);
+      G.pending = null;
+      log(G, `${f.icon} ${P.name} birgt einen Fund: ${f.name}.`);
+      lure(G, pd.player, 0.08);
+      return `${f.name}: ${f.text}.`;
+    }
     const ev = EVENTS[pd.events[eventNo]];
     let fx, roll = 0;
     if (risk) { roll = 1 + int(G, 6); fx = ev.risk[roll >= pd.need ? 1 : 2]; } else fx = ev.safe[1];
     const amount = Math.min(cargoFree(P), Math.max(0, pd.base + (fx.res || 0)));
     P.cargo[pd.type] += amount;
     P.gold += fx.gold || 0; P.lore += fx.lore || 0; P.fame += fx.fame || 0;
-    const isl = G.islands.find((i) => i.id === pd.islandId);
-    if (isl) isl.barren = true;
+    barren(G, pd.islandId);
     G.pending = null;
     const parts = [`+${amount} ${pd.type === 'wood' ? 'Holz' : 'Stein'}`];
     if (fx.gold) parts.push(`+${fx.gold} Gold`);
@@ -622,6 +670,7 @@
     if (value >= 3) { if (c.stone >= c.wood) c.stone--; else c.wood--; }
     if (P.staff.includes('schreiner')) c.wood = Math.max(0, c.wood - 1);
     if (P.staff.includes('maurer')) c.stone = Math.max(0, c.stone - 1);
+    if (holds(P, 'plan')) { const k = c.stone >= c.wood ? 'stone' : 'wood'; c[k] = Math.max(0, c[k] - 1); }
     return c;
   }
   const canPay = (have, c) => have.wood >= c.wood && have.stone >= c.stone;
@@ -660,7 +709,7 @@
     const house = (id) => (works(G, id) ? '' : `${PUBLIC[id].name}${G.broken[id] ? ' (beschädigt)' : ''}`);
     for (const [id, b] of Object.entries(BUILDINGS)) {
       const c = buildCost(P, id, value);
-      add('build:' + id, `${b.name} bauen`, `${c.wood} Holz, ${c.stone} Stein${c.lore ? `, ${c.lore} Wissen` : ''}`, b.text,
+      add('build:' + id, `${b.name} bauen`, `${c.wood} Holz, ${c.stone} Stein${c.lore ? `, ${c.lore} Wissen` : ''}`, `${b.text}${holds(P, 'plan') ? ' · mit Baumeisterplan' : ''}`,
         [...lack({ ...P.stock, lore: P.lore }, c), P.plots > 0 ? '' : '1 freier Bauplatz',
           id === 'werk' && P.works >= 2 ? 'nicht möglich: höchstens 2 Werkstätten' : ''],
         swappable(G, P, c) && P.plots > 0 && P.lore >= c.lore && !(id === 'werk' && P.works >= 2));
@@ -672,6 +721,14 @@
     }
     G.orders.forEach((o, i) => add('order:' + i, `Stadtlieferung: ${o.name}`, `${o.wood} Holz, ${o.stone} Stein`,
       `offen für alle · ${o.fame} Ruf, ${o.gold} Gold, 1 Fähnchen`, lack(P.stock, o), swappable(G, P, o)));
+    for (const id of CIVIC) {
+      const r = requestOf(G, id);
+      if (!r) continue;
+      const gain = r.track && P.tracks[r.track] < 3 ? ` · Einfluss ${TRACKS[r.track]} +1` : '';
+      add('request:' + id, `${PUBLIC[id].name}: ${r.name}`, costText(r.cost), `offen für alle · ${r.fame} Ruf${gain}`,
+        lack({ ...P.stock, gold: P.gold, lore: P.lore }, r.cost),
+        swappable(G, P, { wood: 0, stone: 0, ...r.cost }) && P.gold >= (r.cost.gold || 0) && P.lore >= (r.cost.lore || 0));
+    }
     for (const [id, b] of Object.entries(PUBLIC)) {
       if (G.built[id]) continue;
       add('public:' + id, `${b.name} errichten`, `Lagerhaus: ${b.wood} Holz, ${b.stone} Stein`,
@@ -709,9 +766,11 @@
         if (!P.staff.includes(id)) add('staff:' + id, `${s.name} anstellen`, `${s.gold} Gold`, s.text,
           [s.needs ? house(s.needs) : '', ...lack(P, { gold: s.gold })]);
     }
+    const pays = [['lore', { lore: 1 }, '1 Wissen'], ['gold', { gold: trackGold(P) }, `${trackGold(P)} Gold`],
+      ...(holds(P, 'siegel') ? [['siegel', {}, 'dem Alten Siegel']] : [])];
     for (const [id, name] of Object.entries(TRACKS))
-      for (const [pay, price, label] of [['lore', { lore: 1 }, '1 Wissen'], ['gold', { gold: trackGold(P) }, `${trackGold(P)} Gold`]]) {
-        const missing = [house('rat'), ...lack(P, price), P.tracks[id] < 3 ? '' : 'nicht möglich: höchste Stufe erreicht'];
+      for (const [pay, price, label] of pays) {
+        const missing = [pay === 'siegel' ? '' : house('rat'), ...lack(P, price), P.tracks[id] < 3 ? '' : 'nicht möglich: höchste Stufe erreicht'];
         const gain = missing.some(Boolean) ? null : trackGain(P, id, price);
         add(`track:${id}:${pay}`, `Einfluss: ${name} mit ${label}`, label,
           `Stufe ${P.tracks[id]} → ${P.tracks[id] + 1}${gain === null ? '' : ` · jetzt ${gain < 0 ? '−' : '+'}${Math.abs(gain)} ${Math.abs(gain) === 1 ? 'Punkt' : 'Punkte'}`}${id === 'militaer' ? ' · Stadtgeschütz +1' : id === 'forschung' ? ' · ab Stufe 2 doppelter Ätherschild' : ''}`,
@@ -735,6 +794,7 @@
     } else if (kind === 'build') {
       const c = buildCost(P, arg, value);
       P.stock.wood -= c.wood; P.stock.stone -= c.stone; P.lore -= c.lore; P.plots--;
+      if (holds(P, 'plan')) spend(P, 'plan');
       if (arg === 'haus') { P.houses++; P.fame += 2; P.clerks.push(1); }
       if (arg === 'werk') P.works++;
       if (arg === 'labor') { P.labs++; P.fame += 3; }
@@ -749,12 +809,20 @@
     } else if (kind === 'public') {
       const b = PUBLIC[arg];
       G.warehouse.wood -= b.wood; G.warehouse.stone -= b.stone; G.built[arg] = pi + 1;
+      newRequest(G, arg);
       G.players.forEach((X, i) => {
         const shares = (i === pi ? 1 : 0) + G.flags[i];
         X.fame += b.fame * Math.min(shares, 3); X.gold += b.gold * Math.min(shares, 3);
       });
       G.flags = G.flags.map(() => 0);
       log(G, `🏛️ ${P.name} errichtet: ${b.name}!`);
+    } else if (kind === 'request') {
+      const r = requestOf(G, arg);
+      for (const [k, v] of Object.entries(r.cost)) { if (k === 'wood' || k === 'stone') P.stock[k] -= v; else P[k] -= v; }
+      P.fame += r.fame;
+      if (r.track && P.tracks[r.track] < 3) P.tracks[r.track]++;
+      delete G.requests[arg];
+      log(G, `📌 ${P.name} erfüllt für ${PUBLIC[arg].name}: ${r.name} (+${r.fame} Ruf).`);
     } else if (kind === 'cannon') { P.gold -= 3; P.cannons++; log(G, `💣 ${P.name} rüstet eine Kanone nach.`); }
     else if (kind === 'harpoon') { P.gold -= 4; P.harpoons++; log(G, `🪝 ${P.name} kauft eine zweite Harpune.`); }
     else if (kind === 'market') { take(P.stock); take(P.stock); P.gold += 2; log(G, `🪙 ${P.name} handelt auf dem Schwarzmarkt.`); }
@@ -773,7 +841,7 @@
       log(G, `⚖️ ${P.name} tauscht 2 ${NEED[arg]} gegen 1 ${NEED[to]}.`);
     }
     else if (kind === 'track') {
-      if (pay === 'lore') P.lore--; else P.gold -= trackGold(P);
+      if (pay === 'siegel') spend(P, 'siegel'); else if (pay === 'lore') P.lore--; else P.gold -= trackGold(P);
       P.tracks[arg]++;
       log(G, `📜 ${P.name} gewinnt Einfluss: ${TRACKS[arg]} Stufe ${P.tracks[arg]}.`);
     }
@@ -825,6 +893,7 @@
       arrive(G, i); refreshWorkers(P);
     });
     G.tavern.shift(); G.tavern.push(newSailor(G));          // in der Taverne wechselt jede Runde ein Gesicht
+    for (const id of CIVIC) if (G.built[id] && G.requests[id] == null) newRequest(G, id);
     beastsAct(G);
     // Die Welt wächst nach: kahle Ränder werden neu besiedelt
     const green = G.islands.filter((x) => !x.barren).length;
@@ -896,11 +965,11 @@
   function resolve(G, eventNo, risk) {
     if (!G.pending) return null;
     const s = resolveEvent(G, eventNo, risk);
-    nextTurn(G);
+    if (s !== null) nextTurn(G);
     return s;
   }
 
-  const api = { SKILLS, STAFF, fightValue, hasRoom, trackGold, buildCost, prey, R, HULL, MAX_ROUND, FAME_GOAL, DIRS, DIR_NAMES, LEVELS, HEROES, heroOf, faceOf, EVENTS, BUILDINGS, PUBLIC, TRACKS, ALL,
+  const api = { SKILLS, STAFF, FINDS, REQUESTS, SPIKE, fightValue, hasRoom, trackGold, buildCost, prey, R, HULL, MAX_ROUND, FAME_GOAL, DIRS, DIR_NAMES, LEVELS, HEROES, heroOf, faceOf, EVENTS, BUILDINGS, PUBLIC, TRACKS, ALL,
     dist, isCity, inPort, inBoard, newGame, act, odds, resolve, forecast, range, reachable, harvestable, boardable, targets,
     workersFor, cityOptions, cargoUsed, cargoFree, score, factors, intact, works, threats, interceptable, repairable, shieldLeft, gunLeft, SIDES };
   root.Aether = api;

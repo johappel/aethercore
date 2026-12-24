@@ -5,7 +5,7 @@ const AI = require('../ai.js');
 const C = require('../companion.js');
 
 const ids = Object.keys(A.HEROES);
-const stats = { raids: 0, wyrm: 0, lured: 0, games: 0, rounds: 0, monument: 0, boss: 0, wins: {}, score: 0, actions: {} };
+const stats = { finds: 0, requests: 0, raids: 0, wyrm: 0, lured: 0, games: 0, rounds: 0, monument: 0, boss: 0, wins: {}, score: 0, actions: {} };
 
 for (let seed = 1; seed <= 300; seed++) {
   const heroes = [ids[seed % 3], ids[(seed + 1) % 3]];
@@ -17,6 +17,8 @@ for (let seed = 1; seed <= 300; seed++) {
       if (line.includes('fällt über')) stats.raids++;
       if (line.includes('Schlundwyrm peitscht')) stats.wyrm++;
       if (line.includes('Lärm lockt')) stats.lured++;
+      if (line.includes('birgt einen Fund')) stats.finds++;
+      if (line.includes('erfüllt für')) stats.requests++;
     }
     seen = G.logged;
     if (G.pending) { A.resolve(G, ...AI.chooseEvent(G)); continue; }
@@ -177,6 +179,47 @@ for (const [pay, gold, lore] of [['gold', 3, 2], ['lore', 5, 1]]) {
   assert(A.cityOptions(F, 0, 2).find((o) => o.id === 'build:werk').swap, 'Tauschhinweis');
   assert(city('swap:wood'));
   assert.deepStrictEqual(me.stock, { wood: 2, stone: 1 });
+}
+// Inselfunde: statt Ernte mitnehmen, wirken lassen, verbrauchen
+{
+  const F = A.newGame({ seed: 12 }), me = F.players[0];
+  const city = (id) => {
+    me.workers.forEach((w) => { w.used = false; }); me.passed = false; F.current = 0;
+    return A.act(F, { type: 'city', worker: A.workersFor(F, 0, 'city').pop(), id });
+  };
+  F.pending = { player: 0, islandId: F.islands[0].id, find: 'plan', base: 3, type: 'wood', need: 4, events: [0] };
+  A.resolve(F, 0, 'find');
+  assert.deepStrictEqual([me.finds, me.cargo.wood, F.islands[0].barren, F.pending], [['plan'], 0, true, null]);
+  me.plots = 2; me.stock = { wood: 5, stone: 5 };
+  assert.deepStrictEqual(A.buildCost(me, 'haus', 2), { wood: 1, stone: 1, lore: 0 });
+  assert(city('build:haus'));
+  assert.deepStrictEqual([me.finds, A.buildCost(me, 'haus', 2).wood], [[], 2]);
+  me.finds = ['siegel'];
+  assert(city('track:militaer:siegel'), 'Siegel ohne Regierungssitz');
+  assert.deepStrictEqual([me.tracks.militaer, me.finds], [1, []]);
+  const b = F.beasts[0];
+  Object.assign(b, { boss: true, power: 9 });
+  const t = { type: 'beast', q: b.q, r: b.r }, plain = A.odds(F, 0, t, 3).base;
+  me.finds = ['stachel'];
+  assert.strictEqual(A.odds(F, 0, t, 3).base, plain + A.SPIKE);
+}
+// Gebäudeaufträge: nur an stehenden Gebäuden, einmal je Aushang, nächste Runde ein neuer
+{
+  const F = A.newGame({ seed: 13 }), me = F.players[0];
+  const option = () => A.cityOptions(F, 0, 2).find((o) => o.id === 'request:handel');
+  assert(!option(), 'ohne Gebäude kein Auftrag');
+  F.warehouse = { wood: 9, stone: 9 };
+  assert(A.act(F, { type: 'city', worker: A.workersFor(F, 0, 'city').pop(), id: 'public:handel' }));
+  const r = A.REQUESTS.handel[F.requests.handel];
+  Object.assign(me, { stock: { wood: 5, stone: 5 }, gold: 9, fame: 0 });
+  assert(option().ok);
+  F.current = 0; me.passed = false; me.workers.forEach((w) => { w.used = false; });
+  assert(A.act(F, { type: 'city', worker: A.workersFor(F, 0, 'city').pop(), id: 'request:handel' }));
+  assert.deepStrictEqual([me.fame, me.tracks.wirtschaft, me.stock.wood], [r.fame, 1, 5 - (r.cost.wood || 0)]);
+  assert(!option(), 'erledigt');
+  const round = F.round;
+  while (F.round === round) A.act(F, { type: 'pass' });
+  assert(option(), 'neuer Aushang');
 }
 for (const hero of ids) {
   let wins = 0, chance = 0;

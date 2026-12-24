@@ -65,7 +65,7 @@
 
   /* Was seit dem letzten eigenen Zug passiert ist (nur das Wichtige) */
   function news(lines) {
-    return lines.filter((l) => /🐙|💨|🪨|🌪️|🏰|🐉|🏛️|💥|⚔️|🏆|☄️|🏚️|🔥|🔮/.test(l)).slice(-3);
+    return lines.filter((l) => /🐙|💨|🪨|🌪️|🏰|🐉|🏛️|💥|⚔️|🏆|☄️|🏚️|🔥|🔮|📌|📐|🔱|🔖/.test(l)).slice(-3);
   }
 
   /* Was ein Kampf bringt und kostet, in Worten */
@@ -120,6 +120,8 @@
     }
     const order = list.filter((o) => o.id.startsWith('order:')).map((o) => G.orders[+o.id.split(':')[1]]).sort((a, b) => b.fame - a.fame)[0];
     if (order) out.push(`📦 „${order.name}“ liefern: +${order.fame} Ruf, ${order.gold} Gold, 1 Fähnchen. Sicher.`);
+    const request = list.find((o) => o.id.startsWith('request:'));
+    if (request) out.push(`📌 ${request.label}: ${request.detail}`);
     if (ether.length && !A.inPort(P) && (A.cargoUsed(P) || P.towed.length || P.damage >= 3))
       out.push('⚓ Heimfliegen: Fracht entladen, Schlepp andocken, Schäden reparieren (1 Material je Schaden)');
     if (ether.length) {

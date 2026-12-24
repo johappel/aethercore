@@ -14,6 +14,11 @@
     }
     if (kind === 'order') return 12 + G.orders[+arg].fame * 3;
     if (kind === 'build') return arg === 'haus' ? 24 : arg === 'werk' ? 26 : 22;
+    if (kind === 'request') {
+      const r = A.REQUESTS[arg][G.requests[arg]];
+      return 6 + r.fame * 2 + (r.track && P.tracks[r.track] < 3 ? A.factors(P)[r.track] : 0);
+    }
+    if (kind === 'track' && o.id.endsWith(':siegel')) return 28 + A.factors(P)[arg];
     if (kind === 'track') return 9 + (G.round > 8 ? 10 : 0) + A.factors(P)[arg] * 0.5;
     if (kind === 'cannon') return 11;
     if (kind === 'harpoon') return 10;
@@ -82,7 +87,7 @@
       for (const t of A.targets(G, pi)) {
         const target = t.type === 'beast' ? G.beasts.find((b) => b.q === t.q && b.r === t.r) : null;
         const need = target ? target.power : 3 + G.players[t.index].cannons;
-        const edge = A.fightValue(P.workers[w]) + P.cannons + 1.5 - need;
+        const edge = A.fightValue(P.workers[w]) + P.cannons + (target && target.boss && P.finds.includes('stachel') ? A.SPIKE : 0) + 1.5 - need;
         const prize = target ? (target.boss ? 34 : 23) + (target.fuse <= 1 ? 5 : 0) : 6 + A.cargoUsed(G.players[t.index]) * 4;
         if (edge >= 0) offer(prize + edge, { type: 'fight', worker: w, q: t.q, r: t.r });
       }
@@ -103,9 +108,13 @@
     const luck = (7 - pd.need) / 6;
     const worth = (fx) => (fx.res || 0) + (fx.gold || 0) + (fx.lore || 0) * 3 + (fx.fame || 0) * 2 - (fx.dmg || 0) * (P.damage >= 2 ? 6 : 2);
     let best = [0, false], bestV = -1e9;
+    if (pd.find) {                                          // Fund gegen Ernte: wertvoll, solange noch Zeit ist, ihn zu nutzen
+      bestV = { plan: P.plots ? 4 : 1, stachel: G.beasts.some((b) => b.boss) ? 5 : 1, siegel: 5 }[pd.find] - (G.round > 12 && pd.find !== 'siegel' ? 4 : 0);
+      best = [0, 'find'];
+    }
     pd.events.forEach((e, i) => {
       const ev = A.EVENTS[e];
-      const s = worth(ev.safe[1]), r = worth(ev.risk[1]) * luck + worth(ev.risk[2]) * (1 - luck);
+      const s = pd.base + worth(ev.safe[1]), r = pd.base + worth(ev.risk[1]) * luck + worth(ev.risk[2]) * (1 - luck);
       if (s > bestV) { bestV = s; best = [i, false]; }
       if (r > bestV) { bestV = r; best = [i, true]; }
     });

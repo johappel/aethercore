@@ -28,6 +28,7 @@ dialog.event h2 { margin: 0 0 2px; text-shadow: 0 2px 8px #000; }
 .playcard button.choice span { color: var(--dim); }
 .playcard button.choice:hover, .playcard button.choice:focus-visible { border-color: #8ff0f5; }
 .playcard button.choice .bad { color: #ff6b5e; }
+dialog button.choice.find { width: 320px; max-width: 100%; margin: 0 auto 10px; }
 .hold-strip { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; padding: 6px 16px; background: #140f2cf0; border: 1px solid var(--line); border-radius: 30px; }
 .hold-strip .face { width: 40px; height: 40px; }
 .hold-strip .bad { color: #ff6b5e; }

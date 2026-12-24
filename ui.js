@@ -199,7 +199,7 @@
   }
 
   /* Welches Stadtfeld liegt unter der Maus? slot -1 = Turm, sonst Richtung wie in A.DIRS */
-  const BUILT_ACTIONS = { handel: ['cannon', 'harpoon', 'swap', 'market', 'steal'], taverne: ['hire', 'staff'], rat: ['track'], denkmal: [] };
+  const BUILT_ACTIONS = { handel: ['request', 'cannon', 'harpoon', 'swap', 'market', 'steal'], taverne: ['request', 'hire', 'staff'], rat: ['request', 'track'], denkmal: ['request'] };
   const PUB_SLOT = { 0: 'handel', 2: 'taverne', 3: 'rat', 5: 'denkmal' };
   function cityAt(e) {
     const m = mouse(e);
@@ -237,9 +237,9 @@
     const able = human() ? A.workersFor(G, 0, 'city') : [];
     const worker = able.includes(sel) ? sel : able[0];
     const list = worker === undefined ? [] : A.cityOptions(G, 0, P.workers[worker].city)
-      .filter((o) => BUILT_ACTIONS[spot.pub].includes(o.id.split(':')[0]));
+      .filter((o) => { const [kind, arg] = o.id.split(':'); return BUILT_ACTIONS[spot.pub].includes(kind) && (kind !== 'request' || arg === spot.pub); });
     const body = list.map((o) => `<button class="opt" data-c="${o.id}" ${o.ok ? '' : 'disabled'}><b>${o.label}</b><br><span class="dim">${o.detail}</span>${lacking(o)}</button>`).join('') ||
-      `<p class="dim">${BUILT_ACTIONS[spot.pub].length ? 'Dafür brauchst du gerade einen freien Arbeiter für die Stadt.' : 'Hier gibt es nichts zu tun.'}</p>`;
+      `<p class="dim">${worker === undefined ? 'Dafür brauchst du gerade einen freien Arbeiter für die Stadt.' : 'Hier gibt es gerade nichts zu tun. Ein neuer Auftrag hängt in der nächsten Runde aus.'}</p>`;
     const person = spot.place ? `<button data-visit="${spot.place.id}">${spot.place.who} ansprechen</button>` : '';
     const act = (btn) => {
       dlg.close();
@@ -509,10 +509,12 @@
     }).join('');
     const lead = two ? '<b>Wähle eine einzige Möglichkeit.</b> Kaelen sieht zwei Ereignisse, das andere verfällt.' : '<b>Wähle eine Möglichkeit.</b>';
     const P = G.players[pd.player];
+    const f = A.FINDS[pd.find];
+    const find = f ? `<button class="choice find" data-e="0" data-r="find"><b>${f.icon} Fund bergen statt ernten: ${f.name}</b><span>${f.text}. Keine Ressourcen, kein Risiko.</span></button>` : '';
     const state = `<div class="hold-strip">${Card.portrait(A.faceOf(P))}<span>Frachtraum: <b>${A.cargoFree(P)}</b> Plätze frei</span><span>Schaden: <b class="${P.damage ? 'bad' : ''}">${P.damage}</b> (Absturz ab ${A.HULL - 1})</span></div>`;
-    modal(`<h2>Ereignis</h2><div>${lead}</div><div class="draw">${cards}</div>${state}`, (b) => {
+    modal(`<h2>Ereignis</h2><div>${lead}</div><div class="draw">${cards}</div>${find}${state}`, (b) => {
       const drawn = pd.events[+b.dataset.e];
-      const text = A.resolve(G, +b.dataset.e, b.dataset.r === '1');
+      const text = A.resolve(G, +b.dataset.e, b.dataset.r === 'find' ? 'find' : b.dataset.r === '1');
       const roll = /^Würfel (\d)/.exec(text);
       modal(`<div class="result"><h2>${A.EVENTS[drawn].name}</h2>${Art.scene(drawn)}${roll ? Art.die(+roll[1]) : ''}<div><p>${text}</p></div><button>Weiter</button></div>`,
         () => { dlg.close(); advance(true); }, 'event');
@@ -786,6 +788,9 @@
     <p><b>Fachleute</b> (in der Taverne, je einmal, einmalig bezahlt, ohne eigenen Zug): 🪚 Schreiner und 🧱 Maurer sparen beim Bauen 1 Holz bzw. 1 Stein, 🔭 Wissenschaftler bringt in geraden Runden 1 Wissen, 🎩 Politiker (braucht den Regierungssitz) senkt Einfluss auf 1 Gold.</p>
     <p><b>Tausch:</b> Im Handelshaus 2 Holz gegen 1 Stein oder umgekehrt, als Stadtaktion.</p>
     <p>Wer was kann, zeigt die große Charakterkarte: Person unter „Personal“ antippen.</p></details>
+    <details name="rules"><summary>Funde und Gebäudeaufträge</summary>
+    <p><b>Inselfunde:</b> Manchmal liegt beim Ernten etwas zwischen den Wurzeln. Du nimmst es <b>statt</b> der Ressourcen mit. ${Object.values(A.FINDS).map((f) => `${f.icon} ${f.name}: ${f.text}.`).join(' ')}</p>
+    <p><b>Gebäudeaufträge:</b> Jedes öffentliche Gebäude, das steht, hängt einen Auftrag aus. Erfüllen ist eine Stadtaktion, offen für beide, und bringt Ruf, meist auch eine Stufe Einfluss. Ein neuer folgt in der nächsten Runde.</p></details>
     <details name="rules"><summary>Kamera und Stadt</summary>
     <p><b>Kamera mit Maus:</b> rechte Taste ziehen dreht, Umschalt + Ziehen verschiebt, das Mausrad zoomt. <b>Am Touchscreen:</b> ein Finger dreht und neigt, zwei Finger spreizen oder zusammenziehen zoomt, zwei Finger gemeinsam ziehen verschiebt. Die Ebenen haben Farben: <b style="color:#ff9f43">Unten</b>, <b style="color:#3fe0ff">Mitte</b>, <b style="color:#ff7ad9">Oben</b>.</p>
     <p><b>Stadt:</b> Klick auf den Turm oder die Felder darum. Die Bewohner stehen vor ihren Gebäuden und haben Geschichten und Aufgaben (angenommene Aufgaben – goldener Ring: läuft, grüner Ring: bereit zum Abgeben). Ansprechen kannst du sie, wenn dein Schiff im Hafen liegt; höchstens 3 Aufträge sind gleichzeitig offen. Die Ansicht „Stadt“ blendet den Ätherraum aus, „Übersicht“ zeigt wieder alles. Annehmen und Zuhören kostet keinen Arbeiter.</p></details>
