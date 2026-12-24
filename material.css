@@ -124,7 +124,6 @@ header > #wind { padding: 3px 14px; line-height: 1.15; text-align: center; }
 .sheet .slot.locked { border: 1px solid #3a4256; color: var(--dim); }
 .sheet .slot.open span { opacity: .5; }
 .sheet .slot.locked span { opacity: .28; filter: grayscale(1); }
-.sheet .slot.open::after { content: '+'; position: absolute; right: -5px; top: -5px; width: 17px; height: 17px; border-radius: 50%; background: var(--glow); color: #04222a; font: 700 15px/16px system-ui; box-shadow: 0 0 8px #52e0ee99; }
 .sheet .slot.broken { background: #4a1f22; border-color: #ff6b5e; }
 .sheet .slot.used { opacity: .5; filter: saturate(.4); }
 .sheet .slot.on { outline: 2px solid #8ff0f5; outline-offset: 2px; box-shadow: 0 0 14px #52e0ee88; }
