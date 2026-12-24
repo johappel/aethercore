@@ -46,7 +46,7 @@
     const a = AI.choose(G), P = G.players[0];
     if (a.type === 'pass') return { action: a, text: 'Viel bleibt diese Runde nicht zu tun. Du kannst passen.' };
     const w = P.workers[a.worker];
-    const who = { hero: 'deinen Anführer', sailor: `den Matrosen ${w.ether}`, clerk: 'deinen Angestellten' }[w.kind];
+    const who = { hero: 'deinen Anführer', sailor: `${w.name} (Äther ${w.ether})`, clerk: 'deinen Angestellten' }[w.kind];
     let what;
     if (a.type === 'harvest') what = 'die Insel neben uns abernten. Holz und Stein sind die Grundlage für alles.';
     else if (a.type === 'board') what = 'das kahle Stück entern. Im Hafen wird daraus ein Bauplatz.';
@@ -123,7 +123,7 @@
     if (ether.length && !A.inPort(P) && (A.cargoUsed(P) || P.towed.length || P.damage >= 3))
       out.push('⚓ Heimfliegen: Fracht entladen, Schlepp andocken, Schäden reparieren (1 Material je Schaden)');
     if (ether.length) {
-      const strong = Math.max(...ether.map(({ w }) => w.ether));
+      const strong = Math.max(...ether.map(({ w }) => A.fightValue(w)));
       const fights = A.targets(G, 0).map((t) => ({ t, p: preview(G, t, strong) })).sort((a, b) => b.p.chance - a.p.chance);
       if (fights.length) {
         const { t, p } = fights[0];

@@ -6,6 +6,7 @@ Stand 24.12.2026. Aufwand: **klein** = Text/Anzeige, **mittel** = neue Oberfläc
 - Pluszeichen im Heldentableau entfernt.
 - Paket 1: Anführer startet auch aus dem Hafen, höchstens 3 offene Aufträge, Punktestand mit Rechenweg, Kampfrechnung, Äther/Stadt-Beschriftung, Harpunen- und Absturztext, Stadtansicht ohne Ätherraum, Kostenübersicht.
 - Paket 2: Bestien greifen nach 3 Runden das nächste Schiff außerhalb des Hafens an (1 Schaden), der Schlundwyrm alle 2 Runden die Stadt (Wucht 2), Ernten, Entern und Kämpfen können Bestien anlocken. Offen für das Testspiel: Das Denkmal steht in der Simulation seltener (140 statt 190 von 300 Partien).
+- Paket 3: Taverne mit 3 Matrosen zur Auswahl (Raufbold, Sammler, Glückspilz), Ersetzen bei vollem Schiff, Fachleute (Schreiner, Maurer, Wissenschaftler, Politiker), Tausch 2:1 im Handelshaus mit Hinweis in der Kostenübersicht, Profil je Person auf der Charakterkarte. Unterhalt: keiner, nur einmalig. Offen für das Testspiel: Preise.
 
 ## 1. Antworten auf die Spielerfragen (Stand heute im Code)
 

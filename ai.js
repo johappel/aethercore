@@ -17,7 +17,23 @@
     if (kind === 'track') return 9 + (G.round > 8 ? 10 : 0) + A.factors(P)[arg] * 0.5;
     if (kind === 'cannon') return 11;
     if (kind === 'harpoon') return 10;
-    if (kind === 'hire') return 18;
+    if (kind === 'hire') {
+      const old = P.sailors[+o.id.split(':')[2]];
+      return !old ? 18 : old.skill ? 0 : old.v < 3 ? 14 : 9;
+    }
+    if (kind === 'staff') {
+      if (G.round > 10) return 0;
+      if (arg === 'politiker') return G.round > 8 ? 0 : 12;
+      return arg === 'gelehrte' ? 14 : P.plots ? 19 : 11;
+    }
+    if (kind === 'swap') {                                  // nur, wenn dadurch ein Bau möglich wird
+      const to = arg === 'wood' ? 'stone' : 'wood';
+      const fits = (s) => P.plots > 0 && Object.keys(A.BUILDINGS).some((id) => {
+        const c = A.buildCost(P, id, 2);
+        return s.wood >= c.wood && s.stone >= c.stone && P.lore >= c.lore && !(id === 'werk' && P.works >= 2);
+      });
+      return !fits(P.stock) && fits({ ...P.stock, [arg]: P.stock[arg] - 2, [to]: P.stock[to] + 1 }) ? 15 : 0;
+    }
     if (kind === 'market') return P.stock.wood + P.stock.stone > 8 && P.gold < 4 ? 8 : 0;
     return 0;
   }
@@ -66,11 +82,11 @@
       for (const t of A.targets(G, pi)) {
         const target = t.type === 'beast' ? G.beasts.find((b) => b.q === t.q && b.r === t.r) : null;
         const need = target ? target.power : 3 + G.players[t.index].cannons;
-        const edge = value + P.cannons + 1.5 - need;
+        const edge = A.fightValue(P.workers[w]) + P.cannons + 1.5 - need;
         const prize = target ? (target.boss ? 34 : 23) + (target.fuse <= 1 ? 5 : 0) : 6 + A.cargoUsed(G.players[t.index]) * 4;
         if (edge >= 0) offer(prize + edge, { type: 'fight', worker: w, q: t.q, r: t.r });
       }
-      if (A.cargoFree(P)) for (const i of A.harvestable(G, pi)) offer(25 + value, { type: 'harvest', worker: w, q: i.q, r: i.r });
+      if (A.cargoFree(P)) for (const i of A.harvestable(G, pi)) offer(25 + value + (P.workers[w].skill ? 1 : 0), { type: 'harvest', worker: w, q: i.q, r: i.r });
       if (P.plots < 3) for (const i of A.boardable(G, pi, w)) offer(21 - value * 0.5, { type: 'board', worker: w, q: i.q, r: i.r });
       const here = spotValue(G, pi, P, value);
       for (const n of A.reachable(G, pi, w)) {
@@ -84,11 +100,12 @@
   /* Ereignis entscheiden: riskieren, wenn der Schaden verkraftbar ist */
   function chooseEvent(G) {
     const pd = G.pending, P = G.players[pd.player];
+    const luck = (7 - pd.need) / 6;
     const worth = (fx) => (fx.res || 0) + (fx.gold || 0) + (fx.lore || 0) * 3 + (fx.fame || 0) * 2 - (fx.dmg || 0) * (P.damage >= 2 ? 6 : 2);
     let best = [0, false], bestV = -1e9;
     pd.events.forEach((e, i) => {
       const ev = A.EVENTS[e];
-      const s = worth(ev.safe[1]), r = (worth(ev.risk[1]) + worth(ev.risk[2])) / 2;
+      const s = worth(ev.safe[1]), r = worth(ev.risk[1]) * luck + worth(ev.risk[2]) * (1 - luck);
       if (s > bestV) { bestV = s; best = [i, false]; }
       if (r > bestV) { bestV = r; best = [i, true]; }
     });

@@ -199,7 +199,7 @@
   }
 
   /* Welches Stadtfeld liegt unter der Maus? slot -1 = Turm, sonst Richtung wie in A.DIRS */
-  const BUILT_ACTIONS = { handel: ['cannon', 'harpoon', 'market', 'steal'], taverne: ['hire'], rat: ['track'], denkmal: [] };
+  const BUILT_ACTIONS = { handel: ['cannon', 'harpoon', 'swap', 'market', 'steal'], taverne: ['hire', 'staff'], rat: ['track'], denkmal: [] };
   const PUB_SLOT = { 0: 'handel', 2: 'taverne', 3: 'rat', 5: 'denkmal' };
   function cityAt(e) {
     const m = mouse(e);
@@ -273,7 +273,7 @@
         : `${t.type === 'ship' ? G.players[t.index].name : G.beasts.find((b) => b.q === t.q && b.r === t.r).name} angreifen`;
       let odds = '';
       if (mode === 'fight') {
-        const p = C.preview(G, t, P.workers[sel].ether);
+        const p = C.preview(G, t, A.fightValue(P.workers[sel]));
         odds = `<div class="odds ${p.chance >= 66 ? 'good' : p.chance >= 40 ? 'even' : 'poor'}"><b>${p.chance} %</b> <span>${p.strength}</span>
           <span>Sieg: ${p.win}</span><span>Niederlage: ${p.lose}</span></div>`;
       }
@@ -281,14 +281,15 @@
     }).join('');
   }
 
-  const lacking = (o) => (o.ok ? '' : `<br><span class="bad">Dir fehlt: ${o.missing.join(', ')}</span>`);
+  const SWAP_HINT = 'Mit Tausch im Handelshaus bezahlbar';
+  const lacking = (o) => (o.ok ? '' : `<br><span class="bad">Dir fehlt: ${o.missing.join(', ')}</span>${o.swap ? `<br><span class="dim">⚖️ ${SWAP_HINT}</span>` : ''}`);
 
   /* Feste Tabelle aller Stadtaktionen, gerechnet mit dem besten freien Stadtarbeiter */
   function showCosts() {
     const P = G.players[0];
     const free = P.workers.filter((w) => w.city !== undefined && !w.used).map((w) => w.city);
     const value = Math.max(...(free.length ? free : P.workers.filter((w) => w.city !== undefined).map((w) => w.city)));
-    const rows = A.cityOptions(G, 0, value).map((o) => `<tr class="${o.ok ? 'ok' : ''}"><th scope="row">${o.label}</th><td>${o.cost}</td><td>${o.ok ? '✅ bezahlbar' : `fehlt: ${o.missing.join(', ')}`}</td></tr>`).join('');
+    const rows = A.cityOptions(G, 0, value).map((o) => `<tr class="${o.ok ? 'ok' : ''}"><th scope="row">${o.label}</th><td>${o.cost}</td><td>${o.ok ? '✅ bezahlbar' : `fehlt: ${o.missing.join(', ')}${o.swap ? `<br>⚖️ ${SWAP_HINT}` : ''}`}</td></tr>`).join('');
     modal(`<h2>Kostenübersicht</h2><p class="dim">Lager: 🌲${P.stock.wood} ⛰️${P.stock.stone} · 🪙${P.gold} · 📘${P.lore} · Lagerhaus: 🌲${G.warehouse.wood} ⛰️${G.warehouse.stone}<br>Gerechnet mit Stadtwert ${value} (ab 3 spart er beim Bauen 1 Material).</p>
       <table class="sums"><thead><tr><th>Aktion</th><th>Kosten</th><th>Stand</th></tr></thead><tbody>${rows}</tbody></table><button>Schließen</button>`, () => dlg.close(), 'report');
   }
@@ -333,7 +334,8 @@
     P.workers.forEach((w, i) => {
       const val = w.kind === 'hero' ? `Äther ${w.ether}<br>Stadt ${w.city}` : (w.ether ?? w.city);
       const [icon, name] = names[w.kind];
-      html += `<button data-w="${i}" class="token ${i === sel ? 'on' : ''}${w.used ? ' used' : ''}" ${usable.has(i) ? '' : 'disabled'}><span>${icon}</span><small>${name}</small><b>${val}</b>${w.used ? `<em class="did">✓ ${w.did}</em>` : ''}</button>`;
+      const skill = A.SKILLS[w.skill];
+      html += `<button data-w="${i}" class="token ${i === sel ? 'on' : ''}${w.used ? ' used' : ''}" title="${w.name || name}${skill ? `: ${skill.name}, ${skill.text}` : ''}" ${usable.has(i) ? '' : 'disabled'}><span>${icon}${skill ? skill.icon : ''}</span><small>${w.name || name}</small><b>${val}</b>${w.used ? `<em class="did">✓ ${w.did}</em>` : ''}</button>`;
     });
     html += '<button data-pass="1" class="round">Runde passen</button></div>';
     box.innerHTML = html;
@@ -503,7 +505,7 @@
       const ev = A.EVENTS[e];
       return `<article class="playcard">${Art.scene(e)}<h3>${ev.name}</h3><p>${ev.text}</p>
         <button class="choice" data-e="${i}" data-r="0"><b>Sicher: ${ev.safe[0]}</b><span>${outcome(pd, ev.safe[1])}</span></button>
-        <button class="choice" data-e="${i}" data-r="1"><b>🎲 Riskant: ${ev.risk[0]}</b><span>Würfel 4–6: ${outcome(pd, ev.risk[1])}</span><span>Würfel 1–3: ${outcome(pd, ev.risk[2])}, Lärm lockt oft Bestien an</span></button></article>`;
+        <button class="choice" data-e="${i}" data-r="1"><b>🎲 Riskant: ${ev.risk[0]}</b><span>Würfel ${pd.need}–6${pd.need < 4 ? ' 🍀' : ''}: ${outcome(pd, ev.risk[1])}</span><span>Würfel 1–${pd.need - 1}: ${outcome(pd, ev.risk[2])}, Lärm lockt oft Bestien an</span></button></article>`;
     }).join('');
     const lead = two ? '<b>Wähle eine einzige Möglichkeit.</b> Kaelen sieht zwei Ereignisse, das andere verfällt.' : '<b>Wähle eine Möglichkeit.</b>';
     const P = G.players[pd.player];
@@ -640,7 +642,7 @@
     if (!b && i < 0) return '';
     const next = A.dist(p, G.players[0]) === 1;
     const t = b ? { type: 'beast', q: p.q, r: p.r } : { type: 'ship', q: p.q, r: p.r, index: i };
-    return `\n\n${next ? 'Angriff' : 'Von hier aus gerechnet'}: ${C.preview(G, t, G.players[0].workers[sel].ether).text}`;
+    return `\n\n${next ? 'Angriff' : 'Von hier aus gerechnet'}: ${C.preview(G, t, A.fightValue(G.players[0].workers[sel])).text}`;
   }
 
   // Nur Zielfelder zählen: getroffen wird der angehobene Punkt oder, bei sichtbarem Gitter, das Bodenfeld
@@ -779,6 +781,11 @@
     <p><b>Fliegen:</b> Wert + 1 Bewegungspunkte, auch ein Ebenenwechsel kostet einen. Die Ebene wählt sich selbst, mit <b>Taste T</b> legst du sie fest; klick auf eine Insel, um auf ihrer Höhe daneben zu landen. <b>Ernten</b> füllt den Frachtraum, die Insel wird kahl. Kahle Inseln kannst du <b>entern</b> und in den Hafen schleppen: Das sind deine Bauplätze. Sie docken als Plattformen am Stadtrand an (Fähnchen: noch frei), dort stehen auch deine Bauten.</p></details>
     <details name="rules"><summary>Bauen</summary>
     <p>Mit Holz und Stein baust du privat oder <b>lieferst Aufträge</b>. Lieferungen füllen das Lagerhaus und bringen ein Fähnchen. Wird ein öffentliches Gebäude errichtet, kassieren Bauherr und alle Fähnchen.</p></details>
+    <details name="rules"><summary>Mannschaft und Tausch</summary>
+    <p><b>Matrosen:</b> In der Taverne liegen drei zur Auswahl, jede Runde wechselt ein Gesicht. 🗡️ Raufbold: Kampf +1. 🧺 Sammler: Ernte +1. 🍀 Glückspilz: Wagnisse gelingen ab Würfel 3. Die Fähigkeit wirkt nur, wenn dieser Matrose handelt. Je Wohnhaus passt einer mehr an Bord; ist alles besetzt, ersetzt der neue einen alten. Er ist ab der nächsten Runde da.</p>
+    <p><b>Fachleute</b> (in der Taverne, je einmal, einmalig bezahlt, ohne eigenen Zug): 🪚 Schreiner und 🧱 Maurer sparen beim Bauen 1 Holz bzw. 1 Stein, 🔭 Wissenschaftler bringt in geraden Runden 1 Wissen, 🎩 Politiker (braucht den Regierungssitz) senkt Einfluss auf 1 Gold.</p>
+    <p><b>Tausch:</b> Im Handelshaus 2 Holz gegen 1 Stein oder umgekehrt, als Stadtaktion.</p>
+    <p>Wer was kann, zeigt die große Charakterkarte: Person unter „Personal“ antippen.</p></details>
     <details name="rules"><summary>Kamera und Stadt</summary>
     <p><b>Kamera mit Maus:</b> rechte Taste ziehen dreht, Umschalt + Ziehen verschiebt, das Mausrad zoomt. <b>Am Touchscreen:</b> ein Finger dreht und neigt, zwei Finger spreizen oder zusammenziehen zoomt, zwei Finger gemeinsam ziehen verschiebt. Die Ebenen haben Farben: <b style="color:#ff9f43">Unten</b>, <b style="color:#3fe0ff">Mitte</b>, <b style="color:#ff7ad9">Oben</b>.</p>
     <p><b>Stadt:</b> Klick auf den Turm oder die Felder darum. Die Bewohner stehen vor ihren Gebäuden und haben Geschichten und Aufgaben (angenommene Aufgaben – goldener Ring: läuft, grüner Ring: bereit zum Abgeben). Ansprechen kannst du sie, wenn dein Schiff im Hafen liegt; höchstens 3 Aufträge sind gleichzeitig offen. Die Ansicht „Stadt“ blendet den Ätherraum aus, „Übersicht“ zeigt wieder alles. Annehmen und Zuhören kostet keinen Arbeiter.</p></details>

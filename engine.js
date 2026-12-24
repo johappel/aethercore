@@ -58,6 +58,22 @@
       safe: ['Zügig laden', { res: 1 }], risk: ['Alles mitnehmen', { res: 3 }, { res: -1 }] },
   ];
 
+  /* Matrosen aus der Taverne bringen je eine Fähigkeit mit, die nur bei ihrem eigenen Einsatz wirkt */
+  const SKILLS = {
+    kampf: { icon: '🗡️', name: 'Raufbold', text: 'Kampf +1' },
+    ernte: { icon: '🧺', name: 'Sammler', text: 'Ernte +1' },
+    glueck: { icon: '🍀', name: 'Glückspilz', text: 'Wagnisse beim Ernten gelingen schon ab Würfel 3' },
+  };
+  const SAILOR_NAMES = ['Brakka', 'Juno', 'Milo', 'Sefa', 'Orrin', 'Tilda', 'Kuno', 'Riva', 'Fenn', 'Alba', 'Dorn', 'Nika'];
+  /* Fachleute wirken dauerhaft, brauchen keinen Zug und sind je einmal anstellbar */
+  const STAFF = {
+    schreiner: { icon: '🪚', name: 'Schreiner', gold: 4, text: 'Bauen im Viertel kostet 1 Holz weniger' },
+    maurer: { icon: '🧱', name: 'Maurer', gold: 4, text: 'Bauen im Viertel kostet 1 Stein weniger' },
+    gelehrte: { icon: '🔭', name: 'Wissenschaftler', gold: 5, text: '+1 Wissen in jeder geraden Runde' },
+    politiker: { icon: '🎩', name: 'Politiker', gold: 4, needs: 'rat', text: 'Einfluss mit Gold kostet nur 1 Gold' },
+  };
+  const fightValue = (w) => w.ether + (w.skill === 'kampf' ? 1 : 0);
+
   const BUILDINGS = {
     haus: { name: 'Wohnhaus', wood: 2, stone: 1, lore: 0, text: '+2 Ruf, +1 Angestellter' },
     werk: { name: 'Werkstatt', wood: 1, stone: 2, lore: 0, text: 'Alle Arbeiter +1' },
@@ -114,7 +130,7 @@
       hero: h, look: opts.looks?.[i] || USUAL[h], name: i === 0 ? 'Du' : heroOf({ hero: h, look: opts.looks?.[i] }).name, q: i === 0 ? -2 : 2, r: 0, level: 1,
       damage: 0, cargo: { wood: 0, stone: 0 }, stock: { wood: 1, stone: 1 }, gold: 2, lore: 0, fame: 0,
       broken: { haus: 0, werk: 0, labor: 0 }, used: { shield: 0, gun: 0 }, cannons: 0, harpoons: h === 'rox' ? 2 : 1, towed: [], plots: 1, houses: 0, works: 0, labs: 0,
-      sailors: [2, 3], clerks: [2], tracks: { militaer: 0, wirtschaft: 0, forschung: 0 },
+      sailors: [{ name: 'Piet', v: 2 }, { name: 'Ysa', v: 3 }], clerks: [2], staff: [], tracks: { militaer: 0, wirtschaft: 0, forschung: 0 },
       workers: [], passed: false,
       deeds: { harvest: 0, high: 0, low: 0, boards: 0, kills: 0 },
     }));
@@ -123,6 +139,8 @@
       G.islands.push(freshIsland(G, pick(G, spots), n % 3));
     }
     for (let n = 0; n < 3; n++) G.orders.push(newOrder(G));
+    G.tavern = [];
+    for (let n = 0; n < 3; n++) G.tavern.push(newSailor(G));
     spawnBeast(G, false);
     G.wind = drawWind(G);
     G.players.forEach(refreshWorkers);
@@ -143,6 +161,11 @@
       ['Verstärkung der Stadtmauer', 'Werft ausbauen', 'Speicher anlegen'],
       ['Magnetanker schmieden', 'Halle der Gefallenen', 'Himmelsbrücke']];
     return { name: pick(G, names[tier]), wood, stone: size - wood, fame: [2, 4, 7][tier], gold: [1, 2, 3][tier] };
+  }
+
+  function newSailor(G) {
+    const taken = (G.tavern || []).map((s) => s.name);
+    return { name: pick(G, SAILOR_NAMES.filter((n) => !taken.includes(n))), v: 3, skill: pick(G, Object.keys(SKILLS)) };
   }
 
   /* near: das Schiff, dessen Lärm die Bestie anlockt; sie taucht zwei bis drei Felder daneben auf */
@@ -279,7 +302,7 @@
   function refreshWorkers(P) {
     const h = HEROES[P.hero];
     P.workers = [{ kind: 'hero', city: h.city + intact(P, 'werk'), ether: h.ether + intact(P, 'werk'), used: false }];
-    P.sailors.forEach((v) => P.workers.push({ kind: 'sailor', ether: v + intact(P, 'werk'), used: false }));
+    P.sailors.forEach((s) => P.workers.push({ kind: 'sailor', name: s.name, skill: s.skill, ether: s.v + intact(P, 'werk'), used: false }));
     P.clerks.forEach((v) => P.workers.push({ kind: 'clerk', city: v + intact(P, 'werk'), used: false }));
     P.passed = false;
   }
@@ -560,11 +583,12 @@
   }
 
   /* ---------- Ernten und Ereignisse ---------- */
-  function startHarvest(G, pi, island, value) {
+  function startHarvest(G, pi, island, value, skill) {
     const P = G.players[pi];
     const events = [pick(G, EVENTS)];
     if (P.hero === 'kaelen') events.push(pick(G, EVENTS.filter((e) => e !== events[0])));
-    G.pending = { player: pi, islandId: island.id, base: 2 + Math.floor(value / 2), type: island.type,
+    G.pending = { player: pi, islandId: island.id, base: 2 + Math.floor(value / 2) + (skill === 'ernte' ? 1 : 0), type: island.type,
+      need: skill === 'glueck' ? 3 : 4,
       events: events.map((e) => EVENTS.indexOf(e)) };
   }
 
@@ -572,7 +596,7 @@
     const pd = G.pending, P = G.players[pd.player];
     const ev = EVENTS[pd.events[eventNo]];
     let fx, roll = 0;
-    if (risk) { roll = 1 + int(G, 6); fx = ev.risk[roll >= 4 ? 1 : 2]; } else fx = ev.safe[1];
+    if (risk) { roll = 1 + int(G, 6); fx = ev.risk[roll >= pd.need ? 1 : 2]; } else fx = ev.safe[1];
     const amount = Math.min(cargoFree(P), Math.max(0, pd.base + (fx.res || 0)));
     P.cargo[pd.type] += amount;
     P.gold += fx.gold || 0; P.lore += fx.lore || 0; P.fame += fx.fame || 0;
@@ -584,9 +608,9 @@
     if (fx.lore) parts.push(`+${fx.lore} Wissen`);
     if (fx.fame) parts.push(`+${fx.fame} Ruf`);
     if (fx.dmg) parts.push(`${fx.dmg} Schaden`);
-    const summary = (risk ? `Würfel ${roll}: ${roll >= 4 ? 'Erfolg' : 'Fehlschlag'}. ` : '') + parts.join(', ');
+    const summary = (risk ? `Würfel ${roll}: ${roll >= pd.need ? 'Erfolg' : 'Fehlschlag'}. ` : '') + parts.join(', ');
     log(G, `🌿 ${P.name} – ${ev.name}: ${summary}`);
-    lure(G, pd.player, risk && roll < 4 ? 0.5 : 0.08);      // vor dem Schaden: beim Absturz wäre das Schiff schon fort
+    lure(G, pd.player, risk && roll < pd.need ? 0.5 : 0.08);      // vor dem Schaden: beim Absturz wäre das Schiff schon fort
     if (fx.dmg) damage(G, pd.player, fx.dmg);
     return summary;
   }
@@ -596,6 +620,8 @@
     const b = BUILDINGS[id];
     const c = { wood: b.wood, stone: b.stone, lore: b.lore };
     if (value >= 3) { if (c.stone >= c.wood) c.stone--; else c.wood--; }
+    if (P.staff.includes('schreiner')) c.wood = Math.max(0, c.wood - 1);
+    if (P.staff.includes('maurer')) c.stone = Math.max(0, c.stone - 1);
     return c;
   }
   const canPay = (have, c) => have.wood >= c.wood && have.stone >= c.stone;
@@ -605,23 +631,39 @@
   const lack = (have, need, where = '') => Object.keys(NEED).filter((k) => (need[k] || 0) > have[k])
     .map((k) => `${need[k] - have[k]} ${NEED[k]}${where}`);
 
+  const trackGold = (P) => (P.staff.includes('politiker') ? 1 : 2);
+
   /* Wie sich die Endwertung durch diesen Einflusskauf sofort ändert, samt dem ausgegebenen Gold oder Wissen */
   const trackGain = (P, id, price) => score({ ...P, gold: P.gold - (price.gold || 0), lore: P.lore - (price.lore || 0),
     tracks: { ...P.tracks, [id]: P.tracks[id] + 1 } }).total - score(P).total;
 
+  const hireFee = (value) => Math.max(2, 6 - value);
+  const hasRoom = (P) => P.sailors.length < 2 + intact(P, 'haus');
+  const sailorText = (s) => `${s.name} (Äther ${s.v}${s.skill ? `, ${SKILLS[s.skill].name}` : ''})`;
+
+  /* Fehlt zum Bauen oder Liefern nur Material, das sich im Handelshaus ertauschen ließe? */
+  function swappable(G, P, c) {
+    const short = { wood: Math.max(0, c.wood - P.stock.wood), stone: Math.max(0, c.stone - P.stock.stone) };
+    return works(G, 'handel') && ['wood', 'stone'].some((k) => {
+      const other = k === 'wood' ? 'stone' : 'wood';
+      return short[k] > 0 && !short[other] && P.stock[other] - c[other] >= 2 * short[k];
+    });
+  }
+
   /* Liste aller Stadtaktionen samt Kosten und dem, was fehlt, für UI und KI */
   function cityOptions(G, pi, value) {
     const P = G.players[pi], out = [];
-    const add = (id, label, cost, effect, missing) => {
+    const add = (id, label, cost, effect, missing, swap) => {
       const miss = missing.filter(Boolean);
-      out.push({ id, label, cost, detail: `${cost} · ${effect}`, missing: miss, ok: !miss.length });
+      out.push({ id, label, cost, detail: `${cost} · ${effect}`, missing: miss, ok: !miss.length, swap: !!(miss.length && swap) });
     };
     const house = (id) => (works(G, id) ? '' : `${PUBLIC[id].name}${G.broken[id] ? ' (beschädigt)' : ''}`);
     for (const [id, b] of Object.entries(BUILDINGS)) {
       const c = buildCost(P, id, value);
       add('build:' + id, `${b.name} bauen`, `${c.wood} Holz, ${c.stone} Stein${c.lore ? `, ${c.lore} Wissen` : ''}`, b.text,
         [...lack({ ...P.stock, lore: P.lore }, c), P.plots > 0 ? '' : '1 freier Bauplatz',
-          id === 'werk' && P.works >= 2 ? 'nicht möglich: höchstens 2 Werkstätten' : '']);
+          id === 'werk' && P.works >= 2 ? 'nicht möglich: höchstens 2 Werkstätten' : ''],
+        swappable(G, P, c) && P.plots > 0 && P.lore >= c.lore && !(id === 'werk' && P.works >= 2));
     }
     for (const own of [true, false]) {
       const { broken, n } = repairable(G, pi, own);
@@ -629,7 +671,7 @@
         'je 1 Holz oder Stein', `${Math.max(1, n)} von ${broken} beschädigt${own ? '' : ' · je 1 Fähnchen'}`, [n > 0 ? '' : '1 Holz oder Stein']);
     }
     G.orders.forEach((o, i) => add('order:' + i, `Stadtlieferung: ${o.name}`, `${o.wood} Holz, ${o.stone} Stein`,
-      `offen für alle · ${o.fame} Ruf, ${o.gold} Gold, 1 Fähnchen`, lack(P.stock, o)));
+      `offen für alle · ${o.fame} Ruf, ${o.gold} Gold, 1 Fähnchen`, lack(P.stock, o), swappable(G, P, o)));
     for (const [id, b] of Object.entries(PUBLIC)) {
       if (G.built[id]) continue;
       add('public:' + id, `${b.name} errichten`, `Lagerhaus: ${b.wood} Holz, ${b.stone} Stein`,
@@ -644,11 +686,31 @@
       [house('handel'), goods < 2 ? `${2 - goods} Holz oder Stein` : '']);
     add('steal', 'Korruption', '1 Gold', '2 Ressourcen aus dem Lagerhaus, −1 Ruf',
       [house('handel'), ...lack(P, { gold: 1 }), depot < 2 ? `${2 - depot} Ressource(n) im Lagerhaus` : '']);
-    const fee = Math.max(2, 6 - value);
-    add('hire', 'Matrosen anheuern', `${fee} Gold`, 'braucht ein Wohnhaus',
-      [house('taverne'), ...lack(P, { gold: fee }), P.sailors.length < 2 + intact(P, 'haus') ? '' : '1 Wohnhaus']);
+    for (const [from, to] of [['wood', 'stone'], ['stone', 'wood']])
+      add('swap:' + from, `Tausch: 2 ${NEED[from]} gegen 1 ${NEED[to]}`, `2 ${NEED[from]}`, `1 ${NEED[to]}`,
+        [house('handel'), P.stock[from] >= 2 ? '' : `${2 - P.stock[from]} ${NEED[from]}`]);
+    const fee = hireFee(value);
+    const hire = (id, label, effect) => add(id, label, `${fee} Gold`, effect, [house('taverne'), ...lack(P, { gold: fee })]);
+    if (!works(G, 'taverne')) {
+      hire('hire', 'Matrosen anheuern', 'mit Fähigkeit, ab der nächsten Runde an Bord');
+      add('staff', 'Fachleute anstellen', '4–5 Gold', 'Schreiner, Maurer, Wissenschaftler, Politiker', [house('taverne')]);
+    } else {
+      G.tavern.forEach((s, i) => {
+        const what = `${SKILLS[s.skill].icon} ${SKILLS[s.skill].text}`;
+        if (hasRoom(P)) return hire('hire:' + i, `Anheuern: ${sailorText(s)}`, what);
+        const seen = new Set([s.v + s.skill]);                 // Gleiches gegen Gleiches bringt nichts
+        P.sailors.forEach((old, j) => {
+          if (seen.has(old.v + old.skill)) return;
+          seen.add(old.v + old.skill);
+          hire(`hire:${i}:${j}`, `${sailorText(s)} ersetzt ${sailorText(old)}`, what);
+        });
+      });
+      for (const [id, s] of Object.entries(STAFF))
+        if (!P.staff.includes(id)) add('staff:' + id, `${s.name} anstellen`, `${s.gold} Gold`, s.text,
+          [s.needs ? house(s.needs) : '', ...lack(P, { gold: s.gold })]);
+    }
     for (const [id, name] of Object.entries(TRACKS))
-      for (const [pay, price, label] of [['lore', { lore: 1 }, '1 Wissen'], ['gold', { gold: 2 }, '2 Gold']]) {
+      for (const [pay, price, label] of [['lore', { lore: 1 }, '1 Wissen'], ['gold', { gold: trackGold(P) }, `${trackGold(P)} Gold`]]) {
         const missing = [house('rat'), ...lack(P, price), P.tracks[id] < 3 ? '' : 'nicht möglich: höchste Stufe erreicht'];
         const gain = missing.some(Boolean) ? null : trackGain(P, id, price);
         add(`track:${id}:${pay}`, `Einfluss: ${name} mit ${label}`, label,
@@ -697,9 +759,21 @@
     else if (kind === 'harpoon') { P.gold -= 4; P.harpoons++; log(G, `🪝 ${P.name} kauft eine zweite Harpune.`); }
     else if (kind === 'market') { take(P.stock); take(P.stock); P.gold += 2; log(G, `🪙 ${P.name} handelt auf dem Schwarzmarkt.`); }
     else if (kind === 'steal') { P.gold--; take(G.warehouse, P.stock); take(G.warehouse, P.stock); P.fame--; log(G, `🗝️ ${P.name} bedient sich am Lagerhaus.`); }
-    else if (kind === 'hire') { P.gold -= Math.max(2, 6 - value); P.sailors.push(3); log(G, `🍺 ${P.name} heuert einen Matrosen an.`); }
+    else if (kind === 'hire') {
+      const s = G.tavern[+arg];
+      P.gold -= hireFee(value);
+      if (pay === undefined) P.sailors.push(s); else P.sailors[+pay] = s;
+      G.tavern[+arg] = newSailor(G);
+      log(G, `🍺 ${P.name} heuert ${s.name} an (${SKILLS[s.skill].name}).`);
+    }
+    else if (kind === 'staff') { P.gold -= STAFF[arg].gold; P.staff.push(arg); log(G, `🤝 ${P.name} stellt an: ${STAFF[arg].name}.`); }
+    else if (kind === 'swap') {
+      const to = arg === 'wood' ? 'stone' : 'wood';
+      P.stock[arg] -= 2; P.stock[to]++;
+      log(G, `⚖️ ${P.name} tauscht 2 ${NEED[arg]} gegen 1 ${NEED[to]}.`);
+    }
     else if (kind === 'track') {
-      if (pay === 'lore') P.lore--; else P.gold -= 2;
+      if (pay === 'lore') P.lore--; else P.gold -= trackGold(P);
       P.tracks[arg]++;
       log(G, `📜 ${P.name} gewinnt Einfluss: ${TRACKS[arg]} Stufe ${P.tracks[arg]}.`);
     }
@@ -745,7 +819,12 @@
     G.preWind = JSON.parse(JSON.stringify(G));             // Stand vor dem Wind, nur für die Darstellung
     applyWind(G);
     G.wind = drawWind(G);
-    G.players.forEach((P, i) => { P.gold += intact(P, 'labor'); arrive(G, i); refreshWorkers(P); });
+    G.players.forEach((P, i) => {
+      P.gold += intact(P, 'labor');
+      if (G.round % 2 === 0 && P.staff.includes('gelehrte')) P.lore++;
+      arrive(G, i); refreshWorkers(P);
+    });
+    G.tavern.shift(); G.tavern.push(newSailor(G));          // in der Taverne wechselt jede Runde ein Gesicht
     beastsAct(G);
     // Die Welt wächst nach: kahle Ränder werden neu besiedelt
     const green = G.islands.filter((x) => !x.barren).length;
@@ -783,7 +862,7 @@
       P.deeds.harvest++;
       if (isl.level === 2) P.deeds.high++;
       if (isl.level === 0) P.deeds.low++;
-      startHarvest(G, pi, isl, value);
+      startHarvest(G, pi, isl, value, w.skill);
       return true;                       // Zugwechsel erst nach resolve()
     } else if (a.type === 'board') {
       const isl = boardable(G, pi, a.worker).find((i) => i.q === a.q && i.r === a.r);
@@ -803,7 +882,7 @@
     } else if (a.type === 'fight') {
       const t = targets(G, pi).find((x) => x.q === a.q && x.r === a.r);
       if (!t) return false;
-      fight(G, pi, t, value);
+      fight(G, pi, t, fightValue(w));
     } else if (a.type === 'city') {
       const o = cityOptions(G, pi, value).find((x) => x.id === a.id);
       if (!o || !o.ok) return false;
@@ -821,7 +900,7 @@
     return s;
   }
 
-  const api = { prey, R, HULL, MAX_ROUND, FAME_GOAL, DIRS, DIR_NAMES, LEVELS, HEROES, heroOf, faceOf, EVENTS, BUILDINGS, PUBLIC, TRACKS, ALL,
+  const api = { SKILLS, STAFF, fightValue, hasRoom, trackGold, buildCost, prey, R, HULL, MAX_ROUND, FAME_GOAL, DIRS, DIR_NAMES, LEVELS, HEROES, heroOf, faceOf, EVENTS, BUILDINGS, PUBLIC, TRACKS, ALL,
     dist, isCity, inPort, inBoard, newGame, act, odds, resolve, forecast, range, reachable, harvestable, boardable, targets,
     workersFor, cityOptions, cargoUsed, cargoFree, score, factors, intact, works, threats, interceptable, repairable, shieldLeft, gunLeft, SIDES };
   root.Aether = api;

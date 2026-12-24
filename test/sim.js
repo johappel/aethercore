@@ -24,7 +24,7 @@ for (let seed = 1; seed <= 300; seed++) {
     const before = JSON.stringify(G);
     const me = G.players[G.current];
     for (const t of A.targets(G, G.current)) {
-      const o = A.odds(G, G.current, t, me.sailors[0]);
+      const o = A.odds(G, G.current, t, me.sailors[0].v);
       assert(o.chance >= 0 && o.chance <= 1, `Chance außerhalb, Seed ${seed}`);
     }
     const rep = C.report(G);
@@ -148,6 +148,35 @@ for (const [pay, gold, lore] of [['gold', 3, 2], ['lore', 5, 1]]) {
   assert(A.workersFor(F, 0, 'ether').includes(0) && A.workersFor(F, 0, 'city').includes(0), 'Anführer im Hafen');
   Object.assign(F.players[0], { q: -4, r: 0 });
   assert(A.workersFor(F, 0, 'ether').includes(0) && !A.workersFor(F, 0, 'city').includes(0), 'Anführer draußen');
+}
+// Mannschaft: anheuern, ersetzen, Fähigkeiten, Fachleute und Tausch
+{
+  const F = A.newGame({ seed: 11 }), me = F.players[0];
+  const city = (id) => {
+    me.workers.forEach((w) => { w.used = false; }); me.passed = false; F.current = 0;
+    return A.act(F, { type: 'city', worker: A.workersFor(F, 0, 'city').pop(), id });
+  };
+  Object.assign(F.built, { taverne: 1, handel: 1 });
+  me.gold = 40;
+  assert(!city('hire:0'), 'ohne Platz nur ersetzen');
+  const next = F.tavern[0];
+  assert(city('hire:0:0'), 'ersetzen');
+  assert.deepStrictEqual(me.sailors[0], next);
+  assert.strictEqual(me.sailors.length, 2);
+  me.houses = 1;
+  assert(city('hire:1') && me.sailors.length === 3, 'anheuern');
+  assert.strictEqual(F.tavern.length, 3);
+  assert.strictEqual(A.fightValue({ ether: 3, skill: 'kampf' }), 4);
+  const before = A.buildCost(me, 'haus', 2);
+  assert(city('staff:schreiner') && !city('staff:schreiner'), 'Schreiner nur einmal');
+  assert.strictEqual(A.buildCost(me, 'haus', 2).wood, before.wood - 1);
+  assert(!city('staff:politiker'), 'Politiker braucht den Regierungssitz');
+  F.built.rat = 1;
+  assert(city('staff:politiker') && A.trackGold(me) === 1);
+  me.stock = { wood: 4, stone: 0 };
+  assert(A.cityOptions(F, 0, 2).find((o) => o.id === 'build:werk').swap, 'Tauschhinweis');
+  assert(city('swap:wood'));
+  assert.deepStrictEqual(me.stock, { wood: 2, stone: 1 });
 }
 for (const hero of ids) {
   let wins = 0, chance = 0;
