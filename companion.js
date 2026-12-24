@@ -109,7 +109,7 @@
     const ether = A.workersFor(G, 0, 'ether').map((i) => ({ w: P.workers[i], i }));
     const list = city.length ? A.cityOptions(G, 0, Math.max(...city.map((w) => w.city))).filter((o) => o.ok) : [];
     const saver = ether.map(({ i }) => A.interceptable(G, 0, i)[0]).find(Boolean);
-    if (saver && saver.owner !== 1) out.push(`🛡️ Insel abfangen (Wucht ${saver.force}): schützt ${saver.owner === 0 ? 'dein Viertel' : 'die Stadtgebäude'}, 1 Fähnchen`);
+    if (saver) out.push(`🛡️ Insel abfangen (Wucht ${saver.force}): schützt ${saver.owner === 0 ? 'dein Viertel' : saver.owner === 1 ? 'das gegnerische Viertel' : 'die Stadtgebäude'}, +${A.RESCUE_FAME} Ruf, 1 Fähnchen`);
     const fix = list.find((o) => o.id.startsWith('repair:'));
     if (fix) out.push(`🛠️ ${fix.label}: ${fix.detail}`);
     const pub = list.find((o) => o.id.startsWith('public:'));

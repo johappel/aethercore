@@ -79,6 +79,14 @@
       title: 'Der Händler bedankt sich', text: 'Er wartet schon, frisch rasiert und mit neuem Hut. „Ich zahle meine Schulden“, sagt er laut genug, dass alle es hören, und zählt dir die Münzen einzeln in die Hand.' },
   };
 
+  /* Abfangen rettet die Stadt: Ruf sofort, dazu eine kurze Szene je nachdem, wen die Insel getroffen hätte */
+  const RESCUE_FAME = 2;
+  const RESCUES = {
+    city: { title: 'Die Stadt ist gerettet', text: 'Deine Kanonen donnern, die Insel zerbirst hoch über dem Marktplatz. Statt Fels regnet es Staub und Blätter. Unten starren die Menschen hinauf, dann läuten alle Glocken. Am Abend kennt jedes Kind deinen Namen.' },
+    own: { title: 'Dein Viertel steht noch', text: 'Du feuerst, bis die Rohre glühen. Die Insel bricht auseinander, die Trümmer verfehlen die letzten Dächer um eine Schiffslänge. Deine Nachbarn laufen auf die Gassen und winken mit allem, was sie in der Hand haben.' },
+    rival: { title: 'Gerettet, die anderen', text: 'Es ist nicht dein Viertel, und du schießt trotzdem. Die Insel zerspringt über fremden Dächern. Lange bleibt es still, dann hängt jemand dort unten ein Tuch in deinen Farben aus dem Fenster. Die Stadt redet darüber.' },
+  };
+
   /* Matrosen aus der Taverne bringen je eine Fähigkeit mit, die nur bei ihrem eigenen Einsatz wirkt */
   const SKILLS = {
     kampf: { icon: '🗡️', name: 'Raufbold', text: 'Kampf +1' },
@@ -414,7 +422,7 @@
       const e = ERRANDS[id];
       for (const [k, v] of Object.entries(e.reward)) P[k] += v;
       const summary = Object.entries(e.reward).map(([k, v]) => `+${v} ${NEED[k] || 'Ruf'}`).join(', ');
-      G.tales.push({ player: pi, errand: id, title: e.title, text: e.text, summary });
+      G.tales.push({ player: pi, errand: id, icon: e.icon, title: e.title, text: e.text, summary });
       log(G, `${e.icon} ${P.name} – ${e.title}: ${summary}`);
     }
   }
@@ -998,7 +1006,10 @@
       if (!t) return false;
       G.islands.splice(G.islands.findIndex((i) => i.id === t.id), 1);
       G.flags[pi]++;
-      log(G, `🛡️ ${P.name}: Insel (Wucht ${t.force}) vor der Stadt abgefangen, +1 Fähnchen.`);
+      P.fame += RESCUE_FAME;
+      const summary = `+${RESCUE_FAME} Ruf, +1 Fähnchen`;
+      G.tales.push({ player: pi, icon: '🛡️', ...RESCUES[t.owner === null ? 'city' : t.owner === pi ? 'own' : 'rival'], summary, sound: 'crash' });
+      log(G, `🛡️ ${P.name}: Insel (Wucht ${t.force}) vor der Stadt abgefangen, ${summary}.`);
     } else if (a.type === 'fight') {
       const t = targets(G, pi).find((x) => x.q === a.q && x.r === a.r);
       if (!t) return false;
@@ -1022,7 +1033,7 @@
 
   const api = { SKILLS, STAFF, ERRANDS, FINDS, REQUESTS, SPIKE, fightValue, hasRoom, trackGold, buildCost, prey, R, HULL, MAX_ROUND, FAME_GOAL, DIRS, DIR_NAMES, LEVELS, HEROES, heroOf, faceOf, EVENTS, BUILDINGS, PUBLIC, TRACKS, ALL,
     dist, isCity, inPort, inBoard, newGame, act, odds, resolve, forecast, range, reachable, harvestable, boardable, targets,
-    workersFor, cityOptions, cargoUsed, cargoFree, score, factors, intact, works, threats, interceptable, repairable, shieldLeft, gunLeft, SIDES };
+    workersFor, cityOptions, cargoUsed, cargoFree, score, factors, intact, works, threats, interceptable, RESCUE_FAME, repairable, shieldLeft, gunLeft, SIDES };
   root.Aether = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

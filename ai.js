@@ -77,7 +77,10 @@
     const ether = A.workersFor(G, pi, 'ether');
     // Abfangen lohnt, wenn der Einschlag mich oder alle träfe
     for (const w of ether) for (const t of A.interceptable(G, pi, w)) {
-      if (t.owner !== null && t.owner !== pi) continue;
+      if (t.owner !== null && t.owner !== pi) {          // fremdes Viertel: nur für den Ruf
+        offer(6 + A.RESCUE_FAME * 2 - P.workers[w].ether, { type: 'intercept', worker: w, q: t.q, r: t.r });
+        continue;
+      }
       const atStake = t.owner === pi ? P.houses + P.works + P.labs + P.plots : Object.keys(G.built).length;
       if (atStake) offer(22 + t.force * 5 - P.workers[w].ether, { type: 'intercept', worker: w, q: t.q, r: t.r });
     }

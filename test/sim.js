@@ -305,3 +305,28 @@ console.log({ ...stats, rounds: stats.rounds / stats.games, score: stats.score /
   assert(hit.text.includes('1 Schaden'));
   console.log('Hafen-Versprechen ok');
 }
+
+/* Abfangen: Ruf und Rettungsszene */
+{
+  let done = false;
+  for (let seed = 1; seed < 400 && !done; seed++) {
+    const F = A.newGame({ seed }), P = F.players[0];
+    for (let n = 0; n < 60 && !done && !F.over; n++) {
+      if (F.pending) { A.resolve(F, ...AI.chooseEvent(F)); continue; }
+      if (F.current === 0) {
+        const w = A.workersFor(F, 0, 'ether').find((i) => A.interceptable(F, 0, i).length);
+        if (w !== undefined) {
+          const t = A.interceptable(F, 0, w)[0], before = P.fame;
+          assert(A.act(F, { type: 'intercept', worker: w, q: t.q, r: t.r }));
+          assert.strictEqual(P.fame, before + A.RESCUE_FAME);
+          assert(F.tales.some((x) => x.player === 0 && x.sound === 'crash' && x.text && x.summary.includes('Ruf')));
+          done = true;
+          continue;
+        }
+      }
+      if (!A.act(F, AI.choose(F))) A.act(F, { type: 'pass' });
+    }
+  }
+  assert(done, 'kein Abfangen gefunden');
+  console.log('Rettung ok');
+}

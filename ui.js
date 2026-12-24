@@ -349,7 +349,7 @@
       harvest: 'Ernten: bewachsene Insel direkt neben dir auf derselben Ebene.',
       board: 'Entern: kahle Insel neben dir, Arbeiterwert mindestens so hoch wie ihr Widerstand ⬡.',
       fight: 'Kämpfen: Bestie oder Rivalenschiff auf einem Nachbarfeld.',
-      intercept: 'Abfangen: eine Insel neben dir zerschießen, die sonst beim nächsten Wind die Stadt trifft. Bringt 1 Fähnchen.' }[mode];
+      intercept: 'Abfangen: eine Insel neben dir zerschießen, die sonst beim nächsten Wind die Stadt trifft. Bringt ' + A.RESCUE_FAME + ' Ruf und 1 Fähnchen.' }[mode];
   }
 
   /* Einblendungen über dem Spielfeld: immer nur eine, nacheinander. Klick darauf überspringt die Wartezeit. */
@@ -602,7 +602,8 @@
   async function showTales() {
     const game = G;
     for (const t of G.tales.splice(0).filter((x) => x.player === 0)) {
-      await new Promise((done) => modal(`<div class="result"><h2>${A.ERRANDS[t.errand].icon} ${t.title}</h2><p class="story">${t.text}</p><div><p>${t.summary}</p></div><button>Weiter</button></div>`,
+      if (t.sound) Snd.play(t.sound);
+      await new Promise((done) => modal(`<div class="result"><h2>${t.icon} ${t.title}</h2><p class="story">${t.text}</p><div><p>${t.summary}</p></div><button>Weiter</button></div>`,
         () => { dlg.close(); done(); }, 'event'));
       if (game !== G) return true;
     }
@@ -817,6 +818,7 @@
     <p><b>Stadt:</b> Klick auf den Turm oder die Felder darum. Die Bewohner stehen vor ihren Gebäuden und haben Geschichten und Aufgaben (angenommene Aufgaben – goldener Ring: läuft, grüner Ring: bereit zum Abgeben). Ansprechen kannst du sie, wenn dein Schiff im Hafen liegt; höchstens 3 Aufträge sind gleichzeitig offen. Die Ansicht „Stadt“ blendet den Ätherraum aus, „Übersicht“ zeigt wieder alles. Annehmen und Zuhören kostet keinen Arbeiter.</p></details>
     <details name="rules"><summary>Wind und Einschläge</summary>
     <p>Die Pfeile zeigen, wohin der Wind die Inseln am Rundenende treibt. Rammen sie dein Schiff, gibt es Schaden. In Runde 7 erwacht der Schlundwyrm.</p>
+    <p><b>Abfangen:</b> Wer eine Insel zerschießt, die sonst die Stadt träfe, erhält ${A.RESCUE_FAME} Ruf und 1 Fähnchen, auch für das Viertel des Gegners.</p>
     <p><b>Einschläge:</b> Eine Insel, die in die Stadt treibt, zerbricht dort und beschädigt so viele Gebäude, wie ihre Wucht angibt (Widerstand 1–2: 1, 3: 2, 4: 3; bis Runde 3 immer 1). Je nach Turmseite trifft es dein Viertel, das des Rivalen oder die öffentlichen Gebäude. Beschädigte Gebäude wirken und zählen nicht; ein Treffer auf ein Viertel, in dem schon alles beschädigt ist, zerstört eines. <b>Abfangen</b> mit dem Schiff verhindert den Einschlag (Arbeiterwert + Kanonen mindestens Wucht + 1). <b>Reparieren</b> ist eine Stadtaktion: je Gebäude 1 Holz oder Stein, mit jeder heilen Werkstatt eines mehr. Abfangen und öffentliche Reparatur bringen Fähnchen.</p></details>
     <details name="rules"><summary>Bestien</summary>
     <p>Jede Bestie zeigt, <b>in wie vielen Runden</b> sie angreift. Dann fällt sie über das nächste Schiff außerhalb des Hafens her (1 Schaden), egal wie weit es ist. Besiege sie vorher oder liege im Hafen: Dort wartet sie, bis jemand ausläuft. Neue Bestien tauchen regelmäßig auf, und <b>Lärm lockt sie an</b>: beim Ernten (besonders wenn ein Wagnis misslingt), beim Entern und beim Kämpfen.</p>
