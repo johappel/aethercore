@@ -768,7 +768,8 @@
       return `<section style="--who:${h.color}"><div class="looks">${faces}</div><p>Äther ${h.ether} · Stadt ${h.city}<br>${h.text}</p></section>`;
     }).join('');
     $('news').replaceChildren(); Snd.stop(); staged = null; calmWind = false; shown = null; skip();
-    modal(`<h2>Aethercore</h2><p>Die Welt ist zerbrochen. Wer führt künftig den Rat der Turmstadt? Wähle deinen Champion.</p><div class="heroes">${heroes}</div>`, (b) => {
+    modal(`<h2>Aethercore</h2><p>Die Welt ist zerbrochen. Wer führt künftig den Rat der Turmstadt? Wähle deinen Champion.</p><p class="dim legend"><b>Äther:</b> Flugweite, Entern und Kampf draußen · <b>Stadt:</b> Geschick beim Anheuern und Bauen</p><div class="heroes">${heroes}</div><button data-story class="quiet">📜 Vorgeschichte ansehen</button>`, (b) => {
+      if (b.hasAttribute('data-story')) return intro();
       const mine = b.dataset.h;
       const others = Object.keys(A.HEROES).filter((h) => h !== mine);
       G = A.newGame({ heroes: [mine, others[Math.floor(Math.random() * others.length)]], looks: [b.dataset.look, Math.random() < 0.5 ? 'f' : 'm'] });
@@ -779,6 +780,11 @@
       shown = scores(G.players[0]);
       advance();
     }, 'pick');
+  }
+
+  /* Vorspann vor der ersten Wahl; danach nur noch auf Wunsch */
+  function intro() {
+    window.AetherIntro.play(modal, Card.portrait('denkmal'), () => { localStorage.setItem('aether.intro', '1'); start(); });
   }
 
   $('help').onclick = () => { if (!dlg.open) modal(RULES + '<button>Zurück</button>', () => dlg.close(), 'rules'); };
@@ -793,4 +799,5 @@
   window.AetherUI_view = view;
   window.AetherUI = { state: () => G };
   start();
+  if (!localStorage.getItem('aether.intro')) intro();
 })();
