@@ -142,6 +142,9 @@
   const stat = (icon, value, label, key) => `<div class="stat" data-stat="${key}" title="${label}"><span>${icon}</span><b>${value}</b><small>${label}</small></div>`;
   const stats = (P) => `<div class="stats">${stat('⭐', P.fame, 'Ruf', 'fame')}${stat('🪙', P.gold, 'Gold', 'gold')}${stat('📘', P.lore, 'Wissen', 'lore')}</div>`;
 
+  /* Lagerbestand als große Kacheln */
+  const depot = (s) => `<div class="depot"><small>Im Lager</small>${[['🌲', s.wood, 'Holz'], ['⛰️', s.stone, 'Stein']].map(([icon, n, name]) => `<div title="${n} ${name} im Lager"><span>${icon}</span><b>${n}</b><em>${name}</em></div>`).join('')}</div>`;
+
   /* Frachtraum: beschädigte Plätze fallen von hinten weg */
   function hold(P) {
     const list = [...Array(P.cargo.wood).fill('🌲'), ...Array(P.cargo.stone).fill('⛰️')];
@@ -158,7 +161,7 @@
       <div class="head">${portrait(A.faceOf(P))}<div><h3>${i === 0 ? 'Du · ' : ''}${h.name}</h3><div class="dim">${h.title}</div>${turn ? `<div class="turn">${i ? '⏳' : '▶'} am Zug</div>` : ''}</div></div>
       ${stats(seen || P)}
       <div class="line"><span>Schiff</span><span class="mini">${hold({ cargo, damage: P.damage }).map((x) => `<i class="${x ? 'full' : ''}">${x}</i>`).join('')}</span></div>
-      <div class="line"><span>Lager</span><span>🌲 ${stock.wood} · ⛰️ ${stock.stone}</span></div>
+      ${depot(stock)}
       <div class="line"><span>Viertel</span><span class="plates">${[...Array(P.houses).fill('haus'), ...Array(P.works).fill('werk'), ...Array(P.labs).fill('labor'), ...Array(P.plots).fill('frei')].map(plate).join('')}${Object.values(P.broken).some(Boolean) ? ` <span title="beschädigte Gebäude">⚠️ ${Object.values(P.broken).reduce((a, b) => a + b, 0)} beschädigt</span>` : ''}${A.shieldLeft(P) ? ` <span title="Ätherschild">🔮 ${A.shieldLeft(P)}</span>` : ''}${A.gunLeft(G, P) ? ` <span title="Stadtgeschütz">💥 ${A.gunLeft(G, P)}</span>` : ''}</span></div>
       <div class="dim">${A.inPort(P) ? 'im Hafen' : 'im Äther'} · Ebene ${A.LEVELS[P.level]} · Arbeiter frei ${left} 🔍</div>
     </div>`;
@@ -239,13 +242,14 @@
 
     const html = `<div class="sheet" style="--who:${h.color}">
       <div class="head">${portrait(A.faceOf(P))}<div><h2>${own ? 'Du · ' : ''}${h.name}</h2><div class="dim">${h.title}</div><p>${h.text}</p></div>${stats(P)}</div>
+      ${depot(P.stock)}
       <div class="cols">
         <section><h4>🎈 Luftschiff <span class="dim">${A.cargoFree(P)} Frachtplätze frei</span></h4>
           <div class="ship" style="--cloth:${i ? '#6d2f9e' : '#a8262a'}">${balloon}
             <div class="hull"><div class="bow"><small>Bug</small>${hooks.join('')}</div><div class="hold"><small>Frachtraum</small><div>${cargo.join('')}</div></div></div>
             <div class="ports"><small>Geschütze</small>${guns.join('')}</div>
           </div></section>
-        <section><div class="quarter">${group('🏘️ Viertel', houses, `Lager: 🌲${P.stock.wood} ⛰️${P.stock.stone}`)}</div>${group('👥 Personal', crew)}${group('📜 Einfluss', tracks)}</section>
+        <section><div class="quarter">${group('🏘️ Viertel', houses)}</div>${group('👥 Personal', crew)}${group('📜 Einfluss', tracks)}</section>
       </div>
       <div class="explain" role="status" hidden></div>
       <button class="x" data-close="1" aria-label="Schließen" title="Schließen">✕</button>

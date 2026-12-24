@@ -197,3 +197,12 @@ dialog.wide { max-width: 860px; }
 .quarter .slot.open .rim, .quarter .slot.locked .rim { fill: transparent; stroke: var(--gold); stroke-dasharray: 4 3; }
 .quarter .slot.locked .rim { stroke: var(--line); }
 @media (max-width: 800px) { .cols { grid-template-columns: 1fr; } }
+/* Lagerbestand */
+.depot { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin: 6px 0; }
+.depot > small { grid-column: 1 / -1; font-size: 12px; font-weight: 700; color: var(--gold); }
+.depot > div { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; column-gap: 6px; padding: 3px 6px; background: #0008; border: 1px solid var(--gold); border-radius: 8px; }
+.depot span { font-size: 20px; }
+.depot b { font-size: 26px; line-height: 1.1; }
+.depot em { width: 100%; text-align: center; font-style: normal; font-size: 11px; color: var(--dim); }
+#rival .depot { display: none; }
+.sheet .depot { max-width: 340px; }
