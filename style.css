@@ -221,3 +221,9 @@ dialog.wide { max-width: 860px; }
   header button { position: relative; }
 }
 @media (max-width: 500px) { header { column-gap: 4px; } header button { padding: 4px 6px; } }
+
+/* Verbrauchte Arbeiter: gestrichelter Rand und ein Schild mit ihrer Tat */
+.token { position: relative; }
+.token.used { border-style: dashed; }
+.token .did { position: absolute; top: calc(100% - 2px); left: 50%; transform: translateX(-50%); white-space: nowrap; font: 700 10px/1.4 var(--serif, Georgia), serif; font-style: normal; padding: 0 6px; border-radius: 8px; background: #16301f; border: 1px solid #4f9e66; color: #b9ffcb; }
+.bar:has(.did) { margin-bottom: 18px; }

@@ -327,11 +327,13 @@
       html += `<div class="choices">${opts.filter((o) => o.ok).map(button).join('')}</div>` +
         (no.length ? `<details><summary>Noch nicht möglich (${no.length})</summary><div class="choices">${no.map(button).join('')}</div></details>` : '');
     }
+    if (!A.workersFor(G, 0, 'ether').length && usable.size)
+      html += '<div class="warn">Kein Arbeiter mehr für den Äther frei: Fliegen, Ernten, Entern und Kämpfen wieder nächste Runde.</div>';
     html += '<div class="bar">';
     P.workers.forEach((w, i) => {
       const val = w.kind === 'hero' ? `Äther ${w.ether}<br>Stadt ${w.city}` : (w.ether ?? w.city);
       const [icon, name] = names[w.kind];
-      html += `<button data-w="${i}" class="token ${i === sel ? 'on' : ''}" ${usable.has(i) ? '' : 'disabled'}><span>${icon}</span><small>${name}</small><b>${val}</b></button>`;
+      html += `<button data-w="${i}" class="token ${i === sel ? 'on' : ''}${w.used ? ' used' : ''}" ${usable.has(i) ? '' : 'disabled'}><span>${icon}</span><small>${name}</small><b>${val}</b>${w.used ? `<em class="did">✓ ${w.did}</em>` : ''}</button>`;
     });
     html += '<button data-pass="1" class="round">Runde passen</button></div>';
     box.innerHTML = html;
@@ -623,7 +625,7 @@
     if (A.isCity(p)) return 'Die Turmstadt';
     const same = (o) => o.q === p.q && o.r === p.r;
     const i = G.islands.find(same);
-    if (i) return `${i.barren ? 'Bauplatz, Widerstand ' + i.resist : i.type === 'wood' ? 'Waldinsel' : 'Felsinsel'}\nEbene: ${A.LEVELS[i.level]}`;
+    if (i) return `${i.barren ? 'Bauplatz, Widerstand ' + i.resist : i.type === 'wood' ? 'Waldinsel' : 'Felsinsel'}\nEbene: ${A.LEVELS[i.level]}${G.over ? '' : '\n' + C.islandHelp(G, i, sel)}`;
     const b = G.beasts.find(same);
     if (b) return `${b.name}, Stärke ${b.power}\nEbene: ${A.LEVELS[b.level]}`;
     const s = G.players.find(same);
@@ -690,7 +692,9 @@
     const tip = $('tip');
     tip.style.display = text ? 'block' : 'none';
     tip.textContent = text;
-    tip.style.left = e.offsetX + 14 + 'px'; tip.style.top = e.offsetY + 14 + 'px';
+    /* am rechten und unteren Rand auf die andere Seite der Maus */
+    const flip = (at, size, max) => Math.max(0, at + 14 + size > max ? at - 14 - size : at + 14) + 'px';
+    tip.style.left = flip(e.offsetX, tip.offsetWidth, cv.clientWidth); tip.style.top = flip(e.offsetY, tip.offsetHeight, cv.clientHeight);
     draw();
   });
   cv.addEventListener('mouseleave', () => { lastMove = null; hideTip(); draw(); });
@@ -770,7 +774,7 @@
 
   const RULES = `<h2>So spielst du</h2>
     <details name="rules" open><summary>Am Zug</summary>
-    <p>Ihr setzt abwechselnd je einen Arbeiter ein. <b>Matrosen</b> handeln im Äther, <b>Angestellte</b> in der Stadt. Dein <b>Anführer</b> arbeitet im Äther; liegt dein Schiff im Hafen, wählst du: Äther oder Stadtaktion.</p></details>
+    <p>Ihr setzt abwechselnd je einen Arbeiter ein. Jeder Arbeiter handelt <b>einmal je Runde</b>, auch Fliegen verbraucht ihn. <b>Matrosen</b> handeln im Äther, <b>Angestellte</b> in der Stadt. Dein <b>Anführer</b> arbeitet im Äther; liegt dein Schiff im Hafen, wählst du: Äther oder Stadtaktion.</p></details>
     <details name="rules"><summary>Fliegen und Ernten</summary>
     <p><b>Fliegen:</b> Wert + 1 Bewegungspunkte, auch ein Ebenenwechsel kostet einen. Die Ebene wählt sich selbst, mit <b>Taste T</b> legst du sie fest; klick auf eine Insel, um auf ihrer Höhe daneben zu landen. <b>Ernten</b> füllt den Frachtraum, die Insel wird kahl. Kahle Inseln kannst du <b>entern</b> und in den Hafen schleppen: Das sind deine Bauplätze. Sie docken als Plattformen am Stadtrand an (Fähnchen: noch frei), dort stehen auch deine Bauten.</p></details>
     <details name="rules"><summary>Bauen</summary>

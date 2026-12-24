@@ -208,7 +208,7 @@
       const [icon, name] = names[w.kind];
       const value = w.kind === 'hero' ? `Äther ${w.ether} · Stadt ${w.city}` : (w.ether ?? w.city);
       const where = w.kind === 'hero' ? `Äther ${w.ether}, Stadt ${w.city}. Im Hafen wählst du: Äther oder Stadtaktion. Draußen arbeitet er nur im Äther.` : w.kind === 'sailor' ? `Arbeitet im Äther mit Wert ${w.ether}.` : `Arbeitet in der Stadt mit Wert ${w.city}.`;
-      return slot(w.used ? 'full used' : 'full', icon, `${name}<em class="val">${value}</em>`, name, `${where} ${w.used ? 'Diese Runde schon eingesetzt.' : 'Noch frei.'} Werkstätten geben allen Arbeitern +1.`);
+      return slot(w.used ? 'full used' : 'full', icon, `${name}<em class="val">${value}</em>`, name, `${where} ${w.used ? `Diese Runde schon eingesetzt (${w.did}).` : 'Noch frei.'} Werkstätten geben allen Arbeitern +1.`);
     });
     const hire = Math.max(2, 6 - 3), maxSailors = 2 + P.houses;
     for (let k = P.sailors.length; k < maxSailors; k++) crew.push(slot(G.built.taverne ? 'open' : 'locked', '⚓', 'Matrose', 'Platz für einen Matrosen',

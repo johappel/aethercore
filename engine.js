@@ -574,8 +574,8 @@
       if (broken) add('repair:' + (own ? 'own' : 'city'), own ? 'Eigenes Viertel reparieren' : 'Öffentliche Gebäude reparieren',
         'je 1 Holz oder Stein', `${Math.max(1, n)} von ${broken} beschädigt${own ? '' : ' · je 1 Fähnchen'}`, [n > 0 ? '' : '1 Holz oder Stein']);
     }
-    G.orders.forEach((o, i) => add('order:' + i, `Liefern: ${o.name}`, `${o.wood} Holz, ${o.stone} Stein`,
-      `${o.fame} Ruf, ${o.gold} Gold, 1 Fähnchen`, lack(P.stock, o)));
+    G.orders.forEach((o, i) => add('order:' + i, `Stadtlieferung: ${o.name}`, `${o.wood} Holz, ${o.stone} Stein`,
+      `offen für alle · ${o.fame} Ruf, ${o.gold} Gold, 1 Fähnchen`, lack(P.stock, o)));
     for (const [id, b] of Object.entries(PUBLIC)) {
       if (G.built[id]) continue;
       add('public:' + id, `${b.name} errichten`, `Lagerhaus: ${b.wood} Holz, ${b.stone} Stein`,
@@ -705,6 +705,9 @@
     if (!hasMove(G, G.current)) nextTurn(G);
   }
 
+  /* Wofür ein Arbeiter in dieser Runde eingesetzt wurde, für die Anzeige */
+  const DID = { fly: 'geflogen', harvest: 'geerntet', board: 'geentert', fight: 'gekämpft', intercept: 'abgefangen', city: 'Stadt' };
+
   /* Eine Aktion ausführen. a = {type, worker, ...} */
   function act(G, a) {
     if (G.over || G.pending) return false;
@@ -721,7 +724,7 @@
     } else if (a.type === 'harvest') {
       const isl = harvestable(G, pi).find((i) => i.q === a.q && i.r === a.r);
       if (!isl || !cargoFree(P)) return false;
-      w.used = true;
+      w.used = true; w.did = DID.harvest;
       P.deeds.harvest++;
       if (isl.level === 2) P.deeds.high++;
       if (isl.level === 0) P.deeds.low++;
@@ -750,7 +753,7 @@
       if (!o || !o.ok) return false;
       doCity(G, pi, a.id, value);
     } else return false;
-    w.used = true;
+    w.used = true; w.did = DID[a.type];
     nextTurn(G);
     return true;
   }

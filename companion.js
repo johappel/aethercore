@@ -73,6 +73,23 @@
     return { chance, strength, win, lose, text: `Chance ${chance} % · ${strength}\nSieg: ${win}\nNiederlage: ${lose}` };
   }
 
+  /* Warum man eine Insel (nicht) entern oder abfangen kann. wi = gewählter Arbeiter, sonst zählt der stärkste freie */
+  function islandHelp(G, isl, wi) {
+    const P = G.players[0], free = A.workersFor(G, 0, 'ether');
+    const value = free.includes(wi) ? P.workers[wi].ether : Math.max(0, ...free.map((i) => P.workers[i].ether));
+    const near = A.dist(isl, P) === 1, out = [];
+    const why = (list) => (list.some(Boolean) ? list.filter(Boolean).join(', ') : 'möglich');
+    const apart = near ? '' : 'Schiff muss direkt daneben liegen';
+    const idle = free.length ? '' : 'kein Äther-Arbeiter mehr frei';
+    if (isl.barren) out.push(`🪝 Entern: ${why([apart, P.towed.length < P.harpoons ? '' : 'keine Harpune frei', idle,
+      !idle && value < isl.resist ? `braucht Wert ${isl.resist}, du hast ${value}` : ''])}`);
+    const t = A.threats(G).find((x) => x.id === isl.id);
+    if (!t) out.push('🛡️ Abfangen: nicht nötig, trifft die Stadt nicht beim nächsten Wind');
+    else out.push(`☄️ Trifft beim nächsten Wind die Stadt (Wucht ${t.force})`, `🛡️ Abfangen: ${why([apart, idle,
+      !idle && value + P.cannons < t.force + 1 ? `braucht Wert + Kanonen ${t.force + 1}, du hast ${value + P.cannons}` : ''])}`);
+    return out.join('\n');
+  }
+
   /* Bis zu drei Wege, die in dieser Runde jetzt schon offenstehen */
   function options(G) {
     const P = G.players[0], out = [];
@@ -148,7 +165,7 @@
 
   const INTRO = 'Ich bin Pixel, dein Lotsenfunke! Unser Ziel: am Ende die meisten Punkte haben und den Rat führen. Dafür zählen Ruf, Wohnhäuser und Einfluss. Fang so an: Flieg zu einer grünen oder blaugrauen Insel auf gleicher Höhe und ernte sie.';
 
-  const api = { place, warning, advice, news, preview, report, moments, INTRO };
+  const api = { place, warning, advice, news, islandHelp, preview, report, moments, INTRO };
   root.AetherCompanion = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -87,6 +87,24 @@ for (const [pay, gold, lore] of [['gold', 3, 2], ['lore', 5, 1]]) {
   assert.deepStrictEqual([me.gold, me.lore], [gold, lore]);
   assert(o.detail.includes(`${Math.abs(A.score(me).total - before)} Punkt`), 'Vorschau ' + o.detail);
 }
+// Verbrauchte Arbeiter merken sich ihre Tat, bis die nächste Runde beginnt
+{
+  const F = A.newGame({ seed: 5 });
+  const t = A.reachable(F, 0, 1)[0];
+  assert(A.act(F, { type: 'fly', worker: 1, q: t.q, r: t.r, level: t.level }));
+  assert.strictEqual(F.players[0].workers[1].did, 'geflogen');
+}
+// Inselhinweis nennt den Grund
+{
+  const F = A.newGame({ seed: 6 }), me = F.players[0], isl = F.islands[0];
+  Object.assign(me, { q: -4, r: 0 });
+  Object.assign(isl, { q: -3, r: 0, barren: true, resist: 4 });
+  assert(C.islandHelp(F, isl, 1).includes('braucht Wert 4, du hast 2'), C.islandHelp(F, isl, 1));
+  isl.resist = 2;
+  assert(C.islandHelp(F, isl, 1).includes('Entern: möglich'));
+  me.workers.forEach((w) => { w.used = true; });
+  assert(C.islandHelp(F, isl, null).includes('kein Äther-Arbeiter'));
+}
 // Anführer: im Hafen Äther oder Stadt, draußen nur Äther
 {
   const F = A.newGame({ seed: 3 });
