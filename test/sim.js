@@ -262,3 +262,22 @@ for (const hero of ids) {
   console.log(hero, 'Vorschau', (chance / N).toFixed(3), 'gespielt', (wins / N).toFixed(3));
 }
 console.log({ ...stats, rounds: stats.rounds / stats.games, score: stats.score / stats.games / 2 });
+
+/* Absturzmeldung: nur beim echten Absturz, nicht bei Schaden im Hafen */
+{
+  const nest = A.EVENTS.findIndex((e) => e.name === 'Verlassenes Schmugglerversteck');
+  const open = (damage, pos, seed) => {
+    const F = A.newGame({ seed }), P = F.players[0];
+    Object.assign(P, pos, { damage });
+    F.pending = { player: 0, islandId: F.islands[0].id, find: null, base: 0, type: 'wood', need: 7, events: [nest] };
+    A.resolve(F, 0, true);
+    return { F, P };
+  };
+  const port = open(0, { q: 2, r: 0 }, 3);
+  assert.strictEqual(port.P.damage, 1);
+  assert.strictEqual(port.F.scene.crashed, false, 'Schaden im Hafen ist kein Absturz');
+  const fall = open(A.HULL - 2, { q: 4, r: 0 }, 3);
+  assert(A.inPort(fall.P), 'in den Hafen geschleppt');
+  assert.strictEqual(fall.F.scene.crashed, true, 'Absturz wird gemeldet');
+  console.log('Absturzmeldung ok');
+}

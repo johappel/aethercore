@@ -391,7 +391,9 @@
       if (spot) { P.q = spot.q; P.r = spot.r; }
       log(G, `💥 Das Schiff von ${P.name} stürzt ab und wird in den Hafen geschleppt.`);
       arrive(G, pi);
+      return true;
     }
+    return false;
   }
 
   /* Im Hafen: entladen, andocken, reparieren. Jeder Schaden kostet 1 Material, je heile Werkstatt ist einer frei.
@@ -701,9 +703,7 @@
     log(G, `🌿 ${P.name} – ${ev.name}: ${summary}`);
     // vor dem Schaden: beim Absturz wäre das Schiff schon fort
     const beast = ev.sequel ? null : lure(G, pd.player, risk && roll < pd.need ? 0.5 : 0.08);
-    const before = P.damage;
-    if (fx.dmg) damage(G, pd.player, fx.dmg);
-    const crashed = P.damage > before && inPort(P);
+    const crashed = !!fx.dmg && damage(G, pd.player, fx.dmg);
     G.scene = { event: pd.events[eventNo], ending: !risk ? 'safe' : roll >= pd.need ? 'win' : 'lose', roll, summary, crashed,
       beast: beast ? { name: beast.name, power: beast.power, fuse: beast.fuse } : null };
     if (fx.next && !crashed) G.pending = { player: pd.player, base: 0, type: pd.type, need: pd.need, find: null,
