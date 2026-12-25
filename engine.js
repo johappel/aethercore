@@ -965,7 +965,7 @@
 
   /* Nach einem Einsatz bleibt man am Zug, solange die andere Seite noch geht */
   function afterAction(G) {
-    if (G.pending || G.over) return;
+    if (G.pending || G.over || G.current === G.manual) return;   // wer manuell spielt, beendet den Zug selbst
     if (workersFor(G, G.current, 'ether').length || workersFor(G, G.current, 'city').length) return;
     nextTurn(G);
   }

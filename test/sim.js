@@ -402,3 +402,17 @@ console.log({ ...stats, rounds: stats.rounds / stats.games, score: stats.score /
   assert.strictEqual(F.current, 0);
   console.log('Paket 2 ok');
 }
+
+/* Manueller Zug: nach beiden Einsätzen bleibt man dran, bis man ihn beendet */
+{
+  const F = A.newGame({ seed: 16 }), me = F.players[0];
+  F.manual = 0;
+  const clerk = me.workers.findIndex((w) => w.kind === 'clerk'), seed = F.seed;
+  assert(A.act(F, { type: 'city', worker: clerk, id: 'work:wood' }));
+  const t = A.reachable(F, 0, 1)[0];
+  assert(A.act(F, { type: 'fly', worker: 1, q: t.q, r: t.r, level: t.level }));
+  assert.deepStrictEqual([F.current, F.seed], [0, seed], 'Zug bleibt offen, Flug und Tagwerk ohne Zufall');
+  assert(A.act(F, { type: 'end' }));
+  assert.strictEqual(F.current, 1);
+  console.log('Manuelles Zugende ok');
+}

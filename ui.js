@@ -13,6 +13,8 @@
   let staged = null, calmWind = false, told = 0, acting = false, blowing = false;           // Stand, der gerade vorgeführt wird
 
   const human = () => !G.over && !G.pending && G.current === 0 && !busy;
+  /* Stände vor den eigenen Einsätzen dieses Zuges, für „Rückgängig“ */
+  let past = [];
 
   /* Zielfelder der gewählten Aktion */
   function marks() {
@@ -342,7 +344,8 @@
         `<div class="choices">${yes.map(button).join('') || '<p class="none">Hier geht gerade nichts.</p>'}</div>` +
         (no.length ? `<details><summary>Noch nicht möglich (${no.length})</summary><div class="choices">${no.map(button).join('')}</div></details>` : '');
     }
-    if (G.done.ether) html += '<div class="warn">Im Äther warst du in diesem Zug. Jetzt noch ein Einsatz in der Stadt, oder beende den Zug.</div>';
+    if (G.done.ether && G.done.city) html += '<div class="warn">Beide Einsätze sind gemacht. Beende den Zug.</div>';
+    else if (G.done.ether) html += '<div class="warn">Im Äther warst du in diesem Zug. Jetzt noch ein Einsatz in der Stadt, oder beende den Zug.</div>';
     else if (G.done.city) html += '<div class="warn">In der Stadt warst du in diesem Zug. Jetzt noch ein Einsatz im Äther, oder beende den Zug.</div>';
     else if (!A.workersFor(G, 0, 'ether').length && usable.size)
       html += '<div class="warn">Kein Arbeiter mehr für den Äther frei: Fliegen, Ernten, Entern und Kämpfen wieder nächste Runde.</div>';
@@ -354,6 +357,7 @@
       html += `<button data-w="${i}" class="token ${i === sel ? 'on' : ''}${w.used && !usable.has(i) ? ' used' : ''}" title="${w.name || name}${skill ? `: ${skill.name}, ${skill.text}` : ''}" ${usable.has(i) ? '' : 'disabled'}><span>${icon}${skill ? skill.icon : ''}</span><small>${w.name || name}</small><b>${val}</b>${w.used ? `<em class="did">${A.again(P, w) ? '↻ noch 1× Äther' : '✓ ' + w.did}</em>` : ''}</button>`;
     });
     if (G.done.ether || G.done.city) html += '<button data-end="1" class="round on">Zug beenden</button>';
+    if (past.length) html += '<button data-undo="1" class="round">↶ Rückgängig</button>';
     html += '<button data-pass="1" class="round">Runde passen</button></div>';
     box.innerHTML = html;
   }
@@ -646,9 +650,24 @@
     if (!human()) return;
     const last = G.log[G.log.length - 1];
     const beast = a.type === 'fight' && G.beasts.find((b) => b.q === a.q && b.r === a.r), hp = beast && beast.hp;
+    const before = { G: JSON.stringify(G), quests: JSON.stringify(quests), news, seenLog, sel };
+    const seed = G.seed;
     if (!A.act(G, a)) return;
+    /* Endgültig wird es mit dem Zugende und mit allem, was den Zufall befragt hat (Kampf, Ernte, neue Karten) */
+    if (a.type === 'pass' || a.type === 'end' || G.seed !== seed) past = [];
+    else past.push(before);
     tipShown = null; goal = null; news = []; seenLog = last; forced = null;
     advance(false, beast && beast.hp < hp ? beast : null);
+  }
+
+  function undo() {
+    if (!human() || !past.length) return;
+    const was = past.pop();
+    G = JSON.parse(was.G); quests = JSON.parse(was.quests);
+    ({ news, seenLog, sel } = was);
+    mode = 'fly'; forced = null; goal = null; tipShown = null; armed = null;
+    told = G.logged || 0; shown = scores(G.players[0]);
+    hideTip(); render();
   }
 
   /* Treffer oder Sieg gegen eine Bestie wird gefeiert, sobald die Kampfanimation gelaufen ist */
@@ -673,6 +692,7 @@
     else if (d.c) return doAct({ type: 'city', worker: sel, id: d.c });
     else if (d.pass) return doAct({ type: 'pass' });
     else if (d.end) return doAct({ type: 'end' });
+    else if (d.undo) return undo();
     render();
   });
 
@@ -860,7 +880,7 @@
 
   const RULES = `<h2>So spielst du</h2>
     <details name="rules" open><summary>Am Zug</summary>
-    <p>Ihr seid abwechselnd am Zug. Ein Zug sind bis zu zwei Einsätze: <b>einer im Äther</b> (Matrose) und <b>einer in der Stadt</b> (Angestellter), in beliebiger Reihenfolge. Der Anführer zählt als der, wo er gerade arbeitet. Du kannst den Zug auch nach einem Einsatz beenden. Jeder Arbeiter handelt <b>einmal je Runde</b>, auch Fliegen verbraucht ihn. <b>Matrosen</b> handeln im Äther, <b>Angestellte</b> in der Stadt. Dein <b>Anführer</b> arbeitet im Äther; liegt dein Schiff im Hafen, wählst du: Äther oder Stadtaktion.</p></details>
+    <p>Ihr seid abwechselnd am Zug. Ein Zug sind bis zu zwei Einsätze: <b>einer im Äther</b> (Matrose) und <b>einer in der Stadt</b> (Angestellter), in beliebiger Reihenfolge. Der Anführer zählt als der, wo er gerade arbeitet. Du beendest den Zug selbst mit <b>Zug beenden</b>, auch schon nach einem Einsatz. Bis dahin nimmt <b>↶ Rückgängig</b> Schritt für Schritt zurück, etwa ein falsches Flugziel. Endgültig ist alles, bei dem der Zufall mitspielt, samt den Schritten davor: Kämpfen, Ernten samt Ereignis, Entern auf offener See, Anheuern, Liefern und das Errichten öffentlicher Gebäude. Jeder Arbeiter handelt <b>einmal je Runde</b>, auch Fliegen verbraucht ihn. <b>Matrosen</b> handeln im Äther, <b>Angestellte</b> in der Stadt. Dein <b>Anführer</b> arbeitet im Äther; liegt dein Schiff im Hafen, wählst du: Äther oder Stadtaktion.</p></details>
     <details name="rules"><summary>Fliegen und Ernten</summary>
     <p><b>Fliegen:</b> Wert + 1 Bewegungspunkte, auch ein Ebenenwechsel kostet einen. Die Ebene wählt sich selbst, mit <b>Taste T</b> legst du sie fest; klick auf eine Insel, um auf ihrer Höhe daneben zu landen. <b>Ernten</b> füllt den Frachtraum, die Insel wird kahl: 2 + halber Arbeiterwert. Ein riskantes Wagnis gelingt ab Würfel 4, ab Arbeiterwert 4 schon ab 3. Im Handelshaus lässt sich der Frachtraum zweimal um 2 Plätze ausbauen (je 3 Gold). Kahle Inseln kannst du <b>entern</b> und in den Hafen schleppen: Das sind deine Bauplätze. Sie docken als Plattformen am Stadtrand an (Fähnchen: noch frei), dort stehen auch deine Bauten.</p></details>
     <details name="rules"><summary>Bauen</summary>
@@ -907,6 +927,7 @@
       const mine = b.dataset.h;
       const others = Object.keys(A.HEROES).filter((h) => h !== mine);
       G = A.newGame({ heroes: [mine, others[Math.floor(Math.random() * others.length)]], looks: [b.dataset.look, Math.random() < 0.5 ? 'f' : 'm'] });
+      G.manual = 0; past = [];
       quests = St.log(); sel = null; mode = 'fly'; forced = null; tipShown = null; goal = null; news = []; seenLog = G.log[0]; told = G.logged || 0; busy = acting = false; staged = null; calmWind = false;
       view.preset('over');
       reported = 0; seenMoments = new Set(); story = [];
