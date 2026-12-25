@@ -186,6 +186,7 @@
     else if (!q) words += '<p class="dim">Hier gibt es gerade nichts mehr zu tun.</p>';
     else {
       words += `<div class="quest"><h3>${q.title}</h3><p>${q.story}</p><div class="dim">Belohnung: ${St.rewardText(q.reward)}</div>`;
+      if (q.need.give?.wood || q.need.give?.stone) words += '<div class="dim">Das Material bleibt hier, es geht nicht ins Stadtlager.</div>';
       if (st === 'offer' && St.full(quests)) {
         words += `<p class="warn">Du hast schon ${St.MAX_OPEN} offene Aufträge. Lege einen ab, sein Fortschritt verfällt dabei.</p>`;
         replies += St.PLACES.filter((x) => x.id in quests.active)
@@ -330,7 +331,7 @@
     return {
       small: `<div class="card town" data-town="1" role="button" tabindex="0" title="Anklicken: große Ansicht"><h3>Stadtausbau</h3>${store}</div>`,
       sheet: `<div class="sheet townsheet"><h2>Stadtausbau</h2>${store}<div class="cols">
-        <div><h4>Ins Stadtlager liefern</h4><div class="dim">Stadtaktion, Reiter „Arbeit“. Fähnchen: du ${G.flags[0]}, ${rival} ${G.flags[1]}. Jedes bringt beim nächsten öffentlichen Bau den Lohn noch einmal.</div>
+        <div><h4>Ins Stadtlager liefern</h4><div class="dim">Stadtaktion, Reiter „Arbeit“. Nur diese Lieferungen füllen das Stadtlager, Aufträge von Personen und Gebäuden nicht. Fähnchen: du ${G.flags[0]}, ${rival} ${G.flags[1]}. Jedes bringt beim nächsten öffentlichen Bau den Lohn noch einmal.</div>
         <table class="private"><tbody>${orders}</tbody></table></div>
         <div><h4>Dein Viertel (dein Preis)</h4><table class="private"><tbody>${rows}</tbody></table></div></div></div>` };
   }
@@ -968,7 +969,7 @@
     <p><b>Fliegen:</b> Wert + 1 Bewegungspunkte, auch ein Ebenenwechsel kostet einen. Die Ebene wählt sich selbst, mit <b>Taste T</b> legst du sie fest; klick auf eine Insel, um auf ihrer Höhe daneben zu landen. <b>Ernten</b> füllt den Frachtraum, die Insel wird kahl: 2 + halber Arbeiterwert. Ein riskantes Wagnis gelingt ab Würfel 4, ab Arbeiterwert 4 schon ab 3. Im Handelshaus lässt sich der Frachtraum zweimal um 2 Plätze ausbauen (je 3 Gold). Kahle Inseln kannst du <b>entern</b> und in den Hafen schleppen: Das sind deine Bauplätze. Sie docken als Plattformen am Stadtrand an (Fähnchen: noch frei), dort stehen auch deine Bauten.</p></details>
     <details name="rules"><summary>Bauen</summary>
     <p><b>Tagwerk</b> (nur Angestellte, Reiter „Arbeit“): Trümmer räumen bringt Holz oder Stein, am Hafen aushelfen bringt Gold, jeweils den halben Wert (aufgerundet). Jedes der beiden geht einmal je Runde.</p>
-    <p>Mit Holz und Stein baust du privat oder <b>lieferst Aufträge</b>. Lieferungen füllen das Stadtlager und bringen ein Fähnchen. Wird ein öffentliches Gebäude errichtet, kassieren Bauherr und alle Fähnchen.</p></details>
+    <p>Mit Holz und Stein baust du privat oder erfüllst <b>Stadtlieferungen</b> (Reiter „Arbeit“). Nur sie füllen das Stadtlager und bringen ein Fähnchen. Was du für Aufträge von Personen oder Gebäuden abgibst, ist verbraucht. Wird ein öffentliches Gebäude errichtet, kassieren Bauherr und alle Fähnchen.</p></details>
     <details name="rules"><summary>Mannschaft und Tausch</summary>
     <p><b>Matrosen:</b> In der Taverne liegen drei zur Auswahl, jede Runde wechselt ein Gesicht. 🗡️ Raufbold: Kampf +1. 🧺 Sammler: Ernte +1. 🍀 Glückspilz: Wagnisse gelingen eine Augenzahl früher. Tavernen-Matrosen haben Wert 2. Die Fähigkeit wirkt nur, wenn dieser Matrose handelt. Je Wohnhaus passt einer mehr an Bord; ist alles besetzt, ersetzt der neue einen alten. Er ist ab der nächsten Runde da.</p>
     <p><b>Fachleute</b> (in der Taverne, je einmal, einmalig bezahlt, ohne eigenen Zug): 🪚 Schreiner und 🧱 Maurer sparen beim Bauen 1 Holz bzw. 1 Stein, 🔭 Wissenschaftler bringt in geraden Runden 1 Wissen, 🎩 Politiker (braucht den Regierungssitz) senkt Einfluss auf 1 Gold.</p>
@@ -976,10 +977,10 @@
     <p>Wer was kann, zeigt die große Charakterkarte: Person unter „Personal“ antippen.</p></details>
     <details name="rules"><summary>Funde und Gebäudeaufträge</summary>
     <p><b>Inselfunde:</b> Manchmal liegt beim Ernten etwas zwischen den Wurzeln. Du nimmst es <b>statt</b> der Ressourcen mit. ${Object.values(A.FINDS).map((f) => `${f.icon} ${f.name}: ${f.text}.`).join(' ')}</p>
-    <p><b>Gebäudeaufträge:</b> Jedes öffentliche Gebäude, das steht, hängt einen Auftrag aus. Erfüllen ist eine Stadtaktion, offen für beide, und bringt Ruf, meist auch eine Stufe Einfluss. Ein neuer folgt in der nächsten Runde.</p></details>
+    <p><b>Gebäudeaufträge:</b> Jedes öffentliche Gebäude, das steht, hängt einen Auftrag aus. Erfüllen ist eine Stadtaktion, offen für beide, und bringt Ruf, meist auch eine Stufe Einfluss. Ein neuer folgt in der nächsten Runde. Das abgegebene Material geht <b>nicht</b> ins Stadtlager.</p></details>
     <details name="rules"><summary>Kamera und Stadt</summary>
     <p><b>Kamera mit Maus:</b> rechte Taste ziehen dreht, Umschalt + Ziehen verschiebt, das Mausrad zoomt. <b>Am Touchscreen:</b> ein Finger dreht und neigt, zwei Finger spreizen oder zusammenziehen zoomt, zwei Finger gemeinsam ziehen verschiebt. Die Ebenen haben Farben: <b style="color:#ff9f43">Unten</b>, <b style="color:#3fe0ff">Mitte</b>, <b style="color:#ff7ad9">Oben</b>.</p>
-    <p><b>Stadt:</b> Klick auf den Turm oder die Felder darum. Die Bewohner stehen vor ihren Gebäuden und haben Geschichten und Aufgaben (angenommene Aufgaben – goldener Ring: läuft, grüner Ring: bereit zum Abgeben). Ansprechen kannst du sie, wenn dein Schiff im Hafen liegt; höchstens 3 Aufträge sind gleichzeitig offen. Die Ansicht „Stadt“ blendet den Ätherraum aus, „Übersicht“ zeigt wieder alles. Annehmen und Zuhören kostet keinen Arbeiter.</p></details>
+    <p><b>Stadt:</b> Klick auf den Turm oder die Felder darum. Die Bewohner stehen vor ihren Gebäuden und haben Geschichten und Aufgaben (angenommene Aufgaben – goldener Ring: läuft, grüner Ring: bereit zum Abgeben). Ansprechen kannst du sie, wenn dein Schiff im Hafen liegt; höchstens 3 Aufträge sind gleichzeitig offen. Die Ansicht „Stadt“ blendet den Ätherraum aus, „Übersicht“ zeigt wieder alles. Annehmen und Zuhören kostet keinen Arbeiter. Was du den Leuten bringst, geht <b>nicht</b> ins Stadtlager.</p></details>
     <details name="rules"><summary>Wind und Einschläge</summary>
     <p>Die Pfeile zeigen, wohin der Wind die Inseln am Rundenende treibt. Rammen sie dein Schiff, gibt es Schaden. In Runde 7 erwacht der Schlundwyrm.</p>
     <p><b>Abfangen:</b> Wer eine Insel zerschießt, die sonst die Stadt träfe, erhält ${A.RESCUE_FAME} Ruf und 1 Fähnchen, auch für das Viertel des Gegners.</p>

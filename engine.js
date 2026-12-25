@@ -810,7 +810,7 @@
       const r = requestOf(G, id);
       if (!r) continue;
       const gain = r.track && P.tracks[r.track] < 3 ? ` · Einfluss ${TRACKS[r.track]} +1` : '';
-      add('request:' + id, `${PUBLIC[id].name}: ${r.name}`, costText(r.cost), `offen für alle · ${r.fame} Ruf${gain}`,
+      add('request:' + id, `${PUBLIC[id].name}: ${r.name}`, costText(r.cost), `offen für alle · ${r.fame} Ruf${gain}${r.cost.wood || r.cost.stone ? ' · nicht ins Stadtlager' : ''}`,
         lack({ ...P.stock, gold: P.gold, lore: P.lore }, r.cost),
         swappable(G, P, { wood: 0, stone: 0, ...r.cost }) && P.gold >= (r.cost.gold || 0) && P.lore >= (r.cost.lore || 0));
     }
