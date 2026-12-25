@@ -468,13 +468,14 @@
     return n > 0 ? G.log.slice(-n) : [];
   }
   /* Was eine Aktion bewirkt hat: erst sie selbst, dann (am Rundenende) Wind, Zusammenstöße, nächster Wind */
-  async function play({ quiet, fallback } = {}) {
-    const lines = unseen(), at = lines.findIndex((l) => l.startsWith('💨'));
+  async function play({ quiet, fallback, hit } = {}) {
+    const game = G, lines = unseen(), at = lines.findIndex((l) => l.startsWith('💨'));
     const own = (at < 0 ? lines : lines.slice(0, at)).filter((l) => !l.startsWith('—'));
     if (at >= 0) { staged = G.preWind; calmWind = true; }
     render();
     const text = quiet ? '' : own.join('\n') || fallback;
     if (text && !(await say(text))) return false;
+    if (hit) { await cheer(hit); if (game !== G) return false; }   // erst jubeln, dann verteilen
     if (!(await tally())) return false;
     if (at < 0) return true;
     if (!(await say(lines[at], () => { staged = null; blowing = true; render(); blowing = false; }, 6200))) return false;
@@ -601,9 +602,7 @@
   async function advance(quiet, hit) {
     const game = G;
     busy = true;
-    if (!(await play({ quiet }))) return;
-    if (hit) await cheer(hit);
-    if (game !== G) return;
+    if (!(await play({ quiet, hit }))) return;
     const rival = A.heroOf(G.players[1]).name;
     let waited = false;
     while (!G.over && !(G.pending && G.pending.player === 0) && G.current !== 0) {
@@ -670,7 +669,7 @@
     hideTip(); render();
   }
 
-  /* Treffer oder Sieg gegen eine Bestie wird gefeiert, sobald die Kampfanimation gelaufen ist */
+  /* Treffer oder Sieg gegen eine Bestie wird gefeiert, nach der Kampfmeldung und bevor die Beute gezählt wird */
   async function cheer(b) {
     const won = !G.beasts.includes(b);
     Snd.play('victory');
