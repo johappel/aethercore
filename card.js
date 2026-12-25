@@ -223,7 +223,7 @@
         : `Kann: fliegen, ernten, entern, kämpfen, abfangen${w.kind === 'hero' ? ', im Hafen auch Stadtaktionen' : ''}.`;
       const extra = w.kind === 'hero' ? h.text : skill ? `${skill.icon} ${skill.name}: ${skill.text}.` : w.kind === 'sailor' ? 'Ohne besondere Fähigkeit.' : '';
       return slot(w.used && !A.again(P, w) ? 'full used' : 'full', skill ? icon + skill.icon : icon, `${name}<em class="val">${value}</em>`, w.kind === 'sailor' ? `${name}, Matrose` : name,
-        `${where} ${can} ${extra} ${A.again(P, w) ? `Schon eingesetzt (${w.did}), darf diese Runde noch einmal in den Äther.` : w.used ? `Diese Runde schon eingesetzt (${w.did}).` : 'Noch frei.'} ${fightNote(w)}Werkstätten geben +1, nur nicht im Kampf und beim Abfangen.`);
+        `${where} ${can} ${extra} ${A.again(P, w) ? `Schon eingesetzt (${w.did}), hat diese Runde noch einen Einsatz.` : w.used ? `Diese Runde schon eingesetzt (${w.did}).` : 'Noch frei.'} ${fightNote(w)}Werkstätten geben +1, nur nicht im Kampf und beim Abfangen.`);
     });
     for (const id of P.staff) { const s = A.STAFF[id]; crew.push(slot('full', s.icon, s.name, s.name, `Fachkraft: ${s.text}. Wirkt von selbst, braucht keinen Zug.`)); }
     const hire = Math.max(2, 6 - 3), maxSailors = 2 + P.houses;
@@ -256,7 +256,7 @@
 
     /* Einfluss */
     const me = G.players.indexOf(P), points = A.score(G, me).parts, rival = G.players[1 - me];
-    const factor = { militaer: ['⚔️', ` Stadtgeschütz: ${A.gunLeft(G, P)} Ladung.`], wirtschaft: ['💰', ` Ab Stufe ${A.ECONOMY_FROM} 1 Gold je Runde.`], forschung: ['🔬', ` Ätherschild (braucht ein Labor): ${A.shieldLeft(P)} Ladung.${P.tracks.forschung >= 3 ? A.secondWind(P) ? ' Anführer darf je Wind zweimal in den Äther.' : ' Zweiter Äthereinsatz ruht, bis ein Labor heil ist.' : ' Ab Stufe 3 darf der Anführer zweimal in den Äther.'}`] };
+    const factor = { militaer: ['⚔️', ` Stadtgeschütz (braucht eine Werkstatt): ${A.gunLeft(G, P)} Ladung.`], wirtschaft: ['💰', ` Ab Stufe ${A.ECONOMY_FROM} 1 Gold je Runde (braucht ein Wohnhaus).`], forschung: ['🔬', ` Ätherschild (braucht ein Labor): ${A.shieldLeft(P)} Ladung.${P.tracks.forschung >= 3 ? A.secondWind(P) ? ' Anführer hat je Wind zwei Einsätze.' : ' Zweiter Einsatz ruht, bis ein Labor heil ist.' : ' Ab Stufe 3 hat der Anführer zwei Einsätze je Wind.'}`] };
     const tracks = Object.entries(A.TRACKS).map(([id, name]) => {
       const n = P.tracks[id], [icon, now] = factor[id];
       return slot(n ? 'full' : G.built.rat ? 'open' : 'locked', icon, `${name}<em class="pips">${[0, 1, 2].map((k) => `<b class="${k < n ? 'on' : ''}"></b>`).join('')}</em><em class="val">${points[name]} P.</em>`, `Einfluss: ${name}`,

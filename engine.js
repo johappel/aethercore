@@ -313,10 +313,10 @@
   const works = (G, id) => !!G.built[id] && !G.broken[id];
   const forceOf = (G, isl) => (G.round < 4 || isl.resist <= 2 ? 1 : isl.resist === 3 ? 2 : 3);
 
-  /* Ätherschild (heiles Labor, ab Forschung 2 doppelt) und Stadtgeschütz (Militärstufe, braucht den Regierungssitz):
+  /* Ätherschild (heiles Labor, ab Forschung 2 doppelt) und Stadtgeschütz (Militärstufe, braucht Regierungssitz und heile Werkstatt):
      Ladungen, die sich mit jedem Wind erneuern */
   const shieldLeft = (P) => Math.max(0, (intact(P, 'labor') > 0 ? (P.tracks.forschung >= 2 ? 2 : 1) : 0) - P.used.shield);
-  const gunLeft = (G, P) => (works(G, 'rat') ? Math.max(0, P.tracks.militaer - P.used.gun) : 0);
+  const gunLeft = (G, P) => (works(G, 'rat') && intact(P, 'werk') > 0 ? Math.max(0, P.tracks.militaer - P.used.gun) : 0);
 
   /* Wie viel Wucht nach Geschütz und Schild übrig bleibt */
   function defend(G, owner, force) {
@@ -386,7 +386,7 @@
     P.worked = {};                       // Tagwerk geht je Runde wieder
   }
 
-  /* Forschung 3 mit heilem Labor: der Anführer darf je Wind ein zweites Mal in den Äther */
+  /* Forschung 3 mit heilem Labor: der Anführer hat je Wind zwei Einsätze, Äther oder Stadt */
   const secondWind = (P) => P.tracks.forschung >= 3 && intact(P, 'labor') > 0;
   const again = (P, w) => w.kind === 'hero' && w.used && !w.twice && secondWind(P);
   function use(w, did) { if (w.used) w.twice = true; w.used = true; w.did = did; }
@@ -395,7 +395,7 @@
   function freeWorkers(G, pi, zone) {
     const P = G.players[pi];
     return P.workers.map((w, i) => ({ w, i })).filter(({ w }) => {
-      if (w[zone] === undefined || (w.used && !(zone === 'ether' && again(P, w)))) return false;
+      if (w[zone] === undefined || (w.used && !again(P, w))) return false;
       if (w.kind === 'hero') return zone !== 'city' || inPort(P);   // im Hafen wählt er: Stadt oder Äther
       return true;
     }).map(({ i }) => i);
@@ -898,7 +898,7 @@
         const missing = [pay === 'siegel' ? '' : house('rat'), ...lack(P, price), P.tracks[id] < 3 ? '' : 'nicht möglich: höchste Stufe erreicht'];
         const gain = missing.some(Boolean) ? '' : ` · ${swingText(trackSwing(G, pi, id))}`;
         add(`track:${id}:${pay}`, `Einfluss: ${name} mit ${label}`, label,
-          `Stufe ${P.tracks[id]} → ${P.tracks[id] + 1}${gain}${id === 'militaer' ? ' · Stadtgeschütz +1' : id === 'forschung' ? ' · ab Stufe 2 doppelter Ätherschild, ab Stufe 3 Anführer zweimal in den Äther' : ` · ab Stufe ${ECONOMY_FROM} +1 Gold je Runde`}`,
+          `Stufe ${P.tracks[id]} → ${P.tracks[id] + 1}${gain}${id === 'militaer' ? ' · Stadtgeschütz +1 (braucht eine Werkstatt)' : id === 'forschung' ? ' · ab Stufe 2 doppelter Ätherschild, ab Stufe 3 Anführer mit zwei Einsätzen je Wind' : ` · ab Stufe ${ECONOMY_FROM} +1 Gold je Runde (braucht ein Wohnhaus)`}`,
           missing);
       }
     return out;
@@ -1025,7 +1025,7 @@
     applyWind(G);
     G.wind = drawWind(G);
     G.players.forEach((P, i) => {
-      P.gold += intact(P, 'labor') + (P.tracks.wirtschaft >= ECONOMY_FROM ? 1 : 0);
+      P.gold += intact(P, 'labor') + (P.tracks.wirtschaft >= ECONOMY_FROM && intact(P, 'haus') > 0 ? 1 : 0);
       if (G.round % 2 === 0 && P.staff.includes('gelehrte')) P.lore++;
       arrive(G, i); refreshWorkers(P);
     });

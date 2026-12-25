@@ -113,10 +113,10 @@ for (const [pay, gold, lore] of [['gold', 3, 2], ['lore', 5, 1]]) {
   other.tracks.wirtschaft = 1;
   assert.deepStrictEqual(points(), [3, 3]);
   assert.deepStrictEqual(A.trackSwing(F, 0, 'wirtschaft'), { own: 3, rival: -3 });
-  me.tracks.wirtschaft = 2;
+  me.tracks.wirtschaft = 2; me.houses = 1;
   const gold = [me.gold, other.gold], round = F.round;
   while (F.round === round && !F.over) assert(A.act(F, { type: 'pass' }));
-  assert.strictEqual((me.gold - gold[0]) - (other.gold - gold[1]), 1, 'Wirtschaft ab Stufe 2 bringt Gold');
+  assert.strictEqual((me.gold - gold[0]) - (other.gold - gold[1]), 1, 'Wirtschaft ab Stufe 2 mit Wohnhaus bringt Gold');
   console.log('Paket 3 ok');
 }
 // Verbrauchte Arbeiter merken sich ihre Tat, bis die nächste Runde beginnt
@@ -176,7 +176,7 @@ assert.strictEqual(A.newGame({ seed: 1 }).beasts.length, 0, 'erste Runde friedli
   Object.assign(F.players[0], { q: -4, r: 0 });
   assert(A.workersFor(F, 0, 'ether').includes(0) && !A.workersFor(F, 0, 'city').includes(0), 'Anführer draußen');
 }
-// Forschung 3 mit heilem Labor: ein zweiter Äthereinsatz für den Anführer, keine zweite Stadtaktion
+// Forschung 3 mit heilem Labor: ein zweiter Einsatz für den Anführer, Äther oder Stadt
 {
   const F = A.newGame({ seed: 3 }), me = F.players[0], hero = me.workers[0];
   const free = (zone) => { F.current = 0; F.done = {}; return A.workersFor(F, 0, zone).includes(0); };
@@ -184,7 +184,7 @@ assert.strictEqual(A.newGame({ seed: 1 }).beasts.length, 0, 'erste Runde friedli
   me.tracks.forschung = 3;
   assert(!free('ether'), 'ohne Labor kein zweiter Einsatz');
   me.labs = 1;
-  assert(free('ether') && !free('city'), 'zweiter Einsatz nur im Äther');
+  assert(free('ether') && free('city'), 'zweiter Einsatz im Äther oder in der Stadt');
   me.broken.labor = 1;
   assert(!free('ether'), 'beschädigtes Labor');
   me.broken.labor = 0;
@@ -192,6 +192,17 @@ assert.strictEqual(A.newGame({ seed: 1 }).beasts.length, 0, 'erste Runde friedli
   F.current = 0; F.done = {};
   assert(A.act(F, { type: 'fly', worker: 0, q: t.q, r: t.r, level: t.level }));
   assert(!free('ether'), 'nur einmal je Wind');
+}
+// Stadtgeschütz braucht eine heile Werkstatt, Wirtschaftsgold ein heiles Wohnhaus
+{
+  const F = A.newGame({ seed: 3 }), me = F.players[0];
+  F.built.rat = 1;
+  me.tracks.militaer = 2;
+  assert.strictEqual(A.gunLeft(F, me), 0, 'ohne Werkstatt kein Geschütz');
+  me.works = 1;
+  assert.strictEqual(A.gunLeft(F, me), 2);
+  me.broken.werk = 1;
+  assert.strictEqual(A.gunLeft(F, me), 0, 'beschädigte Werkstatt');
 }
 // Mannschaft: anheuern, ersetzen, Fähigkeiten, Fachleute und Tausch
 {
