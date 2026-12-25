@@ -24,6 +24,9 @@
     return { x: c.x + ux * 0.62 - uz * 0.3, y: 0.37, z: c.z + uz * 0.62 + ux * 0.3, turn: Math.atan2(ux, uz) };
   }
 
+  /* Am Touchscreen näher heran, damit die Felder unter den Finger passen; herauszoomen geht mit zwei Fingern */
+  if (window.matchMedia('(pointer: coarse)').matches) for (const p of [PRESETS.over, PRESETS.top]) p.dist *= 0.82;
+
   function create(cv) {
     const top = cv.getContext('2d');
     let ctx = top;                                          // Zeichenziel der Hilfsfunktionen
@@ -488,7 +491,7 @@
       if (!drag || drag.id !== e.pointerId) return;
       const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
       drag.x = e.clientX; drag.y = e.clientY;
-      if (!moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 9) return;
+      if (!moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < (e.pointerType === 'touch' ? 16 : 9)) return;   // ein Finger wackelt mehr als eine Maus
       moved = true;                      // verzogener Linksklick: kein Flug
       if (!drag.turn) return;
       goal = null;

@@ -196,3 +196,34 @@ dialog.rules details p { margin: 6px 0; }
   dialog.report button, dialog.rules button { margin-top: 8px; }
   dialog.rules summary { padding: 4px 0; }
 }
+
+/* Tablet quer: Die Charakterkarte nutzt die Breite, dann muss sie weniger verkleinert werden */
+@media (max-height: 800px) and (min-width: 900px) { dialog.wide { max-width: 1200px; width: 96%; } }
+/* Niedrige Fenster: Ansichten und Ebenen als flache Raster, damit keine Ebene abgeschnitten wird */
+#camera > * { flex-shrink: 0; }
+@media (max-height: 800px) {
+  #camera { width: 196px; gap: 4px; padding: 5px; }
+  #camera .views { grid-template-columns: repeat(4, 1fr); gap: 3px; }
+  #camera .views button { height: 36px; }
+  #camera .views small { display: none; }
+  #camera .levels { display: grid; grid-template-columns: 1fr 1fr; }
+  #camera .levels button { gap: 4px; padding: 5px; font-size: 12px; white-space: nowrap; }
+  #camera .levels i { width: 14px; }
+}
+/* Tablet quer: Die Kopfzeile bleibt einzeilig, sonst fehlt die Höhe unten */
+@media (max-width: 1100px) { header { column-gap: 4px; } header button { padding: 4px 6px; } h1 { font-size: 24px; } .emblem { width: 40px; height: 40px; } header > #wind { padding: 3px 8px; } header > #round { padding: 5px 8px; } }
+/* Viele Arbeiter: Die Leiste bleibt immer ganz sichtbar, scrollen müssen notfalls die Stadtaktionen darüber */
+#actions { display: flex; flex-direction: column; }
+#actions > * { flex-shrink: 0; }
+#actions > .choices, #actions > details { flex-shrink: 1; min-height: 48px; overflow-y: auto; }
+.bar:has(.did) { row-gap: 18px; }
+@media (max-height: 800px) { .bar { gap: 6px; } .token { width: 58px; height: 58px; } .token span { font-size: 18px; } .token small { font-size: 10px; } .token b { font-size: 11px; } .token b:has(br) { font-size: 9px; } }
+/* Sehr niedrig: Das Ebenen-Panel behält seine Höhe, unten geben die Stadtaktionen nach */
+@media (max-height: 600px) and (min-width: 901px) {
+  #middle { min-height: 142px; }
+  #turn { align-self: stretch; justify-content: flex-end; min-height: 0; }
+  #actions { flex: 0 1 auto; min-height: 0; }
+  #actions > .choices, #actions > details { min-height: 40px; }
+  .token { width: 52px; height: 52px; }
+  .token span { font-size: 15px; }
+}

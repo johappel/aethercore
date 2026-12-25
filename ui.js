@@ -64,7 +64,7 @@
 
   /* Pixel wohnt am unteren Fensterrand: eingeklappt schaut nur der Kopf heraus.
      Warnungen öffnen ihn nicht, sondern stellen ein Alarmzeichen neben ihn. */
-  let pixelOpen = localStorage.getItem('aether.pixel') !== '0';
+  let pixelOpen = (localStorage.getItem('aether.pixel') ?? (matchMedia('(pointer: coarse)').matches ? '0' : '1')) !== '0';
   let pixelSeen = '';                                      // zuletzt gelesene Warnung
   const PIXEL_HEAD = `<svg viewBox="0 0 80 62" aria-hidden="true">
     <path class="flame" d="M40 2c7 6 8 11 3 16h-7c-5-5-2-8 1-9 0 3 1 4 3 4 2-3 2-7 0-11z" fill="#7ff3ff"/>
@@ -111,8 +111,7 @@
   /* Große Charakterkarte; jeder Platz erklärt sich in einer Sprechblase: beim Überfahren kurz, beim Antippen fest */
   function openCard(i) {
     const card = Card.sheet(G, i);
-    modal(card.html, (b) => { if (b.dataset.close) dlg.close(); });
-    dlg.className = 'wide';
+    modal(card.html, (b) => { if (b.dataset.close) dlg.close(); }, 'wide');
     const sheet = dlg.querySelector('.sheet'), pop = sheet.querySelector('.explain');
     let pinned = null;
     const show = (slot) => {
@@ -121,15 +120,18 @@
       if (!slot) return;
       pop.innerHTML = card.explain(+slot.dataset.info);
       /* unter den Platz, sonst darüber, sonst daneben; nie über die Karte hinaus, damit nichts scrollt */
-      const s = sheet.getBoundingClientRect(), r = slot.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+      /* gemessen wird am Bildschirm, gesetzt in den Maßen der Karte: ein verkleinerter Dialog weicht davon ab */
+      const box = sheet.getBoundingClientRect(), z = box.width / sheet.offsetWidth;
+      const local = (b) => ({ left: (b.left - box.left) / z, right: (b.right - box.left) / z, top: (b.top - box.top) / z, bottom: (b.bottom - box.top) / z, width: b.width / z, height: b.height / z });
+      const s = local(box), r = local(slot.getBoundingClientRect()), w = pop.offsetWidth, h = pop.offsetHeight;
       const clamp = (v, max) => Math.max(0, Math.min(max, v));
-      const below = r.bottom - s.top + 10, above = r.top - s.top - h - 10;
-      let x = clamp(r.left - s.left + r.width / 2 - w / 2, s.width - w), y = below;
+      const below = r.bottom + 10, above = r.top - h - 10;
+      let x = clamp(r.left + r.width / 2 - w / 2, s.width - w), y = below;
       if (below + h > s.height) y = above;
       if (y < 0) {
-        const right = r.right - s.left + 12;
-        x = right + w <= s.width ? right : clamp(r.left - s.left - w - 12, s.width - w);
-        y = clamp(r.top - s.top + r.height / 2 - h / 2, s.height - h);
+        const right = r.right + 12;
+        x = right + w <= s.width ? right : clamp(r.left - w - 12, s.width - w);
+        y = clamp(r.top + r.height / 2 - h / 2, s.height - h);
       }
       pop.style.left = `${x}px`;
       pop.style.top = `${y}px`;
@@ -501,8 +503,21 @@
     dlg.style.removeProperty('--who');
     dlg.onclick = (e) => { const b = e.target.closest('button'); if (b) onClick(b); };
     if (!dlg.open) dlg.showModal();
+    fit();
     dlg.scrollTop = 0;                                     // lange Seiten beginnen oben
   }
+
+  /* Niedrige Bildschirme (Tablet quer): ein zu hoher Dialog wird verkleinert, bis er passt.
+     Unter 65 % wird die Schrift unlesbar, dann wird doch gescrollt. */
+  function fit() {
+    dlg.style.zoom = dlg.style.maxHeight = '';
+    if (dlg.scrollHeight <= dlg.clientHeight + 1) return;
+    const room = window.innerHeight * 0.96, need = dlg.scrollHeight + dlg.offsetHeight - dlg.clientHeight;
+    const zoom = Math.max(0.65, Math.min(1, room / need));
+    dlg.style.zoom = zoom;
+    dlg.style.maxHeight = `${room / zoom + 2}px`;          // Längen im Dialog werden mitskaliert
+  }
+  window.addEventListener('resize', () => { if (dlg.open) fit(); });
 
   /* Was eine Wahl bringt: Ernte samt Zu- oder Abschlag (begrenzt durch den Frachtraum), dann die Extras */
   function outcome(pd, fx) {
@@ -689,7 +704,8 @@
   // Nur Zielfelder zählen: getroffen wird der angehobene Punkt oder, bei sichtbarem Gitter, das Bodenfeld
   function markAt(e) {
     const m = mouse(e);
-    let p = null, bd = 0.9;
+    /* der Finger trifft ungenauer: am Touchscreen zählt das nächste Ziel im Umkreis von 40 Pixeln */
+    let p = null, bd = touch ? Math.max(0.9, 40 / view.screen(G.players[0], G.players[0].level).s) : 0.9;
     for (const t of marks()) {
       // Beim Fliegen zielt man auf die eigene Flughöhe, egal auf welcher Ebene man dann landet
       const d = Math.min(near(m, view.screen(t, mode === 'fly' ? G.players[0].level : t.level)), ground ? near(m, view.screen(t)) + 0.05 : Infinity);
@@ -750,12 +766,25 @@
     if (lastMove) cv.dispatchEvent(new MouseEvent('mousemove', lastMove));
     else draw();
   });
+  let touch = false, armed = null;
+  cv.addEventListener('pointerdown', (e) => { touch = e.pointerType === 'touch'; });
   cv.addEventListener('click', (e) => {
     if (view.wasDrag() || !G) return;
     const spot = cityOver(e);
     if (spot) { hideTip(); return openCity(spot); }
     if (view.town() || !human() || sel === null) return;
     const { p } = markAt(e);
+    /* Am Touchscreen erst wählen, dann bestätigen: ein Fehlgriff kostet sonst den Zug */
+    const key = p && `${mode},${sel},${p.q},${p.r}`, confirmed = !touch || key === armed;
+    armed = key;
+    if (p && !confirmed) {
+      hover = p; draw();
+      const tip = $('tip');
+      if (tip.style.display !== 'block') { tip.style.display = 'block'; tip.textContent = ''; tip.style.left = `${e.offsetX + 14}px`; tip.style.top = `${e.offsetY + 14}px`; }
+      tip.textContent = `${tip.textContent.split('\n👆')[0]}\n👆 Nochmal antippen zum Bestätigen`;
+      return;
+    }
+    armed = null;
     if (p) { hideTip(); doAct({ type: mode, worker: sel, q: p.q, r: p.r, level: p.level }); }
   });
 
