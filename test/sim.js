@@ -233,6 +233,31 @@ assert.strictEqual(A.newGame({ seed: 1 }).beasts.length, 0, 'erste Runde friedli
   assert(city('swap:wood'));
   assert.deepStrictEqual(me.stock, { wood: 2, stone: 1 });
 }
+// Anheuern: im Hafen sofort an Bord, draußen erst beim Einlaufen; Enterspezialist
+{
+  const F = A.newGame({ seed: 13 }), me = F.players[0];
+  F.built.taverne = 1; me.gold = 40; me.houses = 2;
+  const hire = () => {
+    me.workers.forEach((w) => { w.used = false; }); F.current = 0; F.done = {};
+    assert(A.act(F, { type: 'city', worker: A.workersFor(F, 0, 'city').pop(), id: 'hire:0' }));
+    return me.workers.filter((w) => w.kind === 'sailor').length;
+  };
+  assert.strictEqual(hire(), 3, 'im Hafen sofort an Bord');
+  assert(A.workersFor(F, 0, 'ether').includes(me.workers.length - 1), 'kann sofort handeln');
+  Object.assign(me, { q: -3, r: 0 });
+  assert.strictEqual(hire(), 3, 'draußen wartet er');
+  Object.assign(me, { q: -2, r: 0 });
+  const round = F.round;
+  while (F.round === round) A.act(F, { type: 'pass' });
+  assert.strictEqual(me.workers.filter((w) => w.kind === 'sailor').length, 4, 'eingestiegen');
+
+  Object.assign(F.islands[0], { q: -3, r: 0, barren: true, resist: 4 });
+  Object.assign(me, { q: -2, r: 0, towed: [] });
+  me.workers.push({ kind: 'sailor', ether: 2, used: false }, { kind: 'sailor', ether: 2, skill: 'entern', used: false });
+  const can = (w) => A.boardable(F, 0, w).some((i) => i.id === F.islands[0].id);
+  assert.deepStrictEqual([can(me.workers.length - 2), can(me.workers.length - 1)], [false, true], 'Enterspezialist +2');
+  console.log('Anheuern ok');
+}
 // Inselfunde: statt Ernte mitnehmen, wirken lassen, verbrauchen
 {
   const F = A.newGame({ seed: 12 }), me = F.players[0];

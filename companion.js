@@ -99,8 +99,9 @@
     const why = (list) => (list.some(Boolean) ? list.filter(Boolean).join(', ') : 'möglich');
     const apart = near ? '' : 'Schiff muss direkt daneben liegen';
     const idle = free.length ? '' : G.done.ether ? 'in diesem Zug warst du schon im Äther' : 'kein Äther-Arbeiter mehr frei';
+    const reach = Math.max(0, ...(free.includes(wi) ? [wi] : free).map((i) => A.boardValue(P.workers[i])));
     if (isl.barren) out.push(`🪝 Entern: ${why([apart, P.towed.length < P.harpoons ? '' : 'keine Harpune frei', idle,
-      !idle && value < isl.resist ? `braucht Wert ${isl.resist}, du hast ${value}` : ''])}`);
+      !idle && reach < isl.resist ? `braucht Wert ${isl.resist}, du hast ${reach}` : ''])}`);
     const t = A.threats(G).find((x) => x.id === isl.id);
     if (!t) out.push('🛡️ Abfangen: nicht nötig, trifft die Stadt nicht beim nächsten Wind');
     else out.push(`☄️ Trifft beim nächsten Wind die Stadt (Wucht ${t.force})`, `🛡️ Abfangen: ${why([apart, idle,

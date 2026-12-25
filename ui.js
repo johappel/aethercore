@@ -426,7 +426,7 @@
     const both = A.workersFor(G, 0, 'city').includes(sel) ? 'Im Hafen hat dein Anführer die Wahl: Äther oder Stadtaktion. ' : '';
     return both + { fly: `Zielebene: ${forced === null ? 'automatisch' : A.LEVELS[forced]} (Taste T). Klick auf Feld, Insel oder Bestie.`,
       harvest: 'Ernten: bewachsene Insel direkt neben dir auf derselben Ebene.',
-      board: 'Entern: kahle Insel neben dir, Arbeiterwert mindestens so hoch wie ihr Widerstand ⬡.',
+      board: 'Entern: kahle Insel neben dir, Arbeiterwert mindestens so hoch wie ihr Widerstand ⬡ (Enterspezialist +2).',
       fight: 'Kämpfen: Bestie oder Rivalenschiff auf einem Nachbarfeld.',
       intercept: 'Abfangen: eine Insel neben dir zerschießen, die sonst beim nächsten Wind die Stadt trifft. Bringt ' + A.RESCUE_FAME + ' Ruf und 1 Fähnchen.' }[mode];
   }
@@ -976,7 +976,7 @@
     <p><b>Tagwerk</b> (nur Angestellte, Reiter „Arbeit“): Trümmer räumen bringt Holz oder Stein, am Hafen aushelfen bringt Gold, jeweils den halben Wert (aufgerundet). Jedes der beiden geht einmal je Runde.</p>
     <p>Mit Holz und Stein baust du privat oder erfüllst <b>Stadtlieferungen</b> (Reiter „Arbeit“). Nur sie füllen das Stadtlager und bringen ein Fähnchen. Was du für Aufträge von Personen oder Gebäuden abgibst, ist verbraucht. Wird ein öffentliches Gebäude errichtet, kassieren Bauherr und alle Fähnchen.</p></details>
     <details name="rules"><summary>Mannschaft und Tausch</summary>
-    <p><b>Matrosen:</b> In der Taverne liegen drei zur Auswahl, jede Runde wechselt ein Gesicht. 🗡️ Raufbold: Kampf +1. 🧺 Sammler: Ernte +1. 🍀 Glückspilz: Wagnisse gelingen eine Augenzahl früher. Tavernen-Matrosen haben Wert 2. Die Fähigkeit wirkt nur, wenn dieser Matrose handelt. Je Wohnhaus passt einer mehr an Bord; ist alles besetzt, ersetzt der neue einen alten. Er ist ab der nächsten Runde da.</p>
+    <p><b>Matrosen:</b> In der Taverne liegen drei zur Auswahl, jede Runde wechselt ein Gesicht. 🗡️ Raufbold: Kampf +1. 🧺 Sammler: Ernte +1. 🍀 Glückspilz: Wagnisse gelingen eine Augenzahl früher. Tavernen-Matrosen haben Wert 2. 🪝 Enterspezialist: überwindet beim Entern 2 Widerstand mehr. Die Fähigkeit wirkt nur, wenn dieser Matrose handelt. Je Wohnhaus passt einer mehr an Bord; ist alles besetzt, ersetzt der neue einen alten. Der neue geht im Hafen an Bord und kann sofort handeln; liegt dein Schiff draußen, wartet er, bis du einläufst. Ersetzt er jemanden, der in dieser Runde schon dran war, ist er erst nächste Runde wieder frei.</p>
     <p><b>Fachleute</b> (in der Taverne, je einmal, einmalig bezahlt, ohne eigenen Zug): 🪚 Schreiner und 🧱 Maurer sparen beim Bauen 1 Holz bzw. 1 Stein, 🔭 Wissenschaftler bringt in geraden Runden 1 Wissen, 🎩 Politiker (braucht den Regierungssitz) senkt Einfluss auf 1 Gold.</p>
     <p><b>Tausch:</b> Im Handelshaus 2 Holz gegen 1 Stein oder umgekehrt, als Stadtaktion.</p>
     <p>Wer was kann, zeigt die große Charakterkarte: Person unter „Personal“ antippen.</p></details>

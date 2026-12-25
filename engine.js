@@ -97,6 +97,7 @@
     kampf: { icon: '🗡️', name: 'Raufbold', text: 'Kampf +1' },
     ernte: { icon: '🧺', name: 'Sammler', text: 'Ernte +1' },
     glueck: { icon: '🍀', name: 'Glückspilz', text: 'Wagnisse beim Ernten gelingen eine Augenzahl früher' },
+    entern: { icon: '🪝', name: 'Enterspezialist', text: 'Entern: +2 gegen Widerstand' },
   };
   const SAILOR_NAMES = ['Brakka', 'Juno', 'Milo', 'Sefa', 'Orrin', 'Tilda', 'Kuno', 'Riva', 'Fenn', 'Alba', 'Dorn', 'Nika'];
   /* Fachleute wirken dauerhaft, brauchen keinen Zug und sind je einmal anstellbar */
@@ -377,10 +378,22 @@
     return { broken, n: Math.min(broken, 1 + intact(P, 'werk'), P.stock.wood + P.stock.stone) };
   }
 
+  const sailorWorker = (P, s) => ({ kind: 'sailor', name: s.name, skill: s.skill, ether: s.v + intact(P, 'werk'), fight: s.v, used: !!s.tired });
+
+  /* Angeheuerte steigen im Hafen ein und können sofort handeln */
+  function embark(G, P) {
+    if (!inPort(P)) return;
+    for (const s of P.sailors.filter((x) => x.waiting)) {
+      delete s.waiting;
+      P.workers.push(sailorWorker(P, s));
+      log(G, `⚓ ${s.name} geht bei ${P.name} an Bord.`);
+    }
+  }
+
   function refreshWorkers(P) {
     const h = HEROES[P.hero];
     P.workers = [{ kind: 'hero', city: h.city + intact(P, 'werk'), ether: h.ether + intact(P, 'werk'), fight: h.ether, used: false }];
-    P.sailors.forEach((s) => P.workers.push({ kind: 'sailor', name: s.name, skill: s.skill, ether: s.v + intact(P, 'werk'), fight: s.v, used: false }));
+    P.sailors.forEach((s) => { delete s.tired; if (!s.waiting) P.workers.push(sailorWorker(P, s)); });
     P.clerks.forEach((v) => P.workers.push({ kind: 'clerk', city: v + intact(P, 'werk'), used: false }));
     P.passed = false;
     P.worked = {};                       // Tagwerk geht je Runde wieder
@@ -449,6 +462,7 @@
     P.stock.wood += P.cargo.wood; P.stock.stone += P.cargo.stone;
     P.cargo = { wood: 0, stone: 0 };
     dock(G, P);
+    embark(G, P);
     if (P.damage) repairShip(G, P);
     keepPromises(G, pi);
   }
@@ -591,10 +605,11 @@
     const P = G.players[pi];
     return G.islands.filter((i) => !i.barren && i.level === P.level && dist(i, P) === 1);
   };
+  const boardValue = (w) => w.ether + (w.skill === 'entern' ? 2 : 0);
   const boardable = (G, pi, wi) => {
     const P = G.players[pi];
     if (P.towed.length >= P.harpoons) return [];
-    return G.islands.filter((i) => i.barren && dist(i, P) === 1 && P.workers[wi].ether >= i.resist);
+    return G.islands.filter((i) => i.barren && dist(i, P) === 1 && boardValue(P.workers[wi]) >= i.resist);
   };
   const targets = (G, pi) => {
     const P = G.players[pi];
@@ -874,7 +889,7 @@
     const fee = hireFee(value);
     const hire = (id, label, effect) => add(id, label, `${fee} Gold`, effect, [house('taverne'), ...lack(P, { gold: fee })]);
     if (!works(G, 'taverne')) {
-      hire('hire', 'Matrosen anheuern', 'mit Fähigkeit, ab der nächsten Runde an Bord');
+      hire('hire', 'Matrosen anheuern', 'mit Fähigkeit, geht im Hafen sofort an Bord');
       add('staff', 'Fachleute anstellen', '4–5 Gold', 'Schreiner, Maurer, Wissenschaftler, Politiker', [house('taverne')]);
     } else {
       G.tavern.forEach((s, i) => {
@@ -962,9 +977,18 @@
     else if (kind === 'hire') {
       const s = G.tavern[+arg];
       P.gold -= hireFee(value);
-      if (pay === undefined) P.sailors.push(s); else P.sailors[+pay] = s;
+      const hired = { ...s, waiting: true };
+      if (pay === undefined) P.sailors.push(hired);
+      else {
+        const old = P.sailors[+pay];
+        P.sailors[+pay] = hired;
+        const k = P.workers.findIndex((w) => w.kind === 'sailor' && w.name === old.name && w.skill === old.skill);
+        if (old.tired || (k >= 0 && P.workers[k].used)) hired.tired = true;   // Ersatz bringt keinen zweiten Einsatz
+        if (k >= 0) P.workers.splice(k, 1);
+      }
       G.tavern[+arg] = newSailor(G);
       log(G, `🍺 ${P.name} heuert ${s.name} an (${SKILLS[s.skill].name}).`);
+      embark(G, P);
     }
     else if (kind === 'staff') { P.gold -= STAFF[arg].gold; P.staff.push(arg); log(G, `🤝 ${P.name} stellt an: ${STAFF[arg].name}.`); }
     else if (kind === 'swap') {
@@ -1116,7 +1140,7 @@
   }
 
   const api = { monumentNeeds, baseValue, riskNeed, hull, stakes, RANK_GAP, MAX_HOLDS, SKILLS, STAFF, ERRANDS, FINDS, REQUESTS, SPIKE, fightValue, hasRoom, trackGold, buildCost, prey, R, HULL, MAX_ROUND, FAME_GOAL, DIRS, DIR_NAMES, LEVELS, HEROES, heroOf, faceOf, EVENTS, BUILDINGS, PUBLIC, TRACKS, ALL,
-    dist, isCity, inPort, inBoard, newGame, act, odds, resolve, forecast, range, reachable, harvestable, boardable, targets,
+    dist, isCity, inPort, inBoard, newGame, act, odds, resolve, forecast, range, reachable, harvestable, boardable, boardValue, targets,
     workersFor, cityOptions, cargoUsed, cargoFree, score, trackSwing, CONTEST, ECONOMY_FROM, intact, works, threats, interceptable, RESCUE_FAME, repairable, shieldLeft, gunLeft, secondWind, again, SIDES };
   root.Aether = api;
   if (typeof module !== 'undefined') module.exports = api;

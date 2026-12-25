@@ -61,7 +61,7 @@
   }
 
   /* Wie lohnend ist eine Position? */
-  function spotValue(G, pi, n, value, strength) {
+  function spotValue(G, pi, n, value, strength, reach = value) {
     const P = G.players[pi];
     const load = A.cargoUsed(P);
     const hunted = P.damage >= 2 && G.beasts.some((b) => !b.boss && b.fuse <= 1 && A.prey(G, b) === pi);
@@ -75,7 +75,7 @@
         if (!i.barren) {
           if (d === 1 && i.level === n.level) v = Math.max(v, wantHome ? v : 22);
           else v = Math.max(v, wantHome ? v : 16 - d * 2 - Math.abs(i.level - n.level));
-        } else if (d === 1 && P.towed.length < P.harpoons && P.plots < 2 && value >= i.resist) v = Math.max(v, 18);
+        } else if (d === 1 && P.towed.length < P.harpoons && P.plots < 2 && reach >= i.resist) v = Math.max(v, 18);
       }
     }
     for (const b of G.beasts) if (A.dist(b, n) === 1 && strength + P.cannons + 2 >= b.power) v = Math.max(v, b.boss ? 24 : 17);
@@ -114,9 +114,9 @@
       if (A.cargoFree(P)) for (const i of A.harvestable(G, pi)) offer(25 + value + (P.workers[w].skill ? 1 : 0), { type: 'harvest', worker: w, q: i.q, r: i.r });
       if (P.plots < 3) for (const i of A.boardable(G, pi, w)) offer(21 - value * 0.5, { type: 'board', worker: w, q: i.q, r: i.r });
       const strength = A.fightValue(P.workers[w]);
-      const here = spotValue(G, pi, P, value, strength);
+      const here = spotValue(G, pi, P, value, strength, A.boardValue(P.workers[w]));
       for (const n of A.reachable(G, pi, w)) {
-        const gain = spotValue(G, pi, n, value, strength);
+        const gain = spotValue(G, pi, n, value, strength, A.boardValue(P.workers[w]));
         if (gain > here + 1) offer(gain * 0.75 - n.cost * 0.1 - value * 0.2, { type: 'fly', worker: w, q: n.q, r: n.r, level: n.level });
       }
     }

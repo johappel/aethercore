@@ -226,6 +226,7 @@
         `${where} ${can} ${extra} ${A.again(P, w) ? `Schon eingesetzt (${w.did}), hat diese Runde noch einen Einsatz.` : w.used ? `Diese Runde schon eingesetzt (${w.did}).` : 'Noch frei.'} ${fightNote(w)}Werkstätten geben +1, nur nicht im Kampf und beim Abfangen.`);
     });
     for (const id of P.staff) { const s = A.STAFF[id]; crew.push(slot('full', s.icon, s.name, s.name, `Fachkraft: ${s.text}. Wirkt von selbst, braucht keinen Zug.`)); }
+    for (const s of P.sailors.filter((x) => x.waiting)) crew.push(slot('full used', '⚓', `${s.name}<em class="val">${s.v}</em>`, `${s.name}, Matrose`, `${A.SKILLS[s.skill].name}. Wartet im Hafen und geht an Bord, sobald dein Schiff einläuft.`));
     const hire = Math.max(2, 6 - 3), maxSailors = 2 + P.houses;
     for (let k = P.sailors.length; k < maxSailors; k++) crew.push(slot(G.built.taverne ? 'open' : 'locked', '⚓', 'Matrose', 'Platz für einen Matrosen',
       `Ein weiterer Arbeiter für den Äther (Wert 2) mit Fähigkeit. In der Taverne warten: ${G.tavern.map((s) => `${s.name} (${A.SKILLS[s.skill].name})`).join(', ')}.`,
