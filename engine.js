@@ -7,6 +7,10 @@
   const DIR_NAMES = ['Ost', 'Nordost', 'Nordwest', 'West', 'Südwest', 'Südost'];
   const LEVELS = ['Unten', 'Mitte', 'Oben'];
   const MAX_ROUND = 14, FAME_GOAL = 30, HULL = 6;
+  /* Gegen Bestien verlorener Kampf: so viel Schaden, dazu Rückzug in den Hafen */
+  const BEAST_DMG = 3, WYRM_DMG = 4;
+  /* Luftkampf: ab so viel Ruf Unterschied gilt ein Kapitän als ranghöher */
+  const RANK_GAP = 3, UPSET_FAME = 3, UPSET_LOSS = 2, OUTCAST_LOSS = 2;
   const HOLD_STEP = 2, MAX_HOLDS = 2, HOLD_FEE = 3;       // Frachtraum-Ausbau
   /* Rundenenden bis zum Angriff: Bestien jagen Schiffe, der Schlundwyrm die Stadt */
   const FUSE = 3, WYRM_FUSE = 2, WYRM_FORCE = 2, MAX_BEASTS = 2;
@@ -425,6 +429,18 @@
     return false;
   }
 
+  /* Niederlage gegen eine Bestie: Fracht und Schlepp sind weg (Rox rettet das Geschleppte), dann heim in den Hafen */
+  function retreat(G, pi, n) {
+    const P = G.players[pi];
+    if (P.hero !== 'rox') P.towed = [];
+    P.cargo = { wood: 0, stone: 0 };
+    if (damage(G, pi, n)) return;                          // Absturz: schon abgeschleppt
+    const spot = inPort(P) ? null : ALL.find((p) => inPort(p) && free(G, p));
+    if (spot) { P.q = spot.q; P.r = spot.r; }
+    log(G, `💥 ${P.name} flieht geschlagen in den Hafen, die Fracht ist verloren.`);
+    arrive(G, pi);
+  }
+
   /* Im Hafen: entladen, andocken, reparieren. Jeder Schaden kostet 1 Material, je heile Werkstatt ist einer frei.
      Mehr als 2 Schäden bleiben nie zurück (Notflickung). */
   function arrive(G, pi) {
@@ -616,6 +632,19 @@
 
   const sumText = (value, cannons, high, extra) => `${value} Arbeiter + ${cannons} Kanonen + ${high ? 1 : 0} Höhe${extra ? ` + ${extra} Wyrmstachel` : ''}`;
 
+  /* Ruf im Luftkampf, für Angreifer (me) und Verteidiger (foe) bei Sieg oder Niederlage des Angreifers.
+     Wer von unten gewinnt, wird gefeiert; wer als Ranghöherer angreift, wird geächtet. */
+  function stakes(G, pi, oi) {
+    const gap = G.players[pi].fame - G.players[oi].fame;
+    const outcast = gap >= RANK_GAP ? -OUTCAST_LOSS : 0, underdog = gap <= -RANK_GAP;
+    return {
+      outcast: !!outcast, underdog,
+      win: { me: outcast || (underdog ? UPSET_FAME : 1), foe: underdog ? -UPSET_LOSS : 0 },
+      lose: { me: outcast - (outcast ? UPSET_LOSS : 0), foe: outcast ? UPSET_FAME : 1 },
+    };
+  }
+  const gainFame = (P, n) => { P.fame = Math.max(Math.min(P.fame, 0), P.fame + n); };   // Verluste drücken nicht unter 0
+
   /* Kampfvorschau: exakte Siegchance und Einsatz, ohne den Zustand oder den Zufall zu verändern */
   function odds(G, pi, t, value) {
     const P = G.players[pi], mine = fateSums(P.hero);
@@ -624,14 +653,14 @@
       const base = value + P.cannons + (P.level > b.level ? 1 : 0) + spike(P, b);
       const sum = sumText(value, P.cannons, P.level > b.level, spike(P, b));
       const chance = mine.filter((s) => base + s >= b.power).length / mine.length;
-      return { chance, base, sum, foe: b.power, name: b.name, hp: b.hp, fame: b.boss ? 10 : 3, lore: b.boss ? 2 : 1, gold: 1, dmg: Math.max(0, (b.boss ? 2 : 1) - shieldLeft(P)) };
+      return { chance, base, sum, foe: b.power, name: b.name, hp: b.hp, fame: b.boss ? 10 : 3, lore: b.boss ? 2 : 1, gold: 1, dmg: Math.max(0, (b.boss ? WYRM_DMG : BEAST_DMG) - shieldLeft(P)) };
     }
     const O = G.players[t.index], theirs = fateSums(O.hero);
     const base = value + P.cannons + (P.level > O.level ? 1 : 0);
     const foe = 2 + O.cannons + (O.level > P.level ? 1 : 0);
     let wins = 0;
     for (const a of mine) for (const d of theirs) if (base + a > foe + d) wins++;
-    return { chance: wins / (mine.length * theirs.length), base, foe, sum: sumText(value, P.cannons, P.level > O.level), foeSum: `2 Grundwert + ${O.cannons} Kanonen + ${O.level > P.level ? 1 : 0} Höhe`, name: O.name, fame: 1, dmg: Math.max(0, 1 - shieldLeft(P)) };
+    return { chance: wins / (mine.length * theirs.length), base, foe, sum: sumText(value, P.cannons, P.level > O.level), foeSum: `2 Grundwert + ${O.cannons} Kanonen + ${O.level > P.level ? 1 : 0} Höhe`, name: O.name, stakes: stakes(G, pi, t.index), cannon: O.cannons > 0 && P.cannons < 3, dmg: Math.max(0, 1 - shieldLeft(P)) };
   }
 
   function fight(G, pi, t, value) {
@@ -654,7 +683,9 @@
         }
       } else {
         log(G, `⚔️ ${b.name} wehrt ${P.name} ab: ${atk} gegen ${b.power} (${text}, Marken ${marks}).`);
-        damage(G, pi, b.boss ? 2 : 1);
+        lure(G, pi, 0.2);                                  // der Lärm bleibt am Kampfplatz
+        retreat(G, pi, b.boss ? WYRM_DMG : BEAST_DMG);
+        return;
       }
       lure(G, pi, 0.2);
       return;
@@ -674,8 +705,12 @@
       }
       loot = `${n} Ressourcen`;
     } else if (L.gold > 0) { L.gold--; W.gold++; loot = '1 Gold'; } else loot = 'nichts';
-    W.fame += 1;
-    log(G, `⚔️ Luftkampf ${atk} gegen ${def}: ${W.name} siegt, erbeutet ${loot} und erhält 1 Ruf.`);
+    if (L.cannons > 0 && W.cannons < 3) { L.cannons--; W.cannons++; loot += ' und 1 Kanone'; }
+    const st = stakes(G, pi, oi), fame = atk > def ? st.win : st.lose;
+    const changes = [[P, fame.me], [O, fame.foe]].filter(([, n]) => n).map(([X, n]) => { const was = X.fame; gainFame(X, n); return [X, X.fame - was]; });
+    log(G, `⚔️ Luftkampf ${atk} gegen ${def}: ${W.name} siegt und erbeutet ${loot}.`);
+    if (st.outcast) log(G, `🗯️ Die Stadt ächtet ${P.name}: ein Angriff auf Schwächere.`);
+    if (changes.length) log(G, `📣 ${changes.map(([X, n]) => `${X.name} ${n > 0 ? '+' : ''}${n} Ruf`).join(', ')}.`);
     damage(G, li, 1);
     lure(G, pi, 0.25);
   }
@@ -1080,7 +1115,7 @@
     return s;
   }
 
-  const api = { monumentNeeds, baseValue, riskNeed, hull, MAX_HOLDS, SKILLS, STAFF, ERRANDS, FINDS, REQUESTS, SPIKE, fightValue, hasRoom, trackGold, buildCost, prey, R, HULL, MAX_ROUND, FAME_GOAL, DIRS, DIR_NAMES, LEVELS, HEROES, heroOf, faceOf, EVENTS, BUILDINGS, PUBLIC, TRACKS, ALL,
+  const api = { monumentNeeds, baseValue, riskNeed, hull, stakes, RANK_GAP, MAX_HOLDS, SKILLS, STAFF, ERRANDS, FINDS, REQUESTS, SPIKE, fightValue, hasRoom, trackGold, buildCost, prey, R, HULL, MAX_ROUND, FAME_GOAL, DIRS, DIR_NAMES, LEVELS, HEROES, heroOf, faceOf, EVENTS, BUILDINGS, PUBLIC, TRACKS, ALL,
     dist, isCity, inPort, inBoard, newGame, act, odds, resolve, forecast, range, reachable, harvestable, boardable, targets,
     workersFor, cityOptions, cargoUsed, cargoFree, score, trackSwing, CONTEST, ECONOMY_FROM, intact, works, threats, interceptable, RESCUE_FAME, repairable, shieldLeft, gunLeft, secondWind, again, SIDES };
   root.Aether = api;

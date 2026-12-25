@@ -108,8 +108,8 @@
         const target = t.type === 'beast' ? G.beasts.find((b) => b.q === t.q && b.r === t.r) : null;
         const need = target ? target.power : 3 + G.players[t.index].cannons;
         const edge = A.fightValue(P.workers[w]) + P.cannons + (target && target.boss && P.finds.includes('stachel') ? A.SPIKE : 0) + 1.5 - need;
-        const prize = target ? (target.boss ? 34 : 23) + (target.fuse <= 1 ? 5 : 0) : 6 + A.cargoUsed(G.players[t.index]) * 4;
-        if (edge >= 0) offer(prize + edge, { type: 'fight', worker: w, q: t.q, r: t.r });
+        const prize = target ? (target.boss ? 34 : 23) + (target.fuse <= 1 ? 5 : 0) : 6 + A.cargoUsed(G.players[t.index]) * 4 + (G.players[t.index].cannons && P.cannons < 3 ? 5 : 0) + A.stakes(G, pi, t.index).win.me * 4;
+        if (edge >= (target ? 0.5 : 0)) offer(prize + edge, { type: 'fight', worker: w, q: t.q, r: t.r });
       }
       if (A.cargoFree(P)) for (const i of A.harvestable(G, pi)) offer(25 + value + (P.workers[w].skill ? 1 : 0), { type: 'harvest', worker: w, q: i.q, r: i.r });
       if (P.plots < 3) for (const i of A.boardable(G, pi, w)) offer(21 - value * 0.5, { type: 'board', worker: w, q: i.q, r: i.r });

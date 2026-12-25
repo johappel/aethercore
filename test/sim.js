@@ -457,3 +457,24 @@ console.log({ ...stats, rounds: stats.rounds / stats.games, score: stats.score /
   assert(stats.errands > 0, 'die KI erledigt in ganzen Partien Aufträge');
   console.log('KI-Aufträge ok, je Spieler und Partie:', (stats.errands / stats.games / 2).toFixed(1));
 }
+
+/* Rang im Luftkampf und Niederlage gegen eine Bestie */
+{
+  const duel = (mine, theirs) => A.stakes({ players: [{ fame: mine }, { fame: theirs }] }, 0, 1);
+  assert.deepStrictEqual([duel(5, 6).win, duel(5, 6).lose], [{ me: 1, foe: 0 }, { me: 0, foe: 1 }], 'ebenbürtig');
+  assert.deepStrictEqual([duel(2, 8).win, duel(2, 8).lose], [{ me: 3, foe: -2 }, { me: 0, foe: 1 }], 'von unten');
+  assert.deepStrictEqual([duel(8, 2).win, duel(8, 2).lose], [{ me: -2, foe: 0 }, { me: -4, foe: 3 }], 'Ächtung');
+  let lost = 0;
+  for (let seed = 1; seed <= 200 && !lost; seed++) {
+    const F = A.newGame({ seed }), me = F.players[0];
+    const b = { id: 999, q: 4, r: -1, level: 1, boss: false, name: 'Testbestie', power: 20, hp: 1, fuse: 3 };
+    F.beasts = [b]; F.islands = []; F.current = 0; F.done = {};
+    Object.assign(me, { q: 4, r: 0, level: 1, cargo: { wood: 2, stone: 1 }, stock: { wood: 0, stone: 0 } });
+    if (!A.act(F, { type: 'fight', worker: 0, q: b.q, r: b.r })) continue;
+    lost++;
+    assert(A.inPort(me), 'zurück in den Hafen');
+    assert.deepStrictEqual([me.cargo, me.stock, me.damage], [{ wood: 0, stone: 0 }, { wood: 0, stone: 0 }, 2], 'Fracht weg, ohne Material bleiben 2 Schäden');
+  }
+  assert(lost, 'Niederlage geprüft');
+  console.log('PvP-Rang und Rückzug ok');
+}

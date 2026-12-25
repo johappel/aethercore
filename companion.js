@@ -66,21 +66,25 @@
 
   /* Was seit dem letzten eigenen Zug passiert ist (nur das Wichtige) */
   function news(lines) {
-    return lines.filter((l) => /🐙|💨|🪨|🌪️|🏰|🐉|🏛️|💥|⚔️|🏆|☄️|🏚️|🔥|🔮|📌|📐|🔱|🔖/.test(l)).slice(-3);
+    return lines.filter((l) => /🗯️|📣|🐙|💨|🪨|🌪️|🏰|🐉|🏛️|💥|⚔️|🏆|☄️|🏚️|🔥|🔮|📌|📐|🔱|🔖/.test(l)).slice(-3);
   }
 
   /* Was ein Kampf bringt und kostet, in Worten */
   function preview(G, t, value) {
     const P = G.players[0], o = A.odds(G, 0, t, value);
     const chance = Math.round(o.chance * 100);
-    const win = t.type === 'ship' ? '+1 Ruf und Beute'
+    const ruf = (n) => (n ? `, ${n > 0 ? '+' : ''}${n} Ruf` : '');
+    const st = o.stakes;
+    const win = t.type === 'ship' ? `Beute${o.cannon ? ' und 1 Kanone' : ''}${ruf(st.win.me)}${st.outcast ? ' (Ächtung)' : st.underdog ? ' (Sieg über Ranghöhere)' : ''}`
       : o.hp > 1 ? `ein Treffer (noch ${o.hp} nötig, dann +${o.fame} Ruf)` : `+${o.fame} Ruf, ${o.lore} Wissen, ${o.gold} Gold`;
     let lose = o.dmg ? `${o.dmg} Schaden` : 'der Ätherschild hält';
-    if (P.damage + o.dmg >= A.HULL - 1) lose += ' – Absturz!';
+    if (t.type === 'beast') lose += `${P.damage + o.dmg >= A.HULL - 1 ? ' – Absturz!' : ', zurück in den Hafen'}${A.cargoUsed(P) ? ', die Fracht ist weg' : ''}`;
+    else if (P.damage + o.dmg >= A.HULL - 1) lose += ' – Absturz!';
     else {
       const lost = Math.max(0, A.cargoUsed(P) - (A.hull(P) - P.damage - o.dmg));
       if (lost) lose += `, ${lost} Fracht geht verloren`;
     }
+    if (t.type === 'ship') lose += `${ruf(st.lose.me)}, der Gegner plündert dich${P.cannons ? ' und nimmt 1 Kanone' : ''}`;
     const strength = t.type === 'ship' ? `Du: ${o.sum} = ${o.base}, gegen ${o.foeSum} = ${o.foe}. Beide ziehen Marken.`
       : `${o.sum} = ${o.base}, gegen ${o.foe}: ${o.foe > o.base ? `die Marken müssen +${o.foe - o.base} bringen` : `die Marken dürfen ${o.base - o.foe} kosten`}`;
     return { chance, strength, win, lose, text: `Chance ${chance} % · ${strength}\nSieg: ${win}\nNiederlage: ${lose}` };
