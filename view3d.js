@@ -258,10 +258,8 @@
       const pub = { 0: 'handel', 2: 'taverne', 3: 'rat', 5: 'denkmal' }[slot];
       if (pub) {
         const built = !!G.built[pub];
-        if (!built) {                                              // Preisschild am Bauplatz; grün, wenn das Lager reicht
-          const b = A.PUBLIC[pub], ready = G.warehouse.wood >= b.wood && G.warehouse.stone >= b.stone;
-          text(b.name, { ...c, y: 2.15 }, '#fff', 0.26, 11, 16);
-          text(`🌲${b.wood} ⛰️${b.stone}`, { ...c, y: 1.7 }, ready ? '#7dff9a' : '#ffe2a0', 0.32, 12, 19);
+        if (!built) {                                              // Name nur ohne Maus, sonst zeigt ihn das Mouseover
+          if (window.matchMedia('(hover: none)').matches) text(A.PUBLIC[pub].name, { ...c, y: 1.7 }, '#fff', 0.26, 11, 16);
           [[-0.35, -0.2, 0.5], [0.3, -0.15, 0.25], [0.05, 0.35, 0.36]].forEach(([dx, dz, hh]) =>
             box({ x: c.x + dx, z: c.z + dz }, top, top + hh, 0.17, 0.13, '#77706a', { n: 4 }));
         } else if (pub === 'denkmal') {

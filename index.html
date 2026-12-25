@@ -31,6 +31,7 @@
       <div id="round"></div>
       <div id="wind"></div>
       <button id="score" title="Punktestand: Du : Gegner. Anklicken für die Rechnung"></button>
+      <button id="viewbtn" aria-expanded="false" aria-controls="camera" title="Ansicht und Ebene wählen">🧭 <span class="lbl">Ansicht</span></button>
       <button id="costs" title="Was kostet welche Stadtaktion?">📋 <span class="lbl">Kosten</span></button>
       <button id="townbtn" title="Stadtausbau: Stadtlager, Baukosten und Lieferungen">🏛️ <span class="lbl">Ausbau</span></button>
       <button id="errands" aria-expanded="false" aria-controls="book" title="Menschen der Stadt und ihre Anliegen">📜 <span class="lbl">Aufträge</span></button>
@@ -42,6 +43,7 @@
     </header>
     <div id="middle">
       <div id="camera">
+        <button class="x" id="viewclose" aria-label="Schließen" title="Schließen (Esc)">✕</button>
         <div class="views" role="group" aria-label="Ansicht">
           <button data-view="over"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12q10-11 20 0-10 11-20 0z"/><circle cx="12" cy="12" r="3.5"/></svg><small>Übersicht</small></button>
           <button data-view="top"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><circle cx="12" cy="12" r="2.5"/></svg><small>Von oben</small></button>

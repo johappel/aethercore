@@ -234,7 +234,7 @@
     if (spot.person || !spot.pub) return `${who}\n${spot.place.place}\n${talk}`;
     const b = A.PUBLIC[spot.pub];
     if (G.built[spot.pub]) return `${b.name}\n${b.text}\nKlicken zum Betreten`;
-    return `${b.name} (noch nicht errichtet)\nStadtlager: ${b.wood} Holz, ${b.stone} Stein\n${who}: ${talk}`;
+    return `${b.name} (noch nicht errichtet)\nKosten aus dem Stadtlager: ${b.wood} Holz, ${b.stone} Stein\n${who}: ${talk}`;
   }
   /* Errichtetes Gebäude: seine Stadtaktionen, dazu die Person davor */
   function enter(spot) {
@@ -857,6 +857,7 @@
   /* T wechselt die Zielebene: automatisch → Oben → Mitte → Unten */
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !dlg.open && !$('book').hidden) openBook(false);
+    if (e.key === 'Escape' && !dlg.open) openViews(false);
     if (e.key.toLowerCase() !== 't' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || dlg.open || !G || !flying()) return;
     forced = forced === null ? 2 : forced === 0 ? null : forced - 1;
     $('hint').textContent = hint();
@@ -906,9 +907,14 @@
     if (c) { e.preventDefault(); openCard(+c.dataset.card); }
   }));
 
+  /* Auf dem Handy ist das Ansichtsmenü eingeklappt: Knopf öffnet, eine Wahl, ✕, Esc oder ein Tipp daneben schließt */
+  const openViews = (on) => { $('camera').classList.toggle('open', on); $('viewbtn').setAttribute('aria-expanded', on); };
+  $('viewbtn').onclick = () => openViews(!$('camera').classList.contains('open'));
+  document.addEventListener('pointerdown', (e) => { if (!e.target.closest('#camera, #viewbtn')) openViews(false); });
   $('camera').addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b) return;
+    openViews(false);
     if (b.id === 'ground') {
       ground = !ground;
       localStorage.setItem('aether.ground', ground ? '1' : '0');

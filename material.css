@@ -229,3 +229,11 @@ dialog.rules details p { margin: 6px 0; }
   .token { width: 52px; height: 52px; }
   .token span { font-size: 15px; }
 }
+
+/* Handy: Das Ansichtsmenü ist eingeklappt und öffnet per Knopf */
+@media (min-width: 901px) { #viewbtn, #camera > .x { display: none; } }
+@media (max-width: 900px) {
+  #camera:not(.open) { display: none; }
+  #camera.open { position: fixed; z-index: 30; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 220px; max-height: calc(100vh - 32px); }
+  #camera > .x { align-self: flex-end; width: 32px; height: 32px; padding: 0; border-radius: 50%; font: 16px/1 system-ui; }
+}

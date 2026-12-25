@@ -151,13 +151,8 @@ dialog h2 { font-family: Georgia, serif; color: var(--gold); margin-top: 0; }
   #turn { order: -1; flex-basis: 100%; }
   #me, #pixel.open { width: calc(50% - 5px); }
   #me .line, #me .card > .dim, #rival { display: none; }
-  #town { width: 150px; max-height: 100%; font-size: 12px; }
+  #town { display: none; }                  /* die Stadttafel öffnet der Knopf „Ausbau“ */
   #book { right: 0; max-width: 100%; }
-  #town .plates-city { grid-template-columns: 1fr; }
-  #town h3 { font-size: 11px; }
-  #town .depot span { font-size: 15px; }
-  #town .depot b { font-size: 19px; }
-  #town .plate .price { font-size: 12px; }
   .townsheet .plates-city { grid-template-columns: 1fr 1fr; }
   .townsheet .cols { grid-template-columns: 1fr; }
   .private th, .private td { display: block; border: 0; padding: 0; }
