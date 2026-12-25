@@ -84,3 +84,6 @@ dialog button.quiet { opacity: .7; }
 dialog.pick > button.quiet { margin-top: 10px; }
 @keyframes appear { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { dialog.intro * { animation: none !important; } }
+.cheer h2 { font-size: 34px; color: var(--gold); animation: rise .5s cubic-bezier(.2, .8, .3, 1) both; }
+.cheer .stage { display: flex; justify-content: center; }
+@media (prefers-reduced-motion: reduce) { .cheer h2 { animation: none; } }

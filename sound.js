@@ -49,6 +49,8 @@
     tow: (c, to, t) => { [0, 0.09, 0.2].forEach((d) => tone(c, to, t + d, 900, 500, 0.07, 0.18, 'square')); tone(c, to, t + 0.3, 90, 140, 0.7, 0.25, 'triangle', 0.1); },
     harvest: (c, to, t) => [523, 659, 784].forEach((f, i) => tone(c, to, t + i * 0.09, f, f, 0.35, 0.22, 'triangle')),
     build: (c, to, t) => [0, 0.22, 0.44].forEach((d) => { hiss(c, to, t + d, 0.08, 0.5, 'bandpass', 2200, 1500, 900, 0.002); tone(c, to, t + d, 260, 150, 0.1, 0.3, 'triangle'); }),
+    /* Siegesfanfare: aufsteigender Dreiklang, dann ein gehaltener Schlusston */
+    victory: (c, to, t) => [[0, 523, 0.14], [0.13, 659, 0.14], [0.26, 784, 0.14], [0.42, 1047, 0.9]].forEach(([d, f, len]) => { tone(c, to, t + d, f, f, len, 0.2, 'triangle', 0.01); tone(c, to, t + d, f / 2, f / 2, len, 0.12, 'square', 0.01); }),
     turn: (c, to, t) => { bell(c, to, t, 660, 0.18, 0.9); bell(c, to, t + 0.16, 880, 0.18, 1.1); },
     event: (c, to, t) => [392, 466, 587].forEach((f, i) => tone(c, to, t + i * 0.16, f, f, 0.9, 0.2, 'sine', 0.05)),
     /* Wertungen: Münze, Applaus, Phaser (Wissen), Fanfare (Einfluss); ...Down beim Verlieren */

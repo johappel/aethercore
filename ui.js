@@ -594,10 +594,12 @@
   }
 
   /* KI-Züge nacheinander abspielen */
-  async function advance(quiet) {
+  async function advance(quiet, hit) {
     const game = G;
     busy = true;
     if (!(await play({ quiet }))) return;
+    if (hit) await cheer(hit);
+    if (game !== G) return;
     const rival = A.heroOf(G.players[1]).name;
     let waited = false;
     while (!G.over && !(G.pending && G.pending.player === 0) && G.current !== 0) {
@@ -643,9 +645,21 @@
   function doAct(a) {
     if (!human()) return;
     const last = G.log[G.log.length - 1];
+    const beast = a.type === 'fight' && G.beasts.find((b) => b.q === a.q && b.r === a.r), hp = beast && beast.hp;
     if (!A.act(G, a)) return;
     tipShown = null; goal = null; news = []; seenLog = last; forced = null;
-    advance();
+    advance(false, beast && beast.hp < hp ? beast : null);
+  }
+
+  /* Treffer oder Sieg gegen eine Bestie wird gefeiert, sobald die Kampfanimation gelaufen ist */
+  async function cheer(b) {
+    const won = !G.beasts.includes(b);
+    Snd.play('victory');
+    await new Promise((done) => modal(`<div class="result cheer"><h2>${won ? '🎉 Yeah, du hast gewonnen!' : '💥 Yeah, Volltreffer!'}</h2>
+      <div class="stage">${Card.portrait(A.faceOf(G.players[0]), true)}</div>
+      <p class="story">${won ? `${b.name} ist besiegt. Die ganze Mannschaft jubelt!` : `${b.name} taumelt. Noch ${b.hp} Treffer, dann ist es geschafft!`}</p>
+      ${won ? `<div><p>+${b.boss ? 10 : 3} ⭐ Ruf, +${b.boss ? 2 : 1} 📘 Wissen, +1 🪙 Gold</p></div>` : ''}
+      <button>${won ? 'Juhu! Weiter' : 'Weiter so!'}</button></div>`, () => { dlg.close(); done(); }, 'event'));
   }
 
   $('actions').addEventListener('click', (e) => {

@@ -110,7 +110,7 @@
   const hull = (P) => HULL + HOLD_STEP * (P.holds || 0);
 
   const BUILDINGS = {
-    haus: { name: 'Wohnhaus', wood: 2, stone: 1, lore: 0, text: '+2 Ruf, +1 Angestellter' },
+    haus: { name: 'Wohnhaus', wood: 2, stone: 1, lore: 0, text: '+2 Ruf, +1 Matrosenplatz, jedes zweite Haus +1 Angestellter' },
     werk: { name: 'Werkstatt', wood: 1, stone: 2, lore: 0, text: 'Alle Arbeiter +1' },
     labor: { name: 'Labor', wood: 1, stone: 2, lore: 1, text: '+1 Gold je Runde, +3 Ruf' },
   };
@@ -881,7 +881,7 @@
       const c = buildCost(P, arg, value);
       P.stock.wood -= c.wood; P.stock.stone -= c.stone; P.lore -= c.lore; P.plots--;
       if (holds(P, 'plan')) spend(P, 'plan');
-      if (arg === 'haus') { P.houses++; P.fame += 2; P.clerks.push(1); }
+      if (arg === 'haus') { P.houses++; P.fame += 2; if (P.houses % 2 === 0) P.clerks.push(1); }   // nur jedes zweite Haus, sonst zu viele Einsätze
       if (arg === 'werk') P.works++;
       if (arg === 'labor') { P.labs++; P.fame += 3; }
       log(G, `🔨 ${P.name} baut: ${BUILDINGS[arg].name}.`);

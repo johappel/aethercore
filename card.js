@@ -207,6 +207,13 @@
 
     /* Personal */
     const names = { hero: ['★', 'Anführer'], sailor: ['⚓', 'Matrose'], clerk: ['🏛', 'Angestellter'] };
+    /* Kampf und Abfangen weichen vom Ätherwert ab: ohne Werkstätten, Raufbold nur im Kampf */
+    const fightNote = (w) => {
+      if (w.kind === 'clerk') return '';
+      const hit = A.fightValue(w), guard = A.baseValue(w);
+      if (hit !== guard) return `Im Kampf zählt Wert ${hit}, beim Abfangen ${guard}. `;
+      return hit !== w.ether ? `Im Kampf und beim Abfangen zählt Wert ${hit}. ` : '';
+    };
     const crew = P.workers.map((w) => {
       const [icon, role] = names[w.kind];
       const skill = A.SKILLS[w.skill], name = w.kind === 'sailor' ? w.name : role;
@@ -216,7 +223,7 @@
         : `Kann: fliegen, ernten, entern, kämpfen, abfangen${w.kind === 'hero' ? ', im Hafen auch Stadtaktionen' : ''}.`;
       const extra = w.kind === 'hero' ? h.text : skill ? `${skill.icon} ${skill.name}: ${skill.text}.` : w.kind === 'sailor' ? 'Ohne besondere Fähigkeit.' : '';
       return slot(w.used ? 'full used' : 'full', skill ? icon + skill.icon : icon, `${name}<em class="val">${value}</em>`, w.kind === 'sailor' ? `${name}, Matrose` : name,
-        `${where} ${can} ${extra} ${w.used ? `Diese Runde schon eingesetzt (${w.did}).` : 'Noch frei.'} ${w.fight !== undefined && w.fight !== w.ether ? `Im Kampf und beim Abfangen zählt Wert ${w.fight}. ` : ''}Werkstätten geben +1, nur nicht im Kampf und beim Abfangen.`);
+        `${where} ${can} ${extra} ${w.used ? `Diese Runde schon eingesetzt (${w.did}).` : 'Noch frei.'} ${fightNote(w)}Werkstätten geben +1, nur nicht im Kampf und beim Abfangen.`);
     });
     for (const id of P.staff) { const s = A.STAFF[id]; crew.push(slot('full', s.icon, s.name, s.name, `Fachkraft: ${s.text}. Wirkt von selbst, braucht keinen Zug.`)); }
     const hire = Math.max(2, 6 - 3), maxSailors = 2 + P.houses;
@@ -224,7 +231,7 @@
       `Ein weiterer Arbeiter für den Äther (Wert 2) mit Fähigkeit. In der Taverne warten: ${G.tavern.map((s) => `${s.name} (${A.SKILLS[s.skill].name})`).join(', ')}.`,
       [has(G.built.taverne, 'Die Taverne steht'), has(P.gold >= hire, `${hire} bis 5 Gold, je nach Wert deines Arbeiters (du hast ${P.gold})`), has(false, 'Stadtaktion „Matrosen anheuern“')]));
     crew.push(slot(P.plots > 0 ? 'open' : 'locked', '👥', 'mehr Leute', 'Noch mehr Personal',
-      'Jedes Wohnhaus bringt einen Angestellten sofort und schafft Platz für einen weiteren Matrosen.', [has(P.plots > 0, 'Ein freier Bauplatz'), has(false, 'Wohnhaus bauen')]));
+      'Jedes zweite Wohnhaus bringt einen Angestellten, jedes schafft Platz für einen weiteren Matrosen.', [has(P.plots > 0, 'Ein freier Bauplatz'), has(false, 'Wohnhaus bauen')]));
     const open = Object.entries(A.STAFF).filter(([id]) => !P.staff.includes(id));
     if (open.length) crew.push(slot(G.built.taverne ? 'open' : 'locked', '🤝', 'Fachleute', 'Fachleute anstellen',
       open.map(([, s]) => `${s.icon} ${s.name} (${s.gold} Gold): ${s.text}.`).join(' '),
