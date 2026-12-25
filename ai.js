@@ -27,7 +27,7 @@
       const theirs = G.flags.reduce((s, f, i) => s + (i === pi ? 0 : f), 0);
       return 20 + mine * 8 - theirs * 4;
     }
-    if (kind === 'order') return 12 + G.orders[+arg].fame * 3;
+    if (kind === 'order') return 14 + G.orders[+arg].fame * 4;
     if (kind === 'build') return arg === 'haus' ? 24 : arg === 'werk' ? 26 : 22;
     if (kind === 'request') {
       const r = A.REQUESTS[arg][G.requests[arg]];

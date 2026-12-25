@@ -443,12 +443,12 @@ console.log({ ...stats, rounds: stats.rounds / stats.games, score: stats.score /
   assert.strictEqual(rival.quests, undefined, 'nicht im Hafen');
   Object.assign(rival, { q: 2, r: 0 });
   AI.errands(F, 1);
-  assert.deepStrictEqual([rival.stock.stone, rival.fame, F.warehouse.stone], [5, 4, 2], 'Steine für die Namen, 5 bleiben als Reserve');
+  assert.deepStrictEqual([rival.stock.stone, rival.fame, F.warehouse.stone], [5, 2, 2], 'Steine für die Namen, 5 bleiben als Reserve');
   assert.strictEqual(Object.keys(rival.quests.active).length, 3, 'höchstens drei offen');
   assert(F.log.at(-1).includes('Steine für die Namen'));
   rival.deeds.high += 1;
   AI.errands(F, 1);
-  assert.deepStrictEqual([rival.fame, rival.lore], [9, 0], 'Tat nach der Annahme zählt, das Wissen geht gleich an den Schreiber');
+  assert.deepStrictEqual([rival.fame, rival.lore], [5, 0], 'Tat nach der Annahme zählt, das Wissen geht gleich an den Schreiber');
   assert.deepStrictEqual([me.fame, me.quests], [0, undefined]);
   const G2 = A.newGame({ seed: 18 }), poor = G2.players[1];
   Object.assign(poor, { q: 2, r: 0, stock: { wood: 0, stone: 7 } });

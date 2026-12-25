@@ -115,10 +115,10 @@
     labor: { name: 'Labor', wood: 1, stone: 2, lore: 1, text: '+1 Gold je Runde, +3 Ruf' },
   };
   const PUBLIC = {
-    handel: { name: 'Handelshaus', wood: 3, stone: 3, fame: 3, gold: 2, text: 'Ermöglicht Handel, Kanonen und eine zweite Harpune' },
-    taverne: { name: 'Taverne', wood: 4, stone: 2, fame: 3, gold: 2, text: 'Ermöglicht das Anheuern' },
-    rat: { name: 'Regierungssitz', wood: 2, stone: 4, fame: 4, gold: 1, text: 'Ermöglicht Einfluss für die Endwertung' },
-    denkmal: { name: 'Kriegsdenkmal', wood: 5, stone: 5, fame: 8, gold: 0, text: 'Leitet das Spielende ein' },
+    handel: { name: 'Handelshaus', wood: 3, stone: 3, fame: 2, gold: 2, text: 'Ermöglicht Handel, Kanonen und eine zweite Harpune' },
+    taverne: { name: 'Taverne', wood: 4, stone: 2, fame: 2, gold: 2, text: 'Ermöglicht das Anheuern' },
+    rat: { name: 'Regierungssitz', wood: 2, stone: 4, fame: 3, gold: 1, text: 'Ermöglicht Einfluss für die Endwertung' },
+    denkmal: { name: 'Kriegsdenkmal', wood: 5, stone: 5, fame: 5, gold: 0, text: 'Leitet das Spielende ein' },
   };
   /* Erst die Stadt, dann das Gedenken: ohne diese drei Gebäude kein Denkmal */
   const BEFORE_MONUMENT = ['handel', 'taverne', 'rat'];
@@ -233,7 +233,7 @@
     const names = [['Dachbalken richten', 'Brunnen flicken', 'Stege erneuern'],
       ['Verstärkung der Stadtmauer', 'Werft ausbauen', 'Speicher anlegen'],
       ['Magnetanker schmieden', 'Halle der Gefallenen', 'Himmelsbrücke']];
-    return { name: pick(G, names[tier]), wood, stone: size - wood, fame: [2, 4, 7][tier], gold: [1, 2, 3][tier] };
+    return { name: pick(G, names[tier]), wood, stone: size - wood, fame: [1, 2, 4][tier], gold: [1, 2, 3][tier] };
   }
 
   function newSailor(G) {
