@@ -351,7 +351,7 @@
       const val = w.kind === 'hero' ? `Äther ${w.ether}<br>Stadt ${w.city}` : (w.ether ?? w.city);
       const [icon, name] = names[w.kind];
       const skill = A.SKILLS[w.skill];
-      html += `<button data-w="${i}" class="token ${i === sel ? 'on' : ''}${w.used ? ' used' : ''}" title="${w.name || name}${skill ? `: ${skill.name}, ${skill.text}` : ''}" ${usable.has(i) ? '' : 'disabled'}><span>${icon}${skill ? skill.icon : ''}</span><small>${w.name || name}</small><b>${val}</b>${w.used ? `<em class="did">✓ ${w.did}</em>` : ''}</button>`;
+      html += `<button data-w="${i}" class="token ${i === sel ? 'on' : ''}${w.used && !usable.has(i) ? ' used' : ''}" title="${w.name || name}${skill ? `: ${skill.name}, ${skill.text}` : ''}" ${usable.has(i) ? '' : 'disabled'}><span>${icon}${skill ? skill.icon : ''}</span><small>${w.name || name}</small><b>${val}</b>${w.used ? `<em class="did">${A.again(P, w) ? '↻ noch 1× Äther' : '✓ ' + w.did}</em>` : ''}</button>`;
     });
     if (G.done.ether || G.done.city) html += '<button data-end="1" class="round on">Zug beenden</button>';
     html += '<button data-pass="1" class="round">Runde passen</button></div>';
@@ -887,10 +887,10 @@
     <details name="rules"><summary>Schutz</summary>
     <p><b>Kampf und Abfangen:</b> Werkstätten zählen hier nicht mit. Mehr Stärke bringen Kanonen.</p>
     <p><b>Schiff reparieren</b> geschieht im Hafen von selbst und kostet 1 Material je Schaden; jede heile Werkstatt macht einen kostenlos. Ohne Material bleiben höchstens 2 Schäden.</p>
-    <p><b>Ätherschild:</b> Mit einem heilen Labor fängt er 1 Schaden am Schiff oder 1 Wucht gegen dein Viertel ab (ab Forschung Stufe 2: zwei). <b>Stadtgeschütz:</b> Steht der Regierungssitz, senkt deine Militärstufe die Wucht gegen dein Viertel oder die öffentlichen Gebäude. Beide laden sich mit jedem Wind neu. Beschädigte Gebäude geben keinen Bonus, bis sie repariert sind.</p></details>
+    <p><b>Ätherschild:</b> Mit einem heilen Labor fängt er 1 Schaden am Schiff oder 1 Wucht gegen dein Viertel ab (ab Forschung Stufe 2: zwei). <b>Forschung Stufe 3:</b> Mit einem heilen Labor darf dein Anführer je Wind ein zweites Mal in den Äther, in einem späteren Zug. <b>Stadtgeschütz:</b> Steht der Regierungssitz, senkt deine Militärstufe die Wucht gegen dein Viertel oder die öffentlichen Gebäude. Beide laden sich mit jedem Wind neu. Beschädigte Gebäude geben keinen Bonus, bis sie repariert sind.</p></details>
     <details name="rules"><summary>Ende</summary>
     <p><b>Ende:</b> Kriegsdenkmal steht und jemand hat ${A.FAME_GOAL} Ruf, spätestens nach Runde ${A.MAX_ROUND}.</p>
-    <p><b>Sieg:</b> Die meisten Punkte: Ruf + 2 je heilem Wohnhaus + Einfluss. <b>Einfluss ist ein Wettstreit:</b> Wer in Militär, Wirtschaft oder Forschung die höhere Stufe hat, bekommt ${A.CONTEST} Punkte, bei Gleichstand beide ${A.CONTEST / 2}. Sofort wirken Militär (Stadtgeschütz), Forschung (ab Stufe 2 doppelter Ätherschild) und Wirtschaft (ab Stufe ${A.ECONOMY_FROM} 1 Gold je Runde). Der Punktestand oben zeigt die Rechnung.</p></details>`;
+    <p><b>Sieg:</b> Die meisten Punkte: Ruf + 2 je heilem Wohnhaus + Einfluss. <b>Einfluss ist ein Wettstreit:</b> Wer in Militär, Wirtschaft oder Forschung die höhere Stufe hat, bekommt ${A.CONTEST} Punkte, bei Gleichstand beide ${A.CONTEST / 2}. Sofort wirken Militär (Stadtgeschütz), Forschung (ab Stufe 2 doppelter Ätherschild, ab Stufe 3 Anführer zweimal in den Äther) und Wirtschaft (ab Stufe ${A.ECONOMY_FROM} 1 Gold je Runde). Der Punktestand oben zeigt die Rechnung.</p></details>`;
 
   function start() {
     busy = false;

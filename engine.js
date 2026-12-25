@@ -379,11 +379,16 @@
     P.worked = {};                       // Tagwerk geht je Runde wieder
   }
 
+  /* Forschung 3 mit heilem Labor: der Anführer darf je Wind ein zweites Mal in den Äther */
+  const secondWind = (P) => P.tracks.forschung >= 3 && intact(P, 'labor') > 0;
+  const again = (P, w) => w.kind === 'hero' && w.used && !w.twice && secondWind(P);
+  function use(w, did) { if (w.used) w.twice = true; w.used = true; w.did = did; }
+
   /* Welche Arbeiter dürfen für 'ether' bzw. 'city' eingesetzt werden? */
   function freeWorkers(G, pi, zone) {
     const P = G.players[pi];
     return P.workers.map((w, i) => ({ w, i })).filter(({ w }) => {
-      if (w.used || w[zone] === undefined) return false;
+      if (w[zone] === undefined || (w.used && !(zone === 'ether' && again(P, w)))) return false;
       if (w.kind === 'hero') return zone !== 'city' || inPort(P);   // im Hafen wählt er: Stadt oder Äther
       return true;
     }).map(({ i }) => i);
@@ -855,7 +860,7 @@
         const missing = [pay === 'siegel' ? '' : house('rat'), ...lack(P, price), P.tracks[id] < 3 ? '' : 'nicht möglich: höchste Stufe erreicht'];
         const gain = missing.some(Boolean) ? '' : ` · ${swingText(trackSwing(G, pi, id))}`;
         add(`track:${id}:${pay}`, `Einfluss: ${name} mit ${label}`, label,
-          `Stufe ${P.tracks[id]} → ${P.tracks[id] + 1}${gain}${id === 'militaer' ? ' · Stadtgeschütz +1' : id === 'forschung' ? ' · ab Stufe 2 doppelter Ätherschild' : ` · ab Stufe ${ECONOMY_FROM} +1 Gold je Runde`}`,
+          `Stufe ${P.tracks[id]} → ${P.tracks[id] + 1}${gain}${id === 'militaer' ? ' · Stadtgeschütz +1' : id === 'forschung' ? ' · ab Stufe 2 doppelter Ätherschild, ab Stufe 3 Anführer zweimal in den Äther' : ` · ab Stufe ${ECONOMY_FROM} +1 Gold je Runde`}`,
           missing);
       }
     return out;
@@ -1023,7 +1028,7 @@
     } else if (a.type === 'harvest') {
       const isl = harvestable(G, pi).find((i) => i.q === a.q && i.r === a.r);
       if (!isl || !cargoFree(P)) return false;
-      w.used = true; w.did = DID.harvest;
+      use(w, DID.harvest);
       P.deeds.harvest++;
       if (isl.level === 2) P.deeds.high++;
       if (isl.level === 0) P.deeds.low++;
@@ -1057,7 +1062,7 @@
       if (!o || !o.ok) return false;
       doCity(G, pi, a.id, value);
     } else return false;
-    w.used = true; w.did = DID[a.type];
+    use(w, DID[a.type]);
     G.done[zone] = true;
     afterAction(G);
     return true;
@@ -1072,7 +1077,7 @@
 
   const api = { baseValue, riskNeed, hull, MAX_HOLDS, SKILLS, STAFF, ERRANDS, FINDS, REQUESTS, SPIKE, fightValue, hasRoom, trackGold, buildCost, prey, R, HULL, MAX_ROUND, FAME_GOAL, DIRS, DIR_NAMES, LEVELS, HEROES, heroOf, faceOf, EVENTS, BUILDINGS, PUBLIC, TRACKS, ALL,
     dist, isCity, inPort, inBoard, newGame, act, odds, resolve, forecast, range, reachable, harvestable, boardable, targets,
-    workersFor, cityOptions, cargoUsed, cargoFree, score, trackSwing, CONTEST, ECONOMY_FROM, intact, works, threats, interceptable, RESCUE_FAME, repairable, shieldLeft, gunLeft, SIDES };
+    workersFor, cityOptions, cargoUsed, cargoFree, score, trackSwing, CONTEST, ECONOMY_FROM, intact, works, threats, interceptable, RESCUE_FAME, repairable, shieldLeft, gunLeft, secondWind, again, SIDES };
   root.Aether = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

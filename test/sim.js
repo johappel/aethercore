@@ -171,6 +171,23 @@ assert.strictEqual(A.newGame({ seed: 1 }).beasts.length, 0, 'erste Runde friedli
   Object.assign(F.players[0], { q: -4, r: 0 });
   assert(A.workersFor(F, 0, 'ether').includes(0) && !A.workersFor(F, 0, 'city').includes(0), 'Anführer draußen');
 }
+// Forschung 3 mit heilem Labor: ein zweiter Äthereinsatz für den Anführer, keine zweite Stadtaktion
+{
+  const F = A.newGame({ seed: 3 }), me = F.players[0], hero = me.workers[0];
+  const free = (zone) => { F.current = 0; F.done = {}; return A.workersFor(F, 0, zone).includes(0); };
+  Object.assign(hero, { used: true, did: 'Stadt' });
+  me.tracks.forschung = 3;
+  assert(!free('ether'), 'ohne Labor kein zweiter Einsatz');
+  me.labs = 1;
+  assert(free('ether') && !free('city'), 'zweiter Einsatz nur im Äther');
+  me.broken.labor = 1;
+  assert(!free('ether'), 'beschädigtes Labor');
+  me.broken.labor = 0;
+  const t = A.reachable(F, 0, 0)[0];
+  F.current = 0; F.done = {};
+  assert(A.act(F, { type: 'fly', worker: 0, q: t.q, r: t.r, level: t.level }));
+  assert(!free('ether'), 'nur einmal je Wind');
+}
 // Mannschaft: anheuern, ersetzen, Fähigkeiten, Fachleute und Tausch
 {
   const F = A.newGame({ seed: 11 }), me = F.players[0];

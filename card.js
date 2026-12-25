@@ -157,7 +157,7 @@
     const P = G.players[i], h = A.heroOf(P);
     const cargo = seen ? { wood: seen.cargoWood, stone: seen.cargoStone } : P.cargo;
     const stock = seen ? { wood: seen.stockWood, stone: seen.stockStone } : P.stock;
-    const left = P.workers.filter((w) => !w.used).length;
+    const left = P.workers.filter((w) => !w.used || A.again(P, w)).length;
     return `<div class="card hero ${turn ? (i ? 'acting' : 'mine') : 'idle'}" data-card="${i}" role="button" tabindex="0" style="--who:${h.color}" title="Anklicken: große Ansicht">
       <div class="head">${portrait(A.faceOf(P))}<div><h3>${i === 0 ? 'Du · ' : ''}${h.name}</h3><div class="dim">${h.title}</div>${turn ? `<div class="turn">${i ? '⏳' : '▶'} am Zug</div>` : ''}</div></div>
       ${stats(seen || P)}
@@ -222,8 +222,8 @@
       const can = w.kind === 'clerk' ? 'Kann: bauen, liefern, reparieren, handeln, anheuern, Einfluss.'
         : `Kann: fliegen, ernten, entern, kämpfen, abfangen${w.kind === 'hero' ? ', im Hafen auch Stadtaktionen' : ''}.`;
       const extra = w.kind === 'hero' ? h.text : skill ? `${skill.icon} ${skill.name}: ${skill.text}.` : w.kind === 'sailor' ? 'Ohne besondere Fähigkeit.' : '';
-      return slot(w.used ? 'full used' : 'full', skill ? icon + skill.icon : icon, `${name}<em class="val">${value}</em>`, w.kind === 'sailor' ? `${name}, Matrose` : name,
-        `${where} ${can} ${extra} ${w.used ? `Diese Runde schon eingesetzt (${w.did}).` : 'Noch frei.'} ${fightNote(w)}Werkstätten geben +1, nur nicht im Kampf und beim Abfangen.`);
+      return slot(w.used && !A.again(P, w) ? 'full used' : 'full', skill ? icon + skill.icon : icon, `${name}<em class="val">${value}</em>`, w.kind === 'sailor' ? `${name}, Matrose` : name,
+        `${where} ${can} ${extra} ${A.again(P, w) ? `Schon eingesetzt (${w.did}), darf diese Runde noch einmal in den Äther.` : w.used ? `Diese Runde schon eingesetzt (${w.did}).` : 'Noch frei.'} ${fightNote(w)}Werkstätten geben +1, nur nicht im Kampf und beim Abfangen.`);
     });
     for (const id of P.staff) { const s = A.STAFF[id]; crew.push(slot('full', s.icon, s.name, s.name, `Fachkraft: ${s.text}. Wirkt von selbst, braucht keinen Zug.`)); }
     const hire = Math.max(2, 6 - 3), maxSailors = 2 + P.houses;
@@ -256,7 +256,7 @@
 
     /* Einfluss */
     const me = G.players.indexOf(P), points = A.score(G, me).parts, rival = G.players[1 - me];
-    const factor = { militaer: ['⚔️', ` Stadtgeschütz: ${A.gunLeft(G, P)} Ladung.`], wirtschaft: ['💰', ` Ab Stufe ${A.ECONOMY_FROM} 1 Gold je Runde.`], forschung: ['🔬', ` Ätherschild (braucht ein Labor): ${A.shieldLeft(P)} Ladung.`] };
+    const factor = { militaer: ['⚔️', ` Stadtgeschütz: ${A.gunLeft(G, P)} Ladung.`], wirtschaft: ['💰', ` Ab Stufe ${A.ECONOMY_FROM} 1 Gold je Runde.`], forschung: ['🔬', ` Ätherschild (braucht ein Labor): ${A.shieldLeft(P)} Ladung.${P.tracks.forschung >= 3 ? A.secondWind(P) ? ' Anführer darf je Wind zweimal in den Äther.' : ' Zweiter Äthereinsatz ruht, bis ein Labor heil ist.' : ' Ab Stufe 3 darf der Anführer zweimal in den Äther.'}`] };
     const tracks = Object.entries(A.TRACKS).map(([id, name]) => {
       const n = P.tracks[id], [icon, now] = factor[id];
       return slot(n ? 'full' : G.built.rat ? 'open' : 'locked', icon, `${name}<em class="pips">${[0, 1, 2].map((k) => `<b class="${k < n ? 'on' : ''}"></b>`).join('')}</em><em class="val">${points[name]} P.</em>`, `Einfluss: ${name}`,
