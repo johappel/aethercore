@@ -2,6 +2,7 @@
 (function (root) {
   'use strict';
   const A = typeof module !== 'undefined' ? require('./engine.js') : root.Aether;
+  const St = typeof module !== 'undefined' ? require('./story.js') : root.AetherStory;
 
   /* Was eine weitere Stufe bringt: Vorsprung in der Endwertung und die sofortige Wirkung */
   function levelValue(G, pi, id) {
@@ -141,7 +142,33 @@
     return best;
   }
 
-  const api = { choose, chooseEvent };
+  const RESERVE = 5;              // so viel Holz oder Stein bleibt der KI nach einer Abgabe mindestens
+
+  /* Personen-Aufträge wie beim Menschen: annehmen und abgeben nur im Hafen, höchstens drei offen.
+     Ändert den Spielstand, darum nicht Teil von choose() (das nutzt auch der Lagebericht). */
+  function errands(G, pi) {
+    const P = G.players[pi];
+    if (G.over || !A.inPort(P)) return;
+    const S = P.quests || (P.quests = St.log());
+    for (let again = true; again;) {
+      again = false;
+      for (const place of St.PLACES) {
+        const q = St.current(S, place);
+        // Material nur aus dem Überschuss, sonst fehlt es beim Stadtausbau. Angenommen wird erst, wenn
+        // sofort abgegeben werden kann: so blockiert kein Materialauftrag einen der drei Plätze.
+        const spare = () => Object.entries(q.need.give).every(([k, v]) => k === 'lore' ? P.lore >= v : P.stock[k] >= v + RESERVE);
+        if (q && !(q.need.give && !spare())) St.accept(S, P, place);
+        const done = St.complete(S, P, place, true);
+        if (!done) continue;
+        G.log.push(`📌 ${P.name} hat den Auftrag „${done.title}“ von ${place.who} erledigt (${St.rewardText(done.reward)}).`);
+        G.logged = (G.logged || 0) + 1;
+        if (G.log.length > 80) G.log.shift();
+        again = true;
+      }
+    }
+  }
+
+  const api = { choose, chooseEvent, errands };
   root.AetherAI = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

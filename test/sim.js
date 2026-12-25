@@ -7,7 +7,7 @@ const C = require('../companion.js');
 const ids = Object.keys(A.HEROES);
 // Die erste Runde ist friedlich: Tests, die eine Bestie brauchen, setzen sie selbst
 const addBeast = (G) => { const b = { id: 998, q: -5, r: 0, level: 1, boss: false, name: 'Sturmrochen', power: 4, hp: 1, fuse: 3 }; G.beasts.push(b); return b; };
-const stats = { finds: 0, requests: 0, raids: 0, wyrm: 0, lured: 0, games: 0, rounds: 0, monument: 0, boss: 0, wins: {}, score: 0, actions: {} };
+const stats = { errands: 0, finds: 0, requests: 0, raids: 0, wyrm: 0, lured: 0, games: 0, rounds: 0, monument: 0, boss: 0, wins: {}, score: 0, actions: {} };
 
 for (let seed = 1; seed <= 300; seed++) {
   const heroes = [ids[seed % 3], ids[(seed + 1) % 3]];
@@ -34,10 +34,14 @@ for (let seed = 1; seed <= 300; seed++) {
     const rep = C.report(G);
     assert(rep.goal.length && rep.watch.length && rep.options.length <= 3, `Lagebericht, Seed ${seed}`);
     assert.strictEqual(JSON.stringify(G), before, `Zustand verändert, Seed ${seed}`);
+    const actor = G.current;
+    AI.errands(G, actor);
     const a = AI.choose(G);
     const kind = a.type === 'city' ? a.id.split(':')[0] : a.type;
     stats.actions[kind] = (stats.actions[kind] || 0) + 1;
     assert(A.act(G, a), `Ungültige KI-Aktion bei Seed ${seed}: ${JSON.stringify(a)}`);
+
+    AI.errands(G, actor);
 
     const taken = new Set();
     for (const o of [...G.islands, ...G.players, ...G.beasts]) {
@@ -54,6 +58,7 @@ for (let seed = 1; seed <= 300; seed++) {
     assert(G.warehouse.wood >= 0 && G.warehouse.stone >= 0);
   }
   const s = G.players.map((_, i) => A.score(G, i).total);
+  for (const P of G.players) stats.errands += Object.values(P.quests?.step || {}).reduce((a, b) => a + b, 0);
   stats.games++; stats.rounds += G.round; stats.score += s[0] + s[1];
   if (G.built.denkmal) stats.monument++;
   if (G.round >= 7 && !G.beasts.some((b) => b.boss)) stats.boss++;
@@ -415,4 +420,27 @@ console.log({ ...stats, rounds: stats.rounds / stats.games, score: stats.score /
   assert(A.act(F, { type: 'end' }));
   assert.strictEqual(F.current, 1);
   console.log('Manuelles Zugende ok');
+}
+
+/* KI-Aufträge: nur im Hafen, Belohnung und Material wie beim Menschen, jeder Spieler für sich */
+{
+  const F = A.newGame({ seed: 17 }), [me, rival] = F.players;
+  Object.assign(rival, { q: -4, r: 0, stock: { wood: 0, stone: 8 } });
+  AI.errands(F, 1);
+  assert.strictEqual(rival.quests, undefined, 'nicht im Hafen');
+  Object.assign(rival, { q: 2, r: 0 });
+  AI.errands(F, 1);
+  assert.deepStrictEqual([rival.stock.stone, rival.fame, F.warehouse.stone], [5, 4, 2], 'Steine für die Namen, 5 bleiben als Reserve');
+  assert.strictEqual(Object.keys(rival.quests.active).length, 3, 'höchstens drei offen');
+  assert(F.log.at(-1).includes('Steine für die Namen'));
+  rival.deeds.high += 1;
+  AI.errands(F, 1);
+  assert.deepStrictEqual([rival.fame, rival.lore], [9, 0], 'Tat nach der Annahme zählt, das Wissen geht gleich an den Schreiber');
+  assert.deepStrictEqual([me.fame, me.quests], [0, undefined]);
+  const G2 = A.newGame({ seed: 18 }), poor = G2.players[1];
+  Object.assign(poor, { q: 2, r: 0, stock: { wood: 0, stone: 7 } });
+  AI.errands(G2, 1);
+  assert.deepStrictEqual([poor.stock.stone, poor.fame], [7, 0], 'ohne Überschuss kein Material');
+  assert(stats.errands > 0, 'die KI erledigt in ganzen Partien Aufträge');
+  console.log('KI-Aufträge ok, je Spieler und Partie:', (stats.errands / stats.games / 2).toFixed(1));
 }
