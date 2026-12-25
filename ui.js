@@ -331,7 +331,7 @@
     return {
       small: `<div class="card town" data-town="1" role="button" tabindex="0" title="Anklicken: große Ansicht"><h3>Stadtausbau</h3>${store}</div>`,
       sheet: `<div class="sheet townsheet"><h2>Stadtausbau</h2>${store}<div class="cols">
-        <div><h4>Ins Stadtlager liefern</h4><div class="dim">Stadtaktion, Reiter „Arbeit“. Nur diese Lieferungen füllen das Stadtlager, Aufträge von Personen und Gebäuden nicht. Fähnchen: du ${G.flags[0]}, ${rival} ${G.flags[1]}. Jedes bringt beim nächsten öffentlichen Bau den Lohn noch einmal.</div>
+        <div><h4>Ins Stadtlager liefern</h4><div class="dim">Stadtaktion, Reiter „Arbeit“. Nur diese Lieferungen füllen das Stadtlager. Tagwerk geht in dein eigenes Lager, was du für Aufträge von Personen und Gebäuden abgibst, ist verbraucht. Fähnchen: du ${G.flags[0]}, ${rival} ${G.flags[1]}. Jedes bringt beim nächsten öffentlichen Bau den Lohn noch einmal.</div>
         <table class="private"><tbody>${orders}</tbody></table></div>
         <div><h4>Dein Viertel (dein Preis)</h4><table class="private"><tbody>${rows}</tbody></table></div></div></div>` };
   }

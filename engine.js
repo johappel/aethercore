@@ -873,7 +873,7 @@
     if (kind === 'work') {
       const n = Math.ceil(value / 2);
       if (arg === 'gold') { P.gold += n; P.worked.port = true; } else { P.stock[arg] += n; P.worked.rubble = true; }
-      log(G, `🧹 ${P.name}: ${arg === 'gold' ? 'am Hafen ausgeholfen' : 'Trümmer geräumt'}, +${n} ${NEED[arg]}.`);
+      log(G, `🧹 ${P.name}, Tagwerk: ${arg === 'gold' ? 'am Hafen ausgeholfen' : 'Trümmer geräumt'}, +${n} ${NEED[arg]}${arg === 'gold' ? '' : ' ins eigene Lager'}.`);
     } else if (kind === 'repair') {
       const own = arg === 'own';
       let { n } = repairable(G, pi, own);
@@ -895,18 +895,20 @@
       P.stock.wood -= o.wood; P.stock.stone -= o.stone;
       G.warehouse.wood += o.wood; G.warehouse.stone += o.stone;
       P.fame += o.fame; P.gold += o.gold; G.flags[pi]++;
-      log(G, `📦 ${P.name} liefert: ${o.name} (+${o.fame} Ruf).`);
+      log(G, `📦 ${P.name} liefert: ${o.name}. ${o.wood} Holz, ${o.stone} Stein ins Stadtlager, +${o.fame} Ruf, +${o.gold} Gold, 1 Fähnchen.`);
       G.orders[+arg] = newOrder(G);
     } else if (kind === 'public') {
       const b = PUBLIC[arg];
       G.warehouse.wood -= b.wood; G.warehouse.stone -= b.stone; G.built[arg] = pi + 1;
       newRequest(G, arg);
+      const paid = [];
       G.players.forEach((X, i) => {
-        const shares = (i === pi ? 1 : 0) + G.flags[i];
-        X.fame += b.fame * Math.min(shares, 3); X.gold += b.gold * Math.min(shares, 3);
+        const shares = Math.min((i === pi ? 1 : 0) + G.flags[i], 3);
+        X.fame += b.fame * shares; X.gold += b.gold * shares;
+        if (shares) paid.push(`${X.name} +${b.fame * shares} Ruf${b.gold ? `, +${b.gold * shares} Gold` : ''}`);
       });
       G.flags = G.flags.map(() => 0);
-      log(G, `🏛️ ${P.name} errichtet: ${b.name}!`);
+      log(G, `🏛️ ${P.name} errichtet: ${b.name}! Aus dem Stadtlager: ${b.wood} Holz, ${b.stone} Stein. Lohn: ${paid.join('; ')}.`);
     } else if (kind === 'request') {
       const r = requestOf(G, arg);
       for (const [k, v] of Object.entries(r.cost)) { if (k === 'wood' || k === 'stone') P.stock[k] -= v; else P[k] -= v; }
