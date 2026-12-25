@@ -162,7 +162,7 @@
     const w = warning(G);
     if (w) watch.push(w);
     if (G.round === 6) watch.push('Nächste Runde steigt der Schlundwyrm auf. Halte Abstand oder rüste dich.');
-    if (G.flags[1] && missing.length) watch.push(`${R.name} hat ${G.flags[1]} Fähnchen am Lagerhaus und kassiert beim nächsten öffentlichen Bau mit.`);
+    if (G.flags[1] && missing.length) watch.push(`${R.name} hat ${G.flags[1]} Fähnchen am Stadtlager und kassiert beim nächsten öffentlichen Bau mit.`);
     if (R.cannons > P.cannons) watch.push(`${R.name} hat mehr Kanonen als du.`);
     if (!watch.length) watch.push('Nichts Dringendes. Gute Zeit, um vorzubauen.');
     return { goal, time, options: options(G), watch: watch.slice(0, 3) };

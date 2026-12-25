@@ -111,7 +111,7 @@
 
   const BUILDINGS = {
     haus: { name: 'Wohnhaus', wood: 2, stone: 1, lore: 0, text: '+2 Ruf, +1 Matrosenplatz, jedes zweite Haus +1 Angestellter' },
-    werk: { name: 'Werkstatt', wood: 1, stone: 2, lore: 0, text: 'Alle Arbeiter +1' },
+    werk: { name: 'Werkstatt', wood: 1, stone: 2, lore: 0, text: 'Arbeiter +1 ab nächster Runde (nicht bei Kampf und Abfangen). Gratis-Reparatur im Hafen: 1 Schaden, Stadtreparatur: 1 Gebäude mehr. Je Werkstatt, höchstens 2' },
     labor: { name: 'Labor', wood: 1, stone: 2, lore: 1, text: '+1 Gold je Runde, +3 Ruf' },
   };
   const PUBLIC = {
@@ -816,8 +816,8 @@
     }
     for (const [id, b] of Object.entries(PUBLIC)) {
       if (G.built[id]) continue;
-      add('public:' + id, `${b.name} errichten`, `Lagerhaus: ${b.wood} Holz, ${b.stone} Stein`,
-        `${b.fame} Ruf je Bauherr und Fähnchen · ${b.text}`, lack(G.warehouse, b, ' im Lagerhaus'));
+      add('public:' + id, `${b.name} errichten`, `Stadtlager: ${b.wood} Holz, ${b.stone} Stein`,
+        `${b.fame} Ruf je Bauherr und Fähnchen · ${b.text}`, lack(G.warehouse, b, ' im Stadtlager'));
     }
     add('cannon', 'Kanone kaufen', '3 Gold', 'Kampfkraft +1',
       [house('handel'), ...lack(P, { gold: 3 }), P.cannons < 3 ? '' : 'nicht möglich: höchstens 3 Kanonen']);
@@ -828,8 +828,8 @@
     const goods = P.stock.wood + P.stock.stone, depot = G.warehouse.wood + G.warehouse.stone;
     add('market', 'Schwarzmarkt', '2 Ressourcen', '2 Gold',
       [house('handel'), goods < 2 ? `${2 - goods} Holz oder Stein` : '']);
-    add('steal', 'Korruption', '1 Gold', '2 Ressourcen aus dem Lagerhaus, −1 Ruf',
-      [house('handel'), ...lack(P, { gold: 1 }), depot < 2 ? `${2 - depot} Ressource(n) im Lagerhaus` : '']);
+    add('steal', 'Korruption', '1 Gold', '2 Ressourcen aus dem Stadtlager, −1 Ruf',
+      [house('handel'), ...lack(P, { gold: 1 }), depot < 2 ? `${2 - depot} Ressource(n) im Stadtlager` : '']);
     for (const [from, to] of [['wood', 'stone'], ['stone', 'wood']])
       add('swap:' + from, `Tausch: 2 ${NEED[from]} gegen 1 ${NEED[to]}`, `2 ${NEED[from]}`, `1 ${NEED[to]}`,
         [house('handel'), P.stock[from] >= 2 ? '' : `${2 - P.stock[from]} ${NEED[from]}`]);
@@ -918,7 +918,7 @@
     else if (kind === 'hold') { P.gold -= HOLD_FEE; P.holds++; log(G, `📦 ${P.name} baut den Frachtraum auf ${hull(P)} Plätze aus.`); }
     else if (kind === 'harpoon') { P.gold -= 4; P.harpoons++; log(G, `🪝 ${P.name} kauft eine zweite Harpune.`); }
     else if (kind === 'market') { take(P.stock); take(P.stock); P.gold += 2; log(G, `🪙 ${P.name} handelt auf dem Schwarzmarkt.`); }
-    else if (kind === 'steal') { P.gold--; take(G.warehouse, P.stock); take(G.warehouse, P.stock); P.fame--; log(G, `🗝️ ${P.name} bedient sich am Lagerhaus.`); }
+    else if (kind === 'steal') { P.gold--; take(G.warehouse, P.stock); take(G.warehouse, P.stock); P.fame--; log(G, `🗝️ ${P.name} bedient sich am Stadtlager.`); }
     else if (kind === 'hire') {
       const s = G.tavern[+arg];
       P.gold -= hireFee(value);

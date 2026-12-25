@@ -15,7 +15,7 @@ header > #round, header > #wind { background: #1a1533cc; border: 1px solid var(-
 #wind { margin-right: auto; }
 header button { border-radius: 18px; background: #2b2350dd; padding: 4px 10px; }
 #round, #wind { font-size: 13px; }
-#middle { flex: 1; min-height: 0; display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+#middle { position: relative; flex: 1; min-height: 0; display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
 #camera { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; max-height: 100%; flex-wrap: wrap; }
 #camera button { font-size: 12px; padding: 3px 9px; background-color: #1a1533cc; }
 #camera button.on { background-color: var(--gold); }
@@ -25,10 +25,30 @@ header button { border-radius: 18px; background: #2b2350dd; padding: 4px 10px; }
 #rival .card { margin: 0; }
 #rival .line, #rival .card > .dim { display: none; }
 #rival .face { width: 40px; height: 40px; }
-#book { width: 290px; flex: 1; min-height: 0; overflow-y: auto; padding: 10px; background: #14102cf2; border: 1px solid var(--gold); border-radius: 12px; }
+#book { position: absolute; top: 0; bottom: 0; right: 258px; z-index: 1; width: 290px; overflow-y: auto; padding: 10px; background: #14102cf2; border: 1px solid var(--gold); border-radius: 12px; }
 #book[hidden] { display: none; }
-#book[data-page="quests"] > :is(h3, #log), #book[data-page="log"] > :is(#people, #town) { display: none; }
+#book[data-page="quests"] > :is(h3, #log), #book[data-page="log"] > #people { display: none; }
 #book > h3 { margin: 0 0 6px; font-size: 16px; }
+/* Stadtausbau: Stadtlager und Baukosten liegen immer offen, wie auf dem Spieltisch */
+#town { width: 250px; flex: 0 1 auto; min-height: 90px; overflow-y: auto; pointer-events: auto; }
+#town .card { margin: 0; padding: 7px 8px; cursor: pointer; }
+#town .card:hover, #town .card:focus-visible { border-color: var(--gold); box-shadow: 0 0 14px #ffd98a88; }
+.plates-city { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.plate { border: 1px solid var(--line); border-radius: 8px; background: #0006; padding: 3px 5px; text-align: center; font-size: 11px; line-height: 1.3; }
+.plate b { display: block; font-size: 12px; }
+.plate .price { display: block; font-size: 15px; font-weight: 700; }
+.plate.ready { border: 2px solid #4dff7a; background: #16301f; }
+.plate.built { opacity: .6; }
+.plate.broken { border-color: #ff6b5e; }
+.private { width: 100%; border-collapse: collapse; font-size: 11px; line-height: 1.3; }
+.private th, .private td { text-align: left; vertical-align: top; padding: 3px 4px 3px 0; border-top: 1px solid #ffffff1f; }
+.private .price { white-space: nowrap; font-size: 12px; }
+.ok-text { color: #7dff9a; }
+#town h3 { margin: 0 0 3px; font-size: 12px; color: var(--gold); }
+.townsheet h2 { margin: 0 0 6px; }
+.townsheet .plates-city { grid-template-columns: repeat(4, 1fr); }
+.townsheet .private { font-size: 13px; }
+.townsheet .effect { font-weight: normal; font-size: 12px; }
 #dock { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; min-height: 0; }
 #me { width: 236px; flex: 0 0 auto; }
 #me .card { margin: 0; }
@@ -131,6 +151,17 @@ dialog h2 { font-family: Georgia, serif; color: var(--gold); margin-top: 0; }
   #turn { order: -1; flex-basis: 100%; }
   #me, #pixel.open { width: calc(50% - 5px); }
   #me .line, #me .card > .dim, #rival { display: none; }
+  #town { width: 150px; max-height: 100%; font-size: 12px; }
+  #book { right: 0; max-width: 100%; }
+  #town .plates-city { grid-template-columns: 1fr; }
+  #town h3 { font-size: 11px; }
+  #town .depot span { font-size: 15px; }
+  #town .depot b { font-size: 19px; }
+  #town .plate .price { font-size: 12px; }
+  .townsheet .plates-city { grid-template-columns: 1fr 1fr; }
+  .townsheet .cols { grid-template-columns: 1fr; }
+  .private th, .private td { display: block; border: 0; padding: 0; }
+  .private th { border-top: 1px solid #ffffff1f; padding-top: 3px; }
   #pixel .card { max-height: 16vh; }
 }
 
@@ -212,6 +243,7 @@ dialog.wide { max-width: 860px; }
 .depot em { width: 100%; text-align: center; font-style: normal; font-size: 11px; color: var(--dim); }
 #rival .depot { display: none; }
 .sheet .depot { max-width: 340px; }
+.sheet.townsheet .depot { margin: 6px auto; }
 
 /* Kosten- und Punktetabelle, Fehlmengen */
 .bad { color: #ff9b8a; }

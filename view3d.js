@@ -194,9 +194,9 @@
       if (r1 > 0) poly(hi.map(project), shade(color, 1), o.stroke, o.width);
     }
 
-    function text(str, v, color, scale, min) {
+    function text(str, v, color, scale, min, max) {
       const p = project(v);
-      const px = Math.max(min || 9, p.s * scale);
+      const px = Math.min(max || Infinity, Math.max(min || 9, p.s * scale));
       ctx.font = `700 ${px}px Alegreya, "Palatino Linotype", Georgia, serif`;
       ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
       ctx.lineWidth = 3; ctx.strokeStyle = '#000c'; ctx.fillStyle = color || '#fff';
@@ -258,7 +258,10 @@
       const pub = { 0: 'handel', 2: 'taverne', 3: 'rat', 5: 'denkmal' }[slot];
       if (pub) {
         const built = !!G.built[pub];
-        if (!built) {
+        if (!built) {                                              // Preisschild am Bauplatz; grün, wenn das Lager reicht
+          const b = A.PUBLIC[pub], ready = G.warehouse.wood >= b.wood && G.warehouse.stone >= b.stone;
+          text(b.name, { ...c, y: 2.15 }, '#fff', 0.26, 11, 16);
+          text(`🌲${b.wood} ⛰️${b.stone}`, { ...c, y: 1.7 }, ready ? '#7dff9a' : '#ffe2a0', 0.32, 12, 19);
           [[-0.35, -0.2, 0.5], [0.3, -0.15, 0.25], [0.05, 0.35, 0.36]].forEach(([dx, dz, hh]) =>
             box({ x: c.x + dx, z: c.z + dz }, top, top + hh, 0.17, 0.13, '#77706a', { n: 4 }));
         } else if (pub === 'denkmal') {

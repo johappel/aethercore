@@ -32,7 +32,8 @@
       <div id="wind"></div>
       <button id="score" title="Punktestand: Du : Gegner. Anklicken für die Rechnung"></button>
       <button id="costs" title="Was kostet welche Stadtaktion?">📋 <span class="lbl">Kosten</span></button>
-      <button id="errands" aria-expanded="false" aria-controls="book" title="Menschen der Stadt, ihre Anliegen und das Lagerhaus">📜 <span class="lbl">Aufträge</span></button>
+      <button id="townbtn" title="Stadtausbau: Stadtlager, Baukosten und Lieferungen">🏛️ <span class="lbl">Ausbau</span></button>
+      <button id="errands" aria-expanded="false" aria-controls="book" title="Menschen der Stadt und ihre Anliegen">📜 <span class="lbl">Aufträge</span></button>
       <button id="logbook" aria-expanded="false" aria-controls="book" title="Was bisher geschehen ist">📖 <span class="lbl">Logbuch</span></button>
       <button id="report" title="Lagebericht">🗺️ <span class="lbl">Lagebericht</span></button>
       <button id="help" title="Regeln">❓ <span class="lbl">Regeln</span></button>
@@ -57,7 +58,8 @@
       </div>
       <div id="side">
         <div id="rival"></div>
-        <aside id="book" hidden><div id="people"></div><div id="town"></div><h3>Logbuch</h3><div id="log"></div></aside>
+        <div id="town"></div>
+        <aside id="book" hidden><button id="bookclose" class="x" aria-label="Schließen" title="Schließen (Esc)">✕</button><div id="people"></div><h3>Logbuch</h3><div id="log"></div></aside>
       </div>
     </div>
     <div id="dock">

@@ -165,6 +165,8 @@ header > #wind { padding: 3px 14px; line-height: 1.15; text-align: center; }
 .sheet .explain h4 { margin: 0 0 4px; }
 .sheet .explain h4::after { display: none; }
 .sheet .head > .stats { margin-right: 40px; }
+dialog > .x { position: absolute; top: 8px; right: 8px; width: 32px; height: 32px; padding: 0; border-radius: 50%; font: 16px/1 system-ui; }
+#book > .x { float: right; width: 28px; height: 28px; padding: 0; border-radius: 50%; font: 14px/1 system-ui; }
 .sheet .x { position: absolute; top: -6px; right: -8px; width: 32px; height: 32px; padding: 0; border-radius: 50%; font: 16px/1 system-ui; }
 /* Niedrige Fenster: Kopf und Schiff kleiner, engere Abstände */
 @media (max-height: 800px) {
