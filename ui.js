@@ -244,7 +244,8 @@
     if (spot.person || !spot.pub) return `${who}\n${spot.place.place}\n${talk}`;
     const b = A.PUBLIC[spot.pub];
     if (G.built[spot.pub]) return `${b.name}\n${b.text}\nKlicken zum Betreten`;
-    return `${b.name} (noch nicht errichtet)\nKosten aus dem Stadtlager: ${b.wood} Holz, ${b.stone} Stein\n${who}: ${talk}`;
+    const needs = spot.pub === 'denkmal' ? A.monumentNeeds(G) : [];
+    return `${b.name} (noch nicht errichtet)${needs.length ? `\nErst müssen stehen: ${needs.join(', ')}` : ''}\nKosten aus dem Stadtlager: ${b.wood} Holz, ${b.stone} Stein\n${who}: ${talk}`;
   }
   /* Errichtetes Gebäude: seine Stadtaktionen, dazu die Person davor */
   function enter(spot) {
@@ -316,8 +317,9 @@
     const plates = Object.entries(A.PUBLIC).map(([id, b]) => {
       const built = G.built[id], broken = G.broken[id], o = !built && need(0, 'public:' + id);
       const short = { wood: Math.max(0, b.wood - G.warehouse.wood), stone: Math.max(0, b.stone - G.warehouse.stone) };
-      const state = broken ? '⚠️ beschädigt' : built ? '✅ steht' : o.ok ? '<span class="ok-text">🔨 jetzt baubar!</span>' : `fehlt ${price(short)}`;
-      return `<div class="plate ${broken ? 'broken' : built ? 'built' : o.ok ? 'ready' : ''}" title="${b.text}"><b>${b.name}</b><span class="price">${price(b)}</span>${state}</div>`;
+      const locked = id === 'denkmal' && A.monumentNeeds(G).length;
+      const state = broken ? '⚠️ beschädigt' : built ? '✅ steht' : locked ? '🔒 erst die anderen 3' : o.ok ? '<span class="ok-text">🔨 jetzt baubar!</span>' : `fehlt ${price(short)}`;
+      return `<div class="plate ${broken ? 'broken' : built ? 'built' : o.ok ? 'ready' : ''}" title="${b.text}${locked ? `. Erst müssen stehen: ${A.monumentNeeds(G).join(', ')}` : ''}"><b>${b.name}</b><span class="price">${price(b)}</span>${state}</div>`;
     }).join('');
     const can = (i, id) => {
       const o = need(i, 'build:' + id);
@@ -996,7 +998,7 @@
     <p><b>Schiff reparieren</b> geschieht im Hafen von selbst und kostet 1 Material je Schaden; jede heile Werkstatt macht einen kostenlos. Ohne Material bleiben höchstens 2 Schäden.</p>
     <p><b>Ätherschild:</b> Mit einem heilen Labor fängt er 1 Schaden am Schiff oder 1 Wucht gegen dein Viertel ab (ab Forschung Stufe 2: zwei). <b>Forschung Stufe 3:</b> Mit einem heilen Labor darf dein Anführer je Wind ein zweites Mal in den Äther, in einem späteren Zug. <b>Stadtgeschütz:</b> Steht der Regierungssitz, senkt deine Militärstufe die Wucht gegen dein Viertel oder die öffentlichen Gebäude. Beide laden sich mit jedem Wind neu. Beschädigte Gebäude geben keinen Bonus, bis sie repariert sind.</p></details>
     <details name="rules"><summary>Ende</summary>
-    <p><b>Ende:</b> Kriegsdenkmal steht und jemand hat ${A.FAME_GOAL} Ruf, spätestens nach Runde ${A.MAX_ROUND}.</p>
+    <p><b>Ende:</b> Das Kriegsdenkmal lässt sich erst errichten, wenn Handelshaus, Taverne und Regierungssitz stehen. Die Partie endet, wenn es steht und jemand hat ${A.FAME_GOAL} Ruf, spätestens nach Runde ${A.MAX_ROUND}.</p>
     <p><b>Sieg:</b> Die meisten Punkte: Ruf + 2 je heilem Wohnhaus + Einfluss. <b>Einfluss ist ein Wettstreit:</b> Wer in Militär, Wirtschaft oder Forschung die höhere Stufe hat, bekommt ${A.CONTEST} Punkte, bei Gleichstand beide ${A.CONTEST / 2}. Sofort wirken Militär (Stadtgeschütz), Forschung (ab Stufe 2 doppelter Ätherschild, ab Stufe 3 Anführer zweimal in den Äther) und Wirtschaft (ab Stufe ${A.ECONOMY_FROM} 1 Gold je Runde). Der Punktestand oben zeigt die Rechnung.</p></details>`;
 
   function start() {

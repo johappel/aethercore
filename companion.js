@@ -152,6 +152,7 @@
     const goal = [
       missing.length ? `Der Stadt fehlen noch: ${missing.join(', ')}.` : 'Das Denkmal steht, die Stadt ist wieder ganz.',
       `Die Partie endet, wenn das Denkmal steht und jemand ${A.FAME_GOAL} Ruf hat, spätestens nach Runde ${A.MAX_ROUND}.`,
+      ...(A.monumentNeeds(G).length ? [`Das Denkmal lässt sich erst errichten, wenn auch ${A.monumentNeeds(G).join(', ')} ${A.monumentNeeds(G).length > 1 ? 'stehen' : 'steht'}.`] : []),
       fame ? `Dir fehlen noch ${fame} von ${A.FAME_GOAL} Ruf.` : `Du hast die ${A.FAME_GOAL} Ruf erreicht.`,
       `Gewonnen hat, wer am Ende die meisten Punkte hat. Stand jetzt: du ${mine}, ${R.name} ${theirs}.`,
     ];

@@ -120,6 +120,9 @@
     rat: { name: 'Regierungssitz', wood: 2, stone: 4, fame: 4, gold: 1, text: 'Ermöglicht Einfluss für die Endwertung' },
     denkmal: { name: 'Kriegsdenkmal', wood: 5, stone: 5, fame: 8, gold: 0, text: 'Leitet das Spielende ein' },
   };
+  /* Erst die Stadt, dann das Gedenken: ohne diese drei Gebäude kein Denkmal */
+  const BEFORE_MONUMENT = ['handel', 'taverne', 'rat'];
+  const monumentNeeds = (G) => BEFORE_MONUMENT.filter((id) => !G.built[id]).map((id) => PUBLIC[id].name);
   const TRACKS = { militaer: 'Militär', wirtschaft: 'Wirtschaft', forschung: 'Forschung' };
   /* Endwertung je Bereich: Die höhere Stufe bekommt CONTEST Punkte, bei Gleichstand beide die Hälfte */
   const CONTEST = 6, ECONOMY_FROM = 2;
@@ -817,7 +820,7 @@
     for (const [id, b] of Object.entries(PUBLIC)) {
       if (G.built[id]) continue;
       add('public:' + id, `${b.name} errichten`, `Stadtlager: ${b.wood} Holz, ${b.stone} Stein`,
-        `${b.fame} Ruf je Bauherr und Fähnchen · ${b.text}`, lack(G.warehouse, b, ' im Stadtlager'));
+        `${b.fame} Ruf je Bauherr und Fähnchen · ${b.text}`, [...(id === 'denkmal' ? monumentNeeds(G) : []), ...lack(G.warehouse, b, ' im Stadtlager')]);
     }
     add('cannon', 'Kanone kaufen', '3 Gold', 'Kampfkraft +1',
       [house('handel'), ...lack(P, { gold: 3 }), P.cannons < 3 ? '' : 'nicht möglich: höchstens 3 Kanonen']);
@@ -1077,7 +1080,7 @@
     return s;
   }
 
-  const api = { baseValue, riskNeed, hull, MAX_HOLDS, SKILLS, STAFF, ERRANDS, FINDS, REQUESTS, SPIKE, fightValue, hasRoom, trackGold, buildCost, prey, R, HULL, MAX_ROUND, FAME_GOAL, DIRS, DIR_NAMES, LEVELS, HEROES, heroOf, faceOf, EVENTS, BUILDINGS, PUBLIC, TRACKS, ALL,
+  const api = { monumentNeeds, baseValue, riskNeed, hull, MAX_HOLDS, SKILLS, STAFF, ERRANDS, FINDS, REQUESTS, SPIKE, fightValue, hasRoom, trackGold, buildCost, prey, R, HULL, MAX_ROUND, FAME_GOAL, DIRS, DIR_NAMES, LEVELS, HEROES, heroOf, faceOf, EVENTS, BUILDINGS, PUBLIC, TRACKS, ALL,
     dist, isCity, inPort, inBoard, newGame, act, odds, resolve, forecast, range, reachable, harvestable, boardable, targets,
     workersFor, cityOptions, cargoUsed, cargoFree, score, trackSwing, CONTEST, ECONOMY_FROM, intact, works, threats, interceptable, RESCUE_FAME, repairable, shieldLeft, gunLeft, secondWind, again, SIDES };
   root.Aether = api;

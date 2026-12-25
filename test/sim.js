@@ -263,6 +263,19 @@ assert.strictEqual(A.newGame({ seed: 1 }).beasts.length, 0, 'erste Runde friedli
   while (F.round === round) A.act(F, { type: 'pass' });
   assert(option(), 'neuer Aushang');
 }
+// Denkmal: erst wenn die drei anderen öffentlichen Gebäude stehen
+{
+  const F = A.newGame({ seed: 13 });
+  F.warehouse = { wood: 9, stone: 9 };
+  F.built = { handel: 1, taverne: 1 };
+  const option = () => A.cityOptions(F, 0, 2).find((o) => o.id === 'public:denkmal');
+  const build = () => A.act(F, { type: 'city', worker: A.workersFor(F, 0, 'city').pop(), id: 'public:denkmal' });
+  assert.deepStrictEqual([option().ok, option().missing], [false, ['Regierungssitz']]);
+  assert(!build(), 'gesperrt');
+  F.built.rat = 2;
+  assert(option().ok && build(), 'alle drei stehen');
+  console.log('Denkmal-Voraussetzung ok');
+}
 // Geschichten: jede hat Auftakt und drei Enden; Fortsetzung und Versprechen wirken
 {
   const T = require('../tales.js');
