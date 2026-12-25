@@ -16,6 +16,15 @@
   /* Stände vor den eigenen Einsätzen dieses Zuges, für „Rückgängig“ */
   let past = [];
 
+  /* Die laufende Partie überlebt das Neuladen; erst die Wahl in einer neuen Partie überschreibt sie */
+  const SAVE = 'aether.save';
+  function save() {
+    if (!G) return;
+    try {
+      localStorage.setItem(SAVE, JSON.stringify({ v: 1, G, quests, past, sel, news, seenLog, told, reported, story, seen: [...seenMoments] }));
+    } catch { /* Speicher voll oder gesperrt: dann eben ohne */ }
+  }
+
   /* Zielfelder der gewählten Aktion */
   function marks() {
     if (!G || !human() || sel === null || !A.workersFor(G, 0, 'ether').includes(sel)) return [];
@@ -54,7 +63,7 @@
 
   let reach = false;
   const flying = () => human() && mode === 'fly' && sel !== null && A.workersFor(G, 0, 'ether').includes(sel);
-  let ground = localStorage.getItem('aether.ground') === '1';
+  let ground = localStorage.getItem('aether.ground') !== '0';
   $('ground').classList.toggle('on', ground);
 
   function draw() {
@@ -534,6 +543,7 @@
   }
 
   function render() {
+    save();
     $('round').innerHTML = `Runde <b>${G.round}</b>/${A.MAX_ROUND}<span class="goal"> · Ende: Denkmal und ${A.FAME_GOAL} Ruf</span>`;
     $('score').innerHTML = `🏆 <span class="lbl">Punkte</span> <b>${A.score(G, 0).total}</b> : ${A.score(G, 1).total}`;
     $('wind').innerHTML = `💨 Nächster Wind: <b>${G.wind.name}</b> nach <b>${A.DIR_NAMES[G.wind.dir]}</b> <span class="dim">(Oben ${G.wind.moves[2]} · Mitte ${G.wind.moves[1]} · Unten ${G.wind.moves[0]})</span>`;
@@ -608,6 +618,7 @@
     modal(`<h2>Ereignis</h2><div>${lead}</div><div class="draw">${cards}</div>${find}${state}`, (b) => {
       const drawn = pd.events[+b.dataset.e];
       const text = A.resolve(G, +b.dataset.e, b.dataset.r === 'find' ? 'find' : b.dataset.r === '1');
+      save();
       const ev = A.EVENTS[drawn], scene = G.scene, tale = window.AetherTales[ev.name];
       const beast = scene && scene.beast ? `<p class="story alarm-story">🐙 Ein Schrei über euch! Der Lärm hat etwas geweckt: <b>${scene.beast.name}</b> (Stärke ${scene.beast.power}) schiebt sich aus den Wolken. In ${scene.beast.fuse} Runden greift sie an.</p>` : '';
       const crash = scene && scene.crashed ? '<p class="story">Das Schiff sackt ab. Ein Schlepper bringt euch mit letzter Kraft in den Hafen.</p>' : '';
@@ -648,6 +659,7 @@
   function roundReport() {
     if (G.round === reported || !human()) return;
     reported = G.round;
+    save();
     if (autoReport) showReport();
   }
 
@@ -711,6 +723,7 @@
     if (a.type === 'pass' || a.type === 'end' || G.seed !== seed) past = [];
     else past.push(before);
     tipShown = null; goal = null; news = []; seenLog = last; forced = null;
+    save();                                              // sofort, sonst ließe sich ein Würfelwurf durch Neuladen zurückholen
     advance(false, beast && beast.hp < hp ? beast : null);
   }
 
@@ -1007,6 +1020,20 @@
     }, 'pick');
   }
 
+  /* Gespeicherte Partie fortsetzen; false, wenn es keine gibt oder sie nicht lesbar ist */
+  function resume() {
+    try {
+      const s = JSON.parse(localStorage.getItem(SAVE));
+      if (s?.v !== 1) return false;
+      ({ G, quests, past, sel, news, seenLog, told, reported, story } = s);
+      seenMoments = new Set(s.seen);
+      shown = scores(G.players[0]);
+      view.preset('over');
+      advance(true);                                     // lässt auch einen unterbrochenen Gegnerzug weiterlaufen
+      return true;
+    } catch { return false; }
+  }
+
   /* Vorspann vor der ersten Wahl; danach nur noch auf Wunsch */
   function intro() {
     window.AetherIntro.play(modal, Card.portrait('denkmal'), () => { localStorage.setItem('aether.intro', '1'); start(); });
@@ -1025,6 +1052,8 @@
   window.addEventListener('resize', draw);
   window.AetherUI_view = view;
   window.AetherUI = { state: () => G };
-  start();
-  if (!localStorage.getItem('aether.intro')) intro();
+  if (!resume()) {
+    start();
+    if (!localStorage.getItem('aether.intro')) intro();
+  }
 })();
