@@ -1,0 +1,114 @@
+# Aethercore: Plan für 2 oder 3 Spieler, auch am selben Gerät
+
+Stand 25.12.2026. Nur Planung, noch nichts gebaut. Alle Zahlen für drei Spieler sind **Startwerte**, die die Simulation bestätigen oder widerlegen muss.
+
+## Grundsatz
+Beim Start wählt man **2 oder 3 Plätze**, und jeder Platz ist **Mensch oder KI** (mindestens ein Mensch). Mehrere Menschen spielen am selben Gerät. Das Duell bleibt regelgleich wie heute, die KI-Spieler verbünden sich nicht. Ein vierter Champion ist ein eigenes, späteres Vorhaben.
+
+| Besetzung | Modus |
+|---|---|
+| 1 Mensch + 1 KI | wie heute |
+| 2 Menschen | Duell am selben Gerät |
+| 1 Mensch + 2 KI | zu dritt allein |
+| 2 Menschen + 1 KI | zu dritt mit KI |
+| 3 Menschen | ganz ohne KI |
+
+## 1. Stadtaufteilung
+Rund um den Turm liegen sechs Plätze (im Uhrzeigersinn ab Osten: 0, 5, 4, 3, 2, 1).
+
+| Platz | 2 Spieler (wie heute) | 3 Spieler |
+|---|---|---|
+| 0 | Handelshaus | Viertel Spieler A |
+| 1 | Viertel A | Handelshaus |
+| 2 | Taverne | Viertel Spieler B |
+| 3 | Regierungssitz | Taverne |
+| 4 | Viertel B | Viertel Spieler C |
+| 5 | Kriegsdenkmal | Regierungssitz |
+| Turm | | Kriegsdenkmal (auf der Spitze) |
+
+**Einschläge:** Heute gehört nicht jede Seite zu dem, was dort steht: Ein Treffer auf Platz 0 (Handelshaus) beschädigt das Viertel von A. A, B und die öffentlichen Gebäude werden je mit 1/3 getroffen.
+
+Zu dritt soll gelten: **getroffen wird, was man sieht.** Plätze 0, 2, 4 treffen das jeweilige Viertel, 1, 3, 5 die öffentlichen Gebäude. Damit wird jedes Viertel nur noch halb so oft getroffen (1/6), die öffentlichen Gebäude öfter (1/2). Weil alle drei sie reparieren und verteidigen können, ist das vertretbar, muss aber gemessen werden.
+
+**Startplätze:** Jedes Schiff startet im Hafenring vor dem eigenen Viertel.
+
+## 2. Wertung
+Ruf und Wohnhäuser bleiben unverändert. Nur der Einfluss (Militär, Wirtschaft, Forschung) braucht eine neue Regel. Stufe 0 bringt nie Punkte.
+
+| Lage (je Bereich) | Punkte |
+|---|---|
+| Alle verschieden hoch | 6 / 3 / 0 |
+| Zwei teilen Platz 1 | 4 / 4 / 0 |
+| Einer vorn, zwei dahinter gleich | 6 / 1 / 1 |
+| Alle drei gleich | 3 / 3 / 3 |
+
+Halbe Punkte werden abgerundet.
+
+**Weitere Regeln zu dritt**
+- **Öffentliche Gebäude:** Fähnchen-Belohnung wie heute, für alle drei, höchstens 3 Anteile.
+- **Stadtverteidigung:** Alle drei dürfen mit dem Stadtgeschütz helfen, reihum ab dem Startspieler.
+- **Schlundwyrm:** greift reihum öffentlich, A, B, C an.
+- **Spielende:** unverändert (Denkmal und 30 Ruf, spätestens nach Runde 14). Der Startspieler wechselt reihum (5 / 5 / 4 Mal).
+- **Zug:** unverändert, je ein Einsatz im Äther und in der Stadt.
+
+## 3. Balance
+
+### Vergleichswerte Duell (`node test/sim.js`, 300 Partien, KI gegen KI)
+| Messgröße | Heute |
+|---|---|
+| Runden je Partie | 13,4 |
+| Denkmal errichtet | 138 von 300 (46 %) |
+| Punkte je Spieler | 68 |
+| Siege Kaelen / Gideon / Rox | 101 / 92 / 101 |
+| Schlundwyrm besiegt | 0 |
+
+Der Wyrm fällt schon im Duell in keiner Simulationspartie. Das liegt außerhalb dieses Plans, sollte aber nicht dem dritten Spieler angelastet werden.
+
+### Startwerte zu dritt
+| Stellschraube | 2 Spieler | 3 Spieler |
+|---|---|---|
+| Inseln beim Start / Mindestzahl | 16 / 14 | 20 / 18 |
+| Grüne Inseln mindestens | 7 | 10 |
+| Offene Stadtlieferungen | 3 | 4 |
+| Matrosen in der Taverne | 3 | 4 |
+| Bestien gleichzeitig (ohne Wyrm) | 2 | 3 |
+| Brettradius | 5 | 5 |
+| Kosten der öffentlichen Gebäude | | unverändert |
+
+### Ziele für die Simulation (mindestens 900 Partien)
+- Jeder Champion und jeder Sitzplatz gewinnt 28 bis 39 % (fair wären 33 %).
+- Punkte je Spieler höchstens 10 % unter dem Duell.
+- Denkmal in 40 bis 65 % der Partien.
+- Viertel werden nicht so selten getroffen, dass Ätherschild und Reparatur unwichtig werden.
+
+Nachgestellt wird immer nur eine Stellschraube auf einmal.
+
+## 4. Oberfläche
+- Startbildschirm: 2 oder 3 Plätze, je Platz Mensch oder KI und ein Champion (keiner doppelt).
+- Zwei Gegneranzeigen, auf dem Tablet platzsparend untereinander oder umschaltbar.
+- Punktestand, Endbildschirm und Einflussfelder zeigen alle drei.
+- Texte mit "der Gegner" nennen den Namen.
+- Die zwei KI-Züge müssen sich beschleunigen oder überspringen lassen.
+
+### Mehrere Menschen an einem Gerät
+Es gibt keine verdeckten Karten oder geheimen Vorräte, deshalb muss nichts verborgen werden.
+
+- **Übergabe:** Wechselt der Zug zu einem anderen Menschen, erscheint "Jetzt ist <Name> am Zug" und wartet auf einen Klick. Mit nur einem Menschen entfällt das.
+- **Aktiver Spieler:** Heldentableau, Brettmarkierungen, "Mein Schiff" und Lagebericht gehören immer dem Menschen am Zug. Während KI-Zügen bleibt der letzte Mensch eingestellt.
+- **Anrede:** Bei mehreren Menschen steht der Name statt "Du".
+- **Geschichten und Aufträge:** Die Anliegen der Stadtbewohner werden je Mensch geführt, auch die Zähler für den Lagebericht. Vermutlich der kniffligste Teil.
+- **Entscheidungen und Meldungen:** Sie gehen an den betroffenen Spieler. Was ihn während eines fremden Zuges trifft (Wind, Bestie, erfülltes Versprechen), sieht er zu Beginn seines Zuges.
+- **Zug beenden:** Jeder Mensch beendet seinen Zug selbst und kann vorher Einsätze zurücknehmen, wie heute.
+
+## 5. Reihenfolge
+1. **Kern verallgemeinern**, weiterhin zu zweit: Jeder Platz ist "Mensch" oder "KI", statt "Spieler 1 bist du". Probe: Die Simulation liefert bei gleichem Zufallsstartwert exakt dieselben Ergebnisse wie vorher.
+2. **Duell am selben Gerät:** Übergabe, wechselnde Anzeige, Aufträge je Mensch. Dann Testspiel.
+3. **Regeln zu dritt** samt KI-Bewertung und Balancemessung, noch ohne Grafik.
+4. **Stadtansicht** (2D und 3D-Modelle) mit drei Vierteln und dem Denkmal auf dem Turm.
+5. **Oberfläche und Texte zu dritt**, dann Testspiel.
+
+Schritt 2 ist für sich nutzbar, denn er braucht weder neue Stadt noch neue Wertung oder Balance. Nach Schritt 3 lässt sich entscheiden, ob sich die Grafikarbeit lohnt.
+
+## Offene Entscheidungen
+- Kriegsdenkmal auf dem Turm: passt das zur Spielidee von Frithjof?
+- Zu dritt "getroffen wird, was man sieht", im Duell aber die alte Zuordnung: so lassen oder später angleichen?
