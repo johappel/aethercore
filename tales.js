@@ -80,6 +80,16 @@
       safe: '„Behalt es“, sagst du. Sie lächelt und gibt dir stattdessen Münzen mit auf den Weg.',
       win: 'Vergilbte Pläne, sauber gerollt. „Baut etwas, in dem man alt werden kann.“',
       lose: 'Die Leiter bricht. Ihr kommt mit Schrammen wieder hoch, die Pläne bleiben unten.' },
+    'Das Floß der Gestrandeten': {
+      intro: 'Drei Gestalten winken mit einem Hemd. Ihr Floß ist kaum mehr als ein paar Planken. „Wir kennen in der Stadt jeden, der anpacken kann“, ruft die Älteste.',
+      safe: 'Ihr werft Wasser und Zwieback hinüber. Zum Dank fliegt eine Münze zurück.',
+      win: 'An Bord erzählen sie drei Abende lang. Am Ende schreibt die Älteste dir ein paar Zeilen: „Zeig das, und jeder Werber hört dir zu.“',
+      lose: 'Sie essen, was sie finden, und gehen am ersten Felsen ohne ein Wort von Bord.' },
+    'Signalfeuer der Karawane': {
+      intro: 'Drei bunte Feuer im Dunst: die Händlerkarawane. Ihre Schiffe liegen Bordwand an Bordwand, dazwischen wird gefeilscht.',
+      safe: 'Ihr winkt, sie winken. Ein Bündel Ladung treibt herüber, das niemand mehr wollte.',
+      win: 'Die Karawanenmeisterin drückt dir eine durchlöcherte Münze in die Hand. „Damit handelt ihr mit uns, wann ihr wollt.“',
+      lose: 'Beim Anlegen kracht ihr gegen einen Ausleger. Die Karawane zieht fluchend weiter.' },
   };
 
   root.AetherTales = TALES;

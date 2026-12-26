@@ -4,13 +4,22 @@
   const A = typeof module !== 'undefined' ? require('./engine.js') : root.Aether;
   const St = typeof module !== 'undefined' ? require('./story.js') : root.AetherStory;
 
+  /* Was die nächste Stufe sofort bringt, grob in denselben Punkten wie die übrigen Aktionen */
+  function nextEffect(G, pi, id) {
+    const P = G.players[pi], next = P.tracks[id] + 1, left = Math.max(0, A.lastRound(G) - G.round);
+    const table = {
+      militaer: [A.works(G, 'rat') ? 4 : 1, 4, A.works(G, 'rat') ? 4 : 1, 5, 6, 9],
+      wirtschaft: [left, left, left * 1.2, 9, 6, 9],
+      forschung: [left * 0.8, 2, 3, P.plots ? 5 : 3, 6, 10],
+    };
+    return table[id][next - 1] || 0;
+  }
+
   /* Was eine weitere Stufe bringt: Vorsprung in der Endwertung und die sofortige Wirkung */
   function levelValue(G, pi, id) {
-    const P = G.players[pi], { own, rival } = A.trackSwing(G, pi, id);
-    const now = id === 'militaer' ? (A.works(G, 'rat') ? 4 : 0)
-      : id === 'forschung' ? (P.tracks.forschung === 1 && A.intact(P, 'labor') ? 4 : 0)
-        : P.tracks.wirtschaft === A.ECONOMY_FROM - 1 ? Math.max(0, 14 - G.round) : 0;
-    return (own - rival) * 2 + now;
+    const { own, rival } = A.trackSwing(G, pi, id);
+    if (G.players[pi].tracks[id] >= A.MAX_LEVEL) return 0;
+    return (own - rival) * 2 + nextEffect(G, pi, id);
   }
 
   function cityValue(G, pi, o) {
@@ -31,21 +40,22 @@
     if (kind === 'build') return arg === 'haus' ? 24 : arg === 'werk' ? 26 : 22;
     if (kind === 'request') {
       const r = A.REQUESTS[arg][G.requests[arg]];
-      return 6 + r.fame * 2 + (r.track && P.tracks[r.track] < 3 ? levelValue(G, pi, r.track) : 0);
+      return 6 + r.fame * 2 + (r.track && P.tracks[r.track] < A.MAX_LEVEL ? levelValue(G, pi, r.track) : 0);
     }
     if (kind === 'track' && o.id.endsWith(':siegel')) return 28 + levelValue(G, pi, arg);
     if (kind === 'track') { const v = levelValue(G, pi, arg); return v ? 4 + v + (G.round > 8 ? 6 : 0) : 1; }
     if (kind === 'cannon') return 14;
-    if (kind === 'hold') return G.round > 11 ? 0 : 9;
+    if (kind === 'hold') return G.round > 9 ? 0 : 9;
     if (kind === 'harpoon') return 10;
     if (kind === 'hire') {
       const old = P.sailors[+o.id.split(':')[2]];
       if (!old) return 18;
-      return old.skill ? 0 : old.v <= G.tavern[+arg].v ? 14 : 4;
+      const gain = A.sailorTotal(G.tavern[+arg]) - A.sailorTotal(old);
+      return gain > 0 ? 8 + gain * 4 : 0;
     }
     if (kind === 'staff') {
-      if (G.round > 10) return 0;
-      if (arg === 'politiker') return G.round > 8 ? 0 : 12;
+      if (G.round > 8) return 0;
+      if (arg === 'politiker') return G.round > 6 ? 0 : 12;
       return arg === 'gelehrte' ? 14 : P.plots ? 19 : 11;
     }
     if (kind === 'swap') {                                  // nur, wenn dadurch ein Bau möglich wird
@@ -87,6 +97,7 @@
     let best = { type: G.done.ether || G.done.city ? 'end' : 'pass' }, bestV = 0;
     const offer = (v, a) => { if (v > bestV) { bestV = v; best = a; } };
 
+    for (const o of A.voucherOptions(G, pi)) if (o.ok) offer(cityValue(G, pi, o) && cityValue(G, pi, o) + 20, { type: 'voucher', id: o.id });
     for (const w of A.workersFor(G, pi, 'city')) {
       const value = P.workers[w].city;
       for (const o of A.cityOptions(G, pi, value, P.workers[w].kind)) if (o.ok) offer(cityValue(G, pi, o), { type: 'city', worker: w, id: o.id });
@@ -107,7 +118,7 @@
       for (const t of A.targets(G, pi)) {
         const target = t.type === 'beast' ? G.beasts.find((b) => b.q === t.q && b.r === t.r) : null;
         const need = target ? target.power : 3 + G.players[t.index].cannons;
-        const edge = A.fightValue(P.workers[w]) + P.cannons + (target && target.boss && P.finds.includes('stachel') ? A.SPIKE : 0) + 1.5 - need;
+        const edge = A.fightValue(P.workers[w]) + P.cannons + (target && target.boss && P.finds.includes('stachel') ? A.SPIKE : 0) + (target ? 0 : A.outsider(G, pi, t.index)) + 1.5 - need;
         const prize = target ? (target.boss ? 34 : 23) + (target.fuse <= 1 ? 5 : 0) : 6 + A.cargoUsed(G.players[t.index]) * 4 + (G.players[t.index].cannons && P.cannons < 3 ? 5 : 0) + A.stakes(G, pi, t.index).win.me * 4;
         if (edge >= (target ? 0.5 : 0)) offer(prize + edge, { type: 'fight', worker: w, q: t.q, r: t.r });
       }
@@ -126,11 +137,12 @@
   /* Ereignis entscheiden: riskieren, wenn der Schaden verkraftbar ist */
   function chooseEvent(G) {
     const pd = G.pending, P = G.players[pd.player];
+    if (pd.roll) return [pd.choice, 'reroll'];             // neu werfen kostet nichts
     const luck = (7 - pd.need) / 6;
-    const worth = (fx) => (fx.errand ? 3 : 0) + (fx.find ? 4 : 0) + (fx.next ? 1 : 0) + (fx.res || 0) + (fx.gold || 0) + (fx.lore || 0) * 3 + (fx.fame || 0) * 2 - (fx.dmg || 0) * (P.damage >= 2 ? 6 : 2);
+    const worth = (fx) => (fx.voucher ? 3 : 0) + (fx.errand ? 3 : 0) + (fx.find ? 4 : 0) + (fx.next ? 1 : 0) + (fx.res || 0) + (fx.gold || 0) + (fx.lore || 0) * 3 + (fx.fame || 0) * 2 - (fx.dmg || 0) * (P.damage >= 2 ? 6 : 2);
     let best = [0, false], bestV = -1e9;
     if (pd.find) {                                          // Fund gegen Ernte: wertvoll, solange noch Zeit ist, ihn zu nutzen
-      bestV = { plan: P.plots ? 4 : 1, stachel: G.beasts.some((b) => b.boss) ? 5 : 1, siegel: 5 }[pd.find] - (G.round > 12 && pd.find !== 'siegel' ? 4 : 0);
+      bestV = { plan: P.plots ? 4 : 1, stachel: G.beasts.some((b) => b.boss) ? 5 : 1, siegel: 5 }[pd.find] - (G.round > 10 && pd.find !== 'siegel' ? 4 : 0);
       best = [0, 'find'];
     }
     pd.events.forEach((e, i) => {
@@ -160,9 +172,7 @@
         if (q && !(q.need.give && !spare())) St.accept(S, P, place);
         const done = St.complete(S, P, place, true);
         if (!done) continue;
-        G.log.push(`📌 ${P.name} hat den Auftrag „${done.title}“ von ${place.who} erledigt (${St.rewardText(done.reward)}).`);
-        G.logged = (G.logged || 0) + 1;
-        if (G.log.length > 80) G.log.shift();
+        A.log(G, `📌 ${P.name} hat den Auftrag „${done.title}“ von ${place.who} erledigt (${St.rewardText(done.reward)}).`);
         again = true;
       }
     }

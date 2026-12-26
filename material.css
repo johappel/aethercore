@@ -136,8 +136,8 @@ header > #wind { padding: 3px 14px; line-height: 1.15; text-align: center; }
 .sheet .personal .slot small { font-size: 10.5px; }
 .sheet .val { position: absolute; left: 50%; bottom: -8px; transform: translateX(-50%); min-width: 26px; padding: 0 6px; border: 1px solid #c99a4e; border-radius: 10px; background: #0d111c; font: 700 12px/17px var(--serif); color: var(--gold); white-space: nowrap; }
 .sheet .slots.einfluss .slot { width: 96px; height: 80px; }
-.sheet .pips { display: flex; justify-content: center; gap: 4px; margin-top: 4px; }
-.sheet .pips b { width: 16px; height: 5px; border-radius: 3px; background: #05070d; box-shadow: inset 0 0 0 1px #5d6678; }
+.sheet .pips { display: flex; justify-content: center; gap: 2px; margin-top: 4px; }
+.sheet .pips b { width: 9px; height: 5px; border-radius: 3px; background: #05070d; box-shadow: inset 0 0 0 1px #5d6678; }
 .sheet .pips b.on { background: var(--glow); box-shadow: 0 0 7px #52e0ee; }
 
 /* Schiff: Hülle, Messingreling, gewölbter Rumpf mit Planken und Bullaugen */
@@ -237,3 +237,4 @@ dialog.rules details p { margin: 6px 0; }
   #camera.open { position: fixed; z-index: 30; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 220px; max-height: calc(100vh - 32px); }
   #camera > .x { align-self: flex-end; width: 32px; height: 32px; padding: 0; border-radius: 50%; font: 16px/1 system-ui; }
 }
+.vouchers .choices { max-height: 22vh; overflow-y: auto; }

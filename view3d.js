@@ -338,9 +338,9 @@
       G.islands.forEach((i) => things.push({ p: i, y: high(i), draw: (c, y) => island(i, c, y) }));
       G.players.forEach((s, i) => things.push({ p: s, y: high(s), draw: (c, y) => ship(s, i, c, y) }));
       G.beasts.forEach((b) => things.push({ p: b, y: high(b), draw: (c, y) => {
-        text(b.boss ? '🐉' : '🦑', { ...c, y: y + 0.25 }, '#fff', b.boss ? 1.6 : 1.0);
+        text(b.boss ? '🐉' : b.kind === 'wal' ? '🐋' : '🦑', { ...c, y: y + 0.25 }, '#fff', b.boss ? 1.6 : 1.0);
         text(`Stärke ${b.power}${b.boss ? ' ♥' + b.hp : ''}`, { ...c, y: y - 0.45 }, '#ff9b8a', 0.3);
-        text(`⏳ ${b.fuse}`, { ...c, y: y - 0.85 }, b.fuse > 1 ? '#ffe08a' : '#ff5c4d', 0.3);
+        text(`⏳ ${b.fuse}`, { ...c, y: y - 0.85 }, b.kind === 'wal' ? '#9be8ff' : b.fuse > 1 ? '#ffe08a' : '#ff5c4d', 0.3);
       } }));
       if (!models) A.DIRS.forEach((d) => {                   // Holzstege von der Stadt in den Hafen
         const from = world({ q: d[0], r: d[1] }), to = world({ q: d[0] * 2, r: d[1] * 2 });

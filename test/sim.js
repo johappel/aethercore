@@ -10,7 +10,7 @@ const addBeast = (G) => { const b = { id: 998, q: -5, r: 0, level: 1, boss: fals
 const stats = { errands: 0, finds: 0, requests: 0, raids: 0, wyrm: 0, lured: 0, games: 0, rounds: 0, monument: 0, boss: 0, wins: {}, score: 0, actions: {} };
 
 for (let seed = 1; seed <= 300; seed++) {
-  const heroes = [ids[seed % 3], ids[(seed + 1) % 3]];
+  const heroes = [ids[seed % ids.length], ids[(seed + 1) % ids.length]];
   const G = A.newGame({ seed, heroes });
   let n = 0, seen = 0;
   while (!G.over) {
@@ -24,6 +24,7 @@ for (let seed = 1; seed <= 300; seed++) {
     }
     seen = G.logged;
     if (G.pending) { A.resolve(G, ...AI.chooseEvent(G)); continue; }
+    if (G.finale) assert(G.round <= G.finale + 2 && G.finale <= 10, `Finale, Seed ${seed}`);
     // Vorschau und Lagebericht dürfen den Spielstand nicht verändern
     const before = JSON.stringify(G);
     const me = G.players[G.current];
@@ -57,6 +58,7 @@ for (let seed = 1; seed <= 300; seed++) {
     }
     assert(G.warehouse.wood >= 0 && G.warehouse.stone >= 0);
   }
+  assert(G.round <= A.MAX_ROUND && G.round === A.lastRound(G), `Ende in Runde ${G.round}, Seed ${seed}`);
   const s = G.players.map((_, i) => A.score(G, i).total);
   for (const P of G.players) stats.errands += Object.values(P.quests?.step || {}).reduce((a, b) => a + b, 0);
   stats.games++; stats.rounds += G.round; stats.score += s[0] + s[1];
@@ -116,7 +118,7 @@ for (const [pay, gold, lore] of [['gold', 3, 2], ['lore', 5, 1]]) {
   me.tracks.wirtschaft = 2; me.houses = 1;
   const gold = [me.gold, other.gold], round = F.round;
   while (F.round === round && !F.over) assert(A.act(F, { type: 'pass' }));
-  assert.strictEqual((me.gold - gold[0]) - (other.gold - gold[1]), 1, 'Wirtschaft ab Stufe 2 mit Wohnhaus bringt Gold');
+  assert.deepStrictEqual([me.gold - gold[0], other.gold - gold[1], me.stock.wood, me.stock.stone, other.stock.stone], [0, 0, 2, 2, 1], 'Wirtschaft 1 und 2 bringen Holz und Stein');
   console.log('Paket 3 ok');
 }
 // Verbrauchte Arbeiter merken sich ihre Tat, bis die nächste Runde beginnt
@@ -176,18 +178,15 @@ assert.strictEqual(A.newGame({ seed: 1 }).beasts.length, 0, 'erste Runde friedli
   Object.assign(F.players[0], { q: -4, r: 0 });
   assert(A.workersFor(F, 0, 'ether').includes(0) && !A.workersFor(F, 0, 'city').includes(0), 'Anführer draußen');
 }
-// Forschung 3 mit heilem Labor: ein zweiter Einsatz für den Anführer, Äther oder Stadt
+// Forschung 6: ein zweiter Einsatz für den Anführer, Äther oder Stadt
 {
   const F = A.newGame({ seed: 3 }), me = F.players[0], hero = me.workers[0];
   const free = (zone) => { F.current = 0; F.done = {}; return A.workersFor(F, 0, zone).includes(0); };
   Object.assign(hero, { used: true, did: 'Stadt' });
-  me.tracks.forschung = 3;
-  assert(!free('ether'), 'ohne Labor kein zweiter Einsatz');
-  me.labs = 1;
+  me.tracks.forschung = 5;
+  assert(!free('ether'), 'erst ab Stufe 6');
+  me.tracks.forschung = 6;
   assert(free('ether') && free('city'), 'zweiter Einsatz im Äther oder in der Stadt');
-  me.broken.labor = 1;
-  assert(!free('ether'), 'beschädigtes Labor');
-  me.broken.labor = 0;
   const t = A.reachable(F, 0, 0)[0];
   F.current = 0; F.done = {};
   assert(A.act(F, { type: 'fly', worker: 0, q: t.q, r: t.r, level: t.level }));
@@ -197,7 +196,7 @@ assert.strictEqual(A.newGame({ seed: 1 }).beasts.length, 0, 'erste Runde friedli
 {
   const F = A.newGame({ seed: 3 }), me = F.players[0];
   F.built.rat = 1;
-  me.tracks.militaer = 2;
+  me.tracks.militaer = 3;
   assert.strictEqual(A.gunLeft(F, me), 0, 'ohne Werkstatt kein Geschütz');
   me.works = 1;
   assert.strictEqual(A.gunLeft(F, me), 2);
@@ -219,6 +218,8 @@ assert.strictEqual(A.newGame({ seed: 1 }).beasts.length, 0, 'erste Runde friedli
   assert.deepStrictEqual(me.sailors[0], next);
   assert.strictEqual(me.sailors.length, 2);
   me.houses = 1;
+  assert(!city('hire:1'), 'ein Wohnhaus bringt noch keinen Matrosenplatz');
+  me.houses = 2;
   assert(city('hire:1') && me.sailors.length === 3, 'anheuern');
   assert.strictEqual(F.tavern.length, 3);
   assert.strictEqual(A.fightValue({ ether: 3, skill: 'kampf' }), 4);
@@ -236,7 +237,7 @@ assert.strictEqual(A.newGame({ seed: 1 }).beasts.length, 0, 'erste Runde friedli
 // Anheuern: im Hafen sofort an Bord, draußen erst beim Einlaufen; Enterspezialist
 {
   const F = A.newGame({ seed: 13 }), me = F.players[0];
-  F.built.taverne = 1; me.gold = 40; me.houses = 2;
+  F.built.taverne = 1; me.gold = 40; me.houses = 4;
   const hire = () => {
     me.workers.forEach((w) => { w.used = false; }); F.current = 0; F.done = {};
     assert(A.act(F, { type: 'city', worker: A.workersFor(F, 0, 'city').pop(), id: 'hire:0' }));
@@ -255,7 +256,9 @@ assert.strictEqual(A.newGame({ seed: 1 }).beasts.length, 0, 'erste Runde friedli
   Object.assign(me, { q: -2, r: 0, towed: [] });
   me.workers.push({ kind: 'sailor', ether: 2, used: false }, { kind: 'sailor', ether: 2, skill: 'entern', used: false });
   const can = (w) => A.boardable(F, 0, w).some((i) => i.id === F.islands[0].id);
-  assert.deepStrictEqual([can(me.workers.length - 2), can(me.workers.length - 1)], [false, true], 'Enterspezialist +2');
+  assert.deepStrictEqual([can(me.workers.length - 2), can(me.workers.length - 1)], [false, false], 'Stufe 1 reicht nicht');
+  me.workers.at(-1).plus = 2;
+  assert(can(me.workers.length - 1), 'Enterspezialist mit +2');
   console.log('Anheuern ok');
 }
 // Inselfunde: statt Ernte mitnehmen, wirken lassen, verbrauchen
@@ -424,7 +427,7 @@ console.log({ ...stats, rounds: stats.rounds / stats.games, score: stats.score /
   assert.deepStrictEqual([A.riskNeed(3), A.riskNeed(4), A.riskNeed(3, 'glueck'), A.riskNeed(5, 'glueck')], [4, 3, 3, 2]);
   assert.strictEqual(A.fightValue({ ether: 5, fight: 3, skill: 'kampf' }), 4);
   const F = A.newGame({ seed: 15 }), me = F.players[0];
-  assert(F.tavern.every((s) => s.v === 2), 'Tavernen-Matrosen haben Wert 2');
+  assert(F.tavern.every((s) => A.sailorTotal(s) === 3 + s.tier && s.plus >= 1), 'Grundwert + Verstärkung');
   F.built.handel = 1; me.gold = 9;
   for (const want of [8, 10]) {
     F.current = 0; F.done = {}; me.passed = false; me.workers.forEach((w) => { w.used = false; });
@@ -513,4 +516,150 @@ console.log({ ...stats, rounds: stats.rounds / stats.games, score: stats.score /
   }
   assert(lost, 'Niederlage geprüft');
   console.log('PvP-Rang und Rückzug ok');
+}
+
+/* Vorschläge 1–10 */
+{
+  const city = (F, id, pi = 0) => {
+    const me = F.players[pi];
+    me.workers.forEach((w) => { w.used = false; }); me.passed = false; F.current = pi; F.done = {};
+    return A.act(F, { type: 'city', worker: A.workersFor(F, pi, 'city').pop(), id });
+  };
+  const nextRound = (F) => { const r = F.round; while (F.round === r && !F.over) A.act(F, { type: 'pass' }); };
+
+  // 1: ungerade Häuser Angestellte, gerade Matrosenplätze; nach Zerstörung kein zweiter Angestellter
+  let F = A.newGame({ seed: 21 }), me = F.players[0];
+  const seen = [];
+  for (let n = 0; n < 4; n++) { me.plots = 1; me.stock = { wood: 9, stone: 9 }; assert(city(F, 'build:haus')); seen.push([me.clerks.length, A.sailorRoom(me)]); }
+  assert.deepStrictEqual(seen, [[2, 2], [2, 3], [3, 3], [3, 4]]);
+  me.houses = 2; me.plots = 1; me.stock = { wood: 9, stone: 9 };
+  assert(city(F, 'build:haus') && me.clerks.length === 3);
+
+  // 2: Arten und Erneuern der Auslage
+  const tiers = [0, 0, 0];
+  F = A.newGame({ seed: 22 }); me = F.players[0]; F.built.taverne = 1; me.gold = 2000;
+  for (let n = 0; n < 600; n++) { F.current = 0; assert(A.act(F, { type: 'refresh', pay: 'gold' })); F.tavern.forEach((s) => tiers[s.tier]++); }
+  assert(tiers[0] > tiers[1] && tiers[1] > tiers[2] && tiers[2] > 0, 'Häufigkeit ' + tiers);
+  assert.strictEqual(me.gold, 1400);
+  assert(!A.act(F, { type: 'refresh', pay: 'free' }));
+  me.tracks.forschung = 2;
+  assert(A.act(F, { type: 'refresh', pay: 'free' }) && !A.act(F, { type: 'refresh', pay: 'free' }), 'einmal je Runde kostenlos');
+
+  // 3: der Verlauf behält alles
+  assert(F.history.length > 600 && F.log.length === 80);
+
+  // 4: die Stufen
+  F = A.newGame({ seed: 23 }); me = F.players[0];
+  for (let n = 0; n < 6; n++) A.gainLevel(F, 0, 'wirtschaft');
+  assert.deepStrictEqual([me.fame, me.stock.wood, me.gold, me.clerks.length], [6, 4, 5, 2]);
+  for (let n = 0; n < 6; n++) A.gainLevel(F, 0, 'militaer');
+  assert.deepStrictEqual([A.guns(me), me.sailors.length, A.sailorRoom(me), me.workers.filter((w) => w.kind === 'sailor').length], [2, 3, 3, 3]);
+  const t = { type: 'beast', q: 0, r: 0 }, b = addBeast(F);
+  Object.assign(t, { q: b.q, r: b.r });
+  const strong = A.odds(F, 0, t, 1).chance;
+  me.tracks.militaer = 0;
+  assert(strong > A.odds(F, 0, t, 1).chance, 'bessere Marken');
+  me.tracks.forschung = 4;
+  assert.deepStrictEqual([A.trackGold(me), A.hireFee(2, me), A.buildCost(me, 'haus', 2)], [1, 3, { wood: 1, stone: 1, lore: 0 }]);
+  // neu würfeln: erst fragen, dann einmal je Runde
+  const nest = A.EVENTS.findIndex((e) => e.name === 'Verlassenes Schmugglerversteck');
+  const gamble = () => { F.pending = { player: 0, islandId: 0, find: null, base: 0, type: 'wood', need: 7, events: [nest] }; A.resolve(F, 0, true); };
+  gamble();
+  assert(F.pending.roll && me.damage === 0, 'noch nichts abgerechnet');
+  A.resolve(F, 0, 'reroll');
+  assert.strictEqual(F.pending, null);
+  gamble();
+  assert.strictEqual(F.pending, null, 'nur einmal je Runde');
+
+  // 5: Startpunkt
+  F = A.newGame({ seed: 24 });
+  assert(!A.place(F, 0, 2, 0), 'besetzt');
+  assert(!A.place(F, 0, -4, 0), 'kein Hafen');
+  assert(A.place(F, 0, 0, -2) && F.players[0].r === -2);
+
+  // 6: Brida
+  F = A.newGame({ seed: 25, heroes: ['brida', 'rox'], tracks: [['militaer', 'forschung']] }); me = F.players[0];
+  assert.deepStrictEqual([me.tracks, me.workers[0].ether, me.workers[0].city], [{ militaer: 1, wirtschaft: 0, forschung: 1 }, 1, 3]);
+
+  // 7: Fracht über Bord selbst wählen, auch nach dem Entladen
+  const hurt = () => {
+    const G = A.newGame({ seed: 26 }), P = G.players[0];
+    G.manual = 0;
+    Object.assign(P, { q: -4, r: 0, level: 1, cargo: { wood: 3, stone: 3 } });
+    G.pending = { player: 0, islandId: 0, find: null, base: 0, type: 'wood', need: 7, events: [A.EVENTS.findIndex((e) => e.name === 'Alter Wächter')] };
+    A.resolve(G, 0, true);
+    return { G, P };
+  };
+  let h = hurt();
+  assert.deepStrictEqual(A.spillRange(h.P), [0, 2, 2]);
+  assert(!A.jettison(h.G, 0, 3));
+  assert(A.jettison(h.G, 0, 2));
+  assert.deepStrictEqual([h.P.cargo, A.spillRange(h.P)], [{ wood: 1, stone: 3 }, null]);
+  h = hurt();
+  h.P.spill.unloaded = true; h.P.stock = { wood: 2, stone: 2 }; h.P.cargo = { wood: 0, stone: 0 };
+  assert(A.jettison(h.G, 0, 0));
+  assert.deepStrictEqual(h.P.stock, { wood: 3, stone: 1 });
+
+  // 8: Finale
+  F = A.newGame({ seed: 27 }); me = F.players[0]; const rival = F.players[1];
+  F.warehouse = { wood: 9, stone: 9 }; F.built = { handel: 1, taverne: 1, rat: 1 };
+  assert(city(F, 'public:denkmal') && F.finale === 2);
+  while (!F.over) nextRound(F);
+  assert.strictEqual(F.round, 4, 'noch genau 3 Runden');
+  F = A.newGame({ seed: 27 });
+  while (!F.over) nextRound(F);
+  assert.deepStrictEqual([F.round, F.finale], [12, 10], 'ohne Denkmal');
+  F = A.newGame({ seed: 27 }); me = F.players[0];
+  me.gold = 9;
+  const cannon = () => A.cityOptions(F, 0, 2).find((o) => o.id === 'cannon').ok;
+  F.islands = []; F.players[1].fame = 8; Object.assign(me, { q: 1, r: -2 }); Object.assign(F.players[1], { q: 2, r: -2 });
+  assert(!cannon() && !A.targets(F, 0).length && A.outsider(F, 0, 1) === 0);
+  F.finale = 1;
+  assert(cannon() && A.targets(F, 0).length === 1 && A.outsider(F, 0, 1) === 2, 'Schwarzmarkt, Hafen, Außenseiter');
+  assert.deepStrictEqual(A.stakes(F, 0, 1).win, { me: 6, foe: -4 });
+
+  // 9: Bestien
+  const beast = (kind, extra) => ({ id: 997, q: -5, r: 0, level: 1, boss: false, kind, ...A.BEASTS[kind], power: 1, hp: A.BEASTS[kind].hp || 1, ...extra });
+  const attack = (kind) => {
+    const G = A.newGame({ seed: 28 }), P = G.players[0];
+    G.islands = []; Object.assign(P, { q: -4, r: 0 }); G.beasts = [beast(kind, { fuse: 1 })];
+    const gold = P.gold;
+    nextRound(G);
+    return { G, P, gold };
+  };
+  let x = attack('qualle');
+  assert.deepStrictEqual([x.P.damage, x.P.stuck, A.range(x.G, 0, 1)], [1, true, 2]);
+  nextRound(x.G);
+  assert(!x.P.stuck);
+  x = attack('harpyie');
+  assert.deepStrictEqual([x.P.damage, x.P.gold], [0, x.gold - 1]);
+  x = attack('rochen');
+  assert.strictEqual(x.G.beasts[0].fuse, 2);
+  x = attack('wal');
+  assert.deepStrictEqual([x.P.damage, x.G.beasts.length], [0, 0], 'Wal taucht ab');
+  const hunt = (b) => {
+    const G = A.newGame({ seed: 29, heroes: ['gideon', 'rox'] }), P = G.players[0];
+    G.islands = []; G.beasts = [b]; Object.assign(P, { q: -4, r: 0, level: 1, cannons: 3 });
+    const gains = [];
+    while (G.beasts.includes(b)) {
+      const was = [P.fame, P.lore, P.gold, P.finds.length];
+      G.current = 0; G.done = {}; P.passed = false; P.workers.forEach((w) => { w.used = false; });
+      assert(A.act(G, { type: 'fight', worker: 0, q: b.q, r: b.r }));
+      gains.push([P.fame - was[0], P.lore - was[1], P.gold - was[2], P.finds.length - was[3]]);
+    }
+    return gains;
+  };
+  assert.deepStrictEqual(hunt(beast('wal')), [[0, 0, 2, 0], [0, 0, 3, 1]]);
+  assert.deepStrictEqual(hunt({ id: 996, q: -5, r: 0, level: 1, boss: true, name: 'Schlundwyrm', power: 1, hp: 3, fuse: 2, aim: 0 }), [[3, 0, 0, 0], [3, 0, 0, 0], [4, 2, 1, 0]]);
+
+  // 10: Gutscheine
+  F = A.newGame({ seed: 30 }); me = F.players[0]; me.gold = 20; me.houses = 2;
+  assert(!A.voucherOptions(F, 0).length);
+  me.vouchers = { hire: 1, trade: 1 };
+  const used = () => me.workers.filter((w) => w.used).length;
+  assert(A.act(F, { type: 'voucher', id: 'hire:0' }) && me.sailors.length === 3 && !me.vouchers.hire);
+  assert(A.act(F, { type: 'voucher', id: 'cannon' }) && me.cannons === 1 && !me.vouchers.trade);
+  assert.deepStrictEqual([used(), F.current, me.gold < 20], [0, 0, true]);
+  assert(!A.act(F, { type: 'voucher', id: 'cannon' }), 'nur einmal');
+  console.log('Vorschläge 1–10 ok');
 }

@@ -45,6 +45,22 @@
       face: eye(32) + cyber(48, '#5ab4ff') + brows('#1a1230', 2.4) + nose + mouth('#3c2a6a')
         + '<path d="M22 44C18 18 30 9 43 11c12 2 17 10 14 21-8-2-17-8-20-14-3 8-8 16-15 26z" fill="#2b2350"/><path d="M38 14c4 7 10 11 17 13M28 19c-3 5-5 11-5 17" stroke="#5ab4ff" stroke-width="1.6" fill="none"/>'
         + '<path d="M26 45h10l2 4" stroke="#5ab4ff" stroke-width="1.2" fill="none"/><path d="M29 49l7 2" stroke="#2c2430" stroke-width="2.6"/><circle cx="56" cy="44" r="2.6" fill="none" stroke="#e9b95b" stroke-width="1.4"/>' },
+    /* Brida: Lederschürze, Messwinkel, Baupläne unterm Arm */
+    'brida-f': { skin: '#b9805c', coat: '#6b4a26', neon: '#ffc14d', jaw: 'f',
+      back: '<path d="M24 22c-12 8-12 30-6 40l10-8zM56 22c12 8 12 30 6 40l-10-8z" fill="#5a3418"/><circle cx="40" cy="11" r="8" fill="#5a3418"/>',
+      face: eye(32) + eye(48) + brows('#3a2010', 2.4) + nose + mouth('#6a2c28')
+        + '<path d="M24 31c-2-16 7-20 16-20s18 4 16 20c-6-8-11-10-16-10s-10 2-16 10z" fill="#5a3418"/><path d="M24 24q16-9 32 0" stroke="#ffc14d" stroke-width="3" fill="none"/>'
+        + '<path d="M27 45l7 1" stroke="#2c2430" stroke-width="2" opacity=".6"/>'
+        + '<path d="M28 58l5 20h14l5-20-6 6H34z" fill="#8a5a30" stroke="#3a2410" stroke-width="1.2"/>'
+        + '<path d="M12 52l8-3 10 26-8 3z" fill="#dfe8ff"/><path d="M14 55l7-2.5M17 63l7-2.5M20 71l7-2.5" stroke="#3a6ea8" stroke-width="1"/>'
+        + '<path d="M57 60v16h14z" fill="none" stroke="#e9b95b" stroke-width="2.6"/>' },
+    'brida-m': { skin: '#a87050', coat: '#6b4a26', neon: '#ffc14d', jaw: 'm', back: '',
+      face: eye(32) + eye(48) + brows('#2a180c', 3.2) + nose + mouth('#4a2018')
+        + '<path d="M23 30c-1-13 7-19 17-19s18 6 17 19l-5-8c-8-3-16-3-24 0z" fill="#4a2a14"/><path d="M23 23q17-10 34 0" stroke="#ffc14d" stroke-width="3" fill="none"/>'
+        + '<path d="M25 43l6 3 9-2 9 2 6-3-4 13-7 5h-8l-7-5z" fill="#4a2a14"/><path d="M34 51h12" stroke="#c9906c" stroke-width="2"/>'
+        + '<path d="M28 60l5 18h14l5-18-6 5H34z" fill="#8a5a30" stroke="#3a2410" stroke-width="1.2"/>'
+        + '<path d="M12 52l8-3 10 26-8 3z" fill="#dfe8ff"/><path d="M14 55l7-2.5M17 63l7-2.5M20 71l7-2.5" stroke="#3a6ea8" stroke-width="1"/>'
+        + '<path d="M57 60v16h14z" fill="none" stroke="#e9b95b" stroke-width="2.6"/>' },
   };
 
   function head(f, big) {
@@ -165,6 +181,7 @@
       ${depot(stock)}
       <div class="line"><span>Viertel</span><span class="plates">${[...Array(P.houses).fill('haus'), ...Array(P.works).fill('werk'), ...Array(P.labs).fill('labor'), ...Array(P.plots).fill('frei')].map(plate).join('')}${Object.values(P.broken).some(Boolean) ? ` <span title="beschädigte Gebäude">⚠️ ${Object.values(P.broken).reduce((a, b) => a + b, 0)} beschädigt</span>` : ''}${A.shieldLeft(P) ? ` <span title="Ätherschild">🔮 ${A.shieldLeft(P)}</span>` : ''}${A.gunLeft(G, P) ? ` <span title="Stadtgeschütz">💥 ${A.gunLeft(G, P)}</span>` : ''}</span></div>
       ${P.finds.length ? `<div class="line"><span>Funde</span><span>${P.finds.map((id) => `<span title="${A.FINDS[id].name}: ${A.FINDS[id].text}">${A.FINDS[id].icon} ${A.FINDS[id].name}</span>`).join(' ')}</span></div>` : ''}
+      ${P.vouchers.hire || P.vouchers.trade ? `<div class="line"><span>Gutscheine</span><span>${Object.entries(A.VOUCHERS).filter(([id]) => P.vouchers[id]).map(([id, v]) => `🎟️ ${v.name}${P.vouchers[id] > 1 ? ` ×${P.vouchers[id]}` : ''}`).join(' ')}</span></div>` : ''}
       ${P.errands.length ? `<div class="line"><span>Versprochen</span><span>${P.errands.map((id) => `<span title="Erfüllt sich im Hafen">${A.ERRANDS[id].icon} ${A.ERRANDS[id].name}</span>`).join(' ')}</span></div>` : ''}
       <div class="dim">${A.inPort(P) ? 'im Hafen' : 'im Äther'} · Ebene ${A.LEVELS[P.level]} · Arbeiter frei ${left} 🔍</div>
     </div>`;
@@ -221,18 +238,18 @@
       const where = w.kind === 'hero' ? `Äther ${w.ether}, Stadt ${w.city}. Im Hafen wählst du: Äther oder Stadtaktion. Draußen arbeitet er nur im Äther.` : w.kind === 'sailor' ? `Arbeitet im Äther mit Wert ${w.ether}.` : `Arbeitet in der Stadt mit Wert ${w.city}.`;
       const can = w.kind === 'clerk' ? 'Kann: bauen, liefern, reparieren, handeln, anheuern, Einfluss.'
         : `Kann: fliegen, ernten, entern, kämpfen, abfangen${w.kind === 'hero' ? ', im Hafen auch Stadtaktionen' : ''}.`;
-      const extra = w.kind === 'hero' ? h.text : skill ? `${skill.icon} ${skill.name}: ${skill.text}.` : w.kind === 'sailor' ? 'Ohne besondere Fähigkeit.' : '';
+      const extra = w.kind === 'hero' ? h.text : skill ? `${skill.icon} ${skill.name}: ${A.skillText(w)}.` : w.kind === 'sailor' ? 'Ohne besondere Fähigkeit.' : '';
       return slot(w.used && !A.again(P, w) ? 'full used' : 'full', skill ? icon + skill.icon : icon, `${name}<em class="val">${value}</em>`, w.kind === 'sailor' ? `${name}, Matrose` : name,
         `${where} ${can} ${extra} ${A.again(P, w) ? `Schon eingesetzt (${w.did}), hat diese Runde noch einen Einsatz.` : w.used ? `Diese Runde schon eingesetzt (${w.did}).` : 'Noch frei.'} ${fightNote(w)}Werkstätten geben +1, nur nicht im Kampf und beim Abfangen.`);
     });
     for (const id of P.staff) { const s = A.STAFF[id]; crew.push(slot('full', s.icon, s.name, s.name, `Fachkraft: ${s.text}. Wirkt von selbst, braucht keinen Zug.`)); }
-    for (const s of P.sailors.filter((x) => x.waiting)) crew.push(slot('full used', '⚓', `${s.name}<em class="val">${s.v}</em>`, `${s.name}, Matrose`, `${A.SKILLS[s.skill].name}. Wartet im Hafen und geht an Bord, sobald dein Schiff einläuft.`));
-    const hire = Math.max(2, 6 - 3), maxSailors = 2 + P.houses;
+    for (const s of P.sailors.filter((x) => x.waiting)) crew.push(slot('full used', '⚓', `${s.name}<em class="val">${s.v}</em>`, `${s.name}, Matrose`, `${s.skill ? A.SKILLS[s.skill].name : 'Ohne besondere Fähigkeit'}. Wartet im Hafen und geht an Bord, sobald dein Schiff einläuft.`));
+    const hire = A.hireFee(3, P), maxSailors = A.sailorRoom(P);
     for (let k = P.sailors.length; k < maxSailors; k++) crew.push(slot(G.built.taverne ? 'open' : 'locked', '⚓', 'Matrose', 'Platz für einen Matrosen',
-      `Ein weiterer Arbeiter für den Äther (Wert 2) mit Fähigkeit. In der Taverne warten: ${G.tavern.map((s) => `${s.name} (${A.SKILLS[s.skill].name})`).join(', ')}.`,
-      [has(G.built.taverne, 'Die Taverne steht'), has(P.gold >= hire, `${hire} bis 5 Gold, je nach Wert deines Arbeiters (du hast ${P.gold})`), has(false, 'Stadtaktion „Matrosen anheuern“')]));
+      `Ein weiterer Arbeiter für den Äther mit Fähigkeit. In der Taverne warten: ${G.tavern.map((s) => `${s.name} (Wert ${s.v} +${s.plus} ${A.SKILLS[s.skill].name})`).join(', ')}.`,
+      [has(G.built.taverne, 'Die Taverne steht'), has(P.gold >= hire, `ab ${hire} Gold, je nach Wert deines Arbeiters und Art des Matrosen (du hast ${P.gold})`), has(false, 'Stadtaktion „Matrosen anheuern“')]));
     crew.push(slot(P.plots > 0 ? 'open' : 'locked', '👥', 'mehr Leute', 'Noch mehr Personal',
-      'Jedes zweite Wohnhaus bringt einen Angestellten, jedes schafft Platz für einen weiteren Matrosen.', [has(P.plots > 0, 'Ein freier Bauplatz'), has(false, 'Wohnhaus bauen')]));
+      'Das 1., 3. und 5. Wohnhaus bringt einen Angestellten, das 2., 4. und 6. Platz für einen weiteren Matrosen.', [has(P.plots > 0, 'Ein freier Bauplatz'), has(false, 'Wohnhaus bauen')]));
     const open = Object.entries(A.STAFF).filter(([id]) => !P.staff.includes(id));
     if (open.length) crew.push(slot(G.built.taverne ? 'open' : 'locked', '🤝', 'Fachleute', 'Fachleute anstellen',
       open.map(([, s]) => `${s.icon} ${s.name} (${s.gold} Gold): ${s.text}.`).join(' '),
@@ -257,12 +274,15 @@
 
     /* Einfluss */
     const me = G.players.indexOf(P), points = A.score(G, me).parts, rival = G.players[1 - me];
-    const factor = { militaer: ['⚔️', ` Stadtgeschütz (braucht eine Werkstatt): ${A.gunLeft(G, P)} Ladung.`], wirtschaft: ['💰', ` Ab Stufe ${A.ECONOMY_FROM} 1 Gold je Runde (braucht ein Wohnhaus).`], forschung: ['🔬', ` Ätherschild (braucht ein Labor): ${A.shieldLeft(P)} Ladung.${P.tracks.forschung >= 3 ? A.secondWind(P) ? ' Anführer hat je Wind zwei Einsätze.' : ' Zweiter Einsatz ruht, bis ein Labor heil ist.' : ' Ab Stufe 3 hat der Anführer zwei Einsätze je Wind.'}`] };
+    const icons = { militaer: '⚔️', wirtschaft: '💰', forschung: '🔬' };
     const tracks = Object.entries(A.TRACKS).map(([id, name]) => {
-      const n = P.tracks[id], [icon, now] = factor[id];
-      return slot(n ? 'full' : G.built.rat ? 'open' : 'locked', icon, `${name}<em class="pips">${[0, 1, 2].map((k) => `<b class="${k < n ? 'on' : ''}"></b>`).join('')}</em><em class="val">${points[name]} P.</em>`, `Einfluss: ${name}`,
-        `Endwertung: Stufe ${n} gegen ${rival.tracks[id]} = ${points[name]} Punkte (höhere Stufe ${A.CONTEST}, Gleichstand ${A.CONTEST / 2}).${now}`,
-        n >= 3 ? [] : [has(G.built.rat, 'Der Regierungssitz steht'), has(P.gold >= A.trackGold(P) || P.lore >= 1, `${A.trackGold(P)} Gold oder 1 Wissen`), has(false, `Stadtaktion „Einfluss: ${name}“`)]);
+      const n = P.tracks[id];
+      const done = n ? ` Du hast: ${A.LEVEL_TEXT[id].slice(0, n).map((t, k) => `${k + 1}. ${t}`).join(' · ')}.` : '';
+      const next = n < A.MAX_LEVEL ? ` Nächste Stufe: ${A.LEVEL_TEXT[id][n]} (${A.swingText(A.trackSwing(G, me, id), A.heroOf(rival).name)}).` : '';
+      const now = id === 'militaer' && n ? ` Stadtgeschütz (braucht Regierungssitz und Werkstatt): ${A.gunLeft(G, P)} Ladung.` : '';
+      return slot(n ? 'full' : G.built.rat ? 'open' : 'locked', icons[id], `${name}<em class="pips">${Array.from({ length: A.MAX_LEVEL }, (_, k) => `<b class="${k < n ? 'on' : ''}"></b>`).join('')}</em><em class="val">${points[name]} P.</em>`, `Einfluss: ${name}`,
+        `Endwertung: Stufe ${n} gegen ${rival.tracks[id]} = ${points[name]} Punkte (höhere Stufe ${A.CONTEST}, Gleichstand ${A.CONTEST / 2}).${next}${done}${now}`,
+        n >= A.MAX_LEVEL ? [] : [has(G.built.rat, 'Der Regierungssitz steht'), has(P.gold >= A.trackGold(P) || P.lore >= 1, `${A.trackGold(P)} Gold oder 1 Wissen`), has(false, `Stadtaktion „Einfluss: ${name}“`)]);
     });
 
     const html = `<div class="sheet" style="--who:${h.color}">

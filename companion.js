@@ -20,6 +20,7 @@
 
   /* Wann und wen eine Bestie angreift, in Worten */
   function threat(G, b) {
+    if (A.BEASTS[b.kind]?.calm) return `greift nicht an und taucht ${b.fuse > 1 ? `in ${b.fuse} Runden` : 'am Ende dieser Runde'} ab`;
     const when = b.fuse > 1 ? `in ${b.fuse} Runden` : 'am Ende dieser Runde';
     if (b.boss) return `greift ${when} ${b.aim === null ? 'die öffentlichen Gebäude' : b.aim === 0 ? 'dein Viertel' : 'das Viertel von ' + G.players[b.aim].name} an`;
     const i = A.prey(G, b);
@@ -31,7 +32,7 @@
     if (next.players[0].damage > P.damage) return '⚠️ Achtung: Bleiben wir hier, rammt uns beim nächsten Wind eine Insel!';
     const hit = next.hits.find((h) => h.city && h.city.owner !== 1);
     if (hit) return `⚠️ Beim nächsten Wind trifft eine Insel (Wucht ${hit.city.force}) ${hit.city.owner === 0 ? 'unser Viertel' : 'die öffentlichen Gebäude'}. Fangen wir sie ab?`;
-    const hunter = G.beasts.find((b) => !b.boss && b.fuse <= 1 && A.prey(next, b) === 0);
+    const hunter = G.beasts.find((b) => !b.boss && !A.BEASTS[b.kind]?.calm && b.fuse <= 1 && A.prey(next, b) === 0);
     if (hunter) return `⚠️ ${hunter.name} greift am Ende der Runde unser Schiff an! Besiegen oder in den Hafen.`;
     const wyrm = G.beasts.find((b) => b.boss && b.fuse <= 1 && b.aim !== 1);
     if (wyrm) return `⚠️ Der Schlundwyrm greift am Ende der Runde ${wyrm.aim === 0 ? 'unser Viertel' : 'die öffentlichen Gebäude'} an!`;
@@ -44,6 +45,7 @@
   /* Vorschlag für den nächsten Zug samt Begründung */
   function advice(G) {
     const a = AI.choose(G), P = G.players[0];
+    if (a.type === 'voucher') return { action: a, text: `Löse deinen Gutschein ein: „${A.voucherOptions(G, 0).find((x) => x.id === a.id).label}“.` };
     if (a.type === 'end') return { action: a, text: 'Mehr lohnt sich in diesem Zug nicht. Du kannst ihn beenden.' };
     if (a.type === 'pass') return { action: a, text: 'Viel bleibt diese Runde nicht zu tun. Du kannst passen.' };
     const w = P.workers[a.worker];
@@ -76,7 +78,7 @@
     const ruf = (n) => (n ? `, ${n > 0 ? '+' : ''}${n} Ruf` : '');
     const st = o.stakes;
     const win = t.type === 'ship' ? `Beute${o.cannon ? ' und 1 Kanone' : ''}${ruf(st.win.me)}${st.outcast ? ' (Ächtung)' : st.underdog ? ' (Sieg über Ranghöhere)' : ''}`
-      : o.hp > 1 ? `ein Treffer (noch ${o.hp} nötig, dann +${o.fame} Ruf)` : `+${o.fame} Ruf, ${o.lore} Wissen, ${o.gold} Gold`;
+      : o.hp > 1 ? `ein Treffer (${o.reward}), noch ${o.hp} nötig` : o.reward;
     let lose = o.dmg ? `${o.dmg} Schaden` : 'der Ätherschild hält';
     if (t.type === 'beast') lose += `${P.damage + o.dmg >= A.HULL - 1 ? ' – Absturz!' : ', zurück in den Hafen'}${A.cargoUsed(P) ? ', die Fracht ist weg' : ''}`;
     else if (P.damage + o.dmg >= A.HULL - 1) lose += ' – Absturz!';
@@ -152,17 +154,16 @@
   function report(G) {
     const P = G.players[0], R = G.players[1];
     const missing = Object.entries(A.PUBLIC).filter(([id]) => !G.built[id]).map(([, b]) => b.name);
-    const fame = Math.max(0, A.FAME_GOAL - P.fame);
     const mine = A.score(G, 0).total, theirs = A.score(G, 1).total;
     const goal = [
       missing.length ? `Der Stadt fehlen noch: ${missing.join(', ')}.` : 'Das Denkmal steht, die Stadt ist wieder ganz.',
-      `Die Partie endet, wenn das Denkmal steht und jemand ${A.FAME_GOAL} Ruf hat, spätestens nach Runde ${A.MAX_ROUND}.`,
+      G.finale ? `Die Partie endet nach Runde ${A.lastRound(G)}.` : `Steht das Denkmal, folgen noch genau 3 Runden. Spätestens nach Runde ${A.MAX_ROUND} ist Schluss.`,
       ...(A.monumentNeeds(G).length ? [`Das Denkmal lässt sich erst errichten, wenn auch ${A.monumentNeeds(G).join(', ')} ${A.monumentNeeds(G).length > 1 ? 'stehen' : 'steht'}.`] : []),
-      fame ? `Dir fehlen noch ${fame} von ${A.FAME_GOAL} Ruf.` : `Du hast die ${A.FAME_GOAL} Ruf erreicht.`,
       `Gewonnen hat, wer am Ende die meisten Punkte hat. Stand jetzt: du ${mine}, ${R.name} ${theirs}.`,
     ];
-    const left = A.MAX_ROUND - G.round;
-    const time = `Runde ${G.round} von ${A.MAX_ROUND}, ${left ? `danach noch ${left}` : 'es ist die letzte'}.` +
+    const left = A.lastRound(G) - G.round;
+    const time = `Runde ${G.round} von ${A.lastRound(G)}, ${left ? `danach noch ${left}` : 'es ist die letzte'}.` +
+      (A.inFinale(G) ? ' Finale: Der Hafen schützt nicht vor Angriffen, Siege über Ranghöhere zählen doppelt.' : '') +
       (G.round < 7 ? ` Der Schlundwyrm erwacht in Runde 7.` : '');
     const watch = [];
     const w = warning(G);
@@ -179,7 +180,7 @@
     ['start', (G) => G.round === 1, 'Drei Jahre nach dem Krieg steht nur der Turm. Wer die Stadt wieder aufbaut, wird den Rat führen.'],
     ['wall', (G) => Object.keys(G.built).length > 0, 'Zum ersten Mal seit dem Krieg steht ein neues Haus für alle. In der Turmstadt brennt abends Licht.'],
     ['wyrm', (G) => G.round >= 7, 'Halbzeit. Der Schlundwyrm ist erwacht, und die Alten holen die Kinder von den Stegen.'],
-    ['last', (G) => G.round >= A.MAX_ROUND - 2, 'Die letzten drei Runden. Der Rat wird bald gewählt: Was jetzt nicht gebaut ist, zählt nicht mehr.'],
+    ['last', (G) => A.inFinale(G), 'Die letzten drei Runden. Der Rat wird bald gewählt: Was jetzt nicht gebaut ist, zählt nicht mehr.'],
   ];
   function moments(G, seen) {
     return MOMENTS.filter(([id, when]) => !seen.has(id) && when(G)).map(([id, , text]) => { seen.add(id); return text; });
