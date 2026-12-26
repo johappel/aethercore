@@ -6,7 +6,7 @@
   const DIRS = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]];
   const DIR_NAMES = ['Ost', 'Nordost', 'Nordwest', 'West', 'Südwest', 'Südost'];
   const LEVELS = ['Unten', 'Mitte', 'Oben'];
-  const MAX_ROUND = 14, FAME_GOAL = 30, HULL = 6;
+  const ORDERS = 5, MAX_ROUND = 14, FAME_GOAL = 40, HULL = 6;
   /* Gegen Bestien verlorener Kampf: so viel Schaden, dazu Rückzug in den Hafen */
   const BEAST_DMG = 3, WYRM_DMG = 4;
   /* Luftkampf: ab so viel Ruf Unterschied gilt ein Kapitän als ranghöher */
@@ -217,7 +217,7 @@
       const spots = ALL.filter((p) => free(G, p) && dist(p, CENTER) >= 3);
       G.islands.push(freshIsland(G, pick(G, spots), n % 3));
     }
-    for (let n = 0; n < 3; n++) G.orders.push(newOrder(G));
+    for (let n = 0; n < ORDERS; n++) G.orders.push(newOrder(G));
     G.tavern = [];
     for (let n = 0; n < 3; n++) G.tavern.push(newSailor(G));
     G.wind = drawWind(G);
@@ -254,7 +254,7 @@
     if (!spots.length) return null;
     const p = pick(G, spots), at = { id: G.nextId++, q: p.q, r: p.r };
     const b = boss
-      ? { ...at, level: 1, boss: true, name: 'Schlundwyrm', power: 9, hp: 3, fuse: WYRM_FUSE, aim: wyrmAim(G) }
+      ? { ...at, level: 1, boss: true, name: 'Schlundwyrm', power: 8, hp: 3, fuse: WYRM_FUSE, aim: wyrmAim(G) }
       : { ...at, level: near ? near.level : int(G, 3), boss: false, name: pick(G, ['Ätherqualle', 'Sturmrochen', 'Rostharpyie']), power: 4 + int(G, 2), hp: 1, fuse: FUSE };
     G.beasts.push(b);
     return b;
@@ -688,6 +688,7 @@
       const marks = mine.drawn.map((x) => (x > 0 ? '+' : '') + x).join(' ');
       if (atk >= b.power) {
         b.hp--;
+        if (b.boss) b.power--;                             // jeder Treffer schwächt den Wyrm
         log(G, `⚔️ ${P.name} trifft ${b.name}: ${atk} gegen ${b.power} (${text}, Marken ${marks}).`);
         if (b.hp <= 0) {
           const fame = b.boss ? 10 : 3;
@@ -1053,6 +1054,7 @@
       if (G.round % 2 === 0 && P.staff.includes('gelehrte')) P.lore++;
       arrive(G, i); refreshWorkers(P);
     });
+    G.orders.shift(); G.orders.push(newOrder(G));           // der älteste Auftrag wird abgehängt
     G.tavern.shift(); G.tavern.push(newSailor(G));          // in der Taverne wechselt jede Runde ein Gesicht
     for (const id of CIVIC) if (G.built[id] && G.requests[id] == null) newRequest(G, id);
     beastsAct(G);
@@ -1064,7 +1066,7 @@
       G.islands.push(freshIsland(G, pick(G, spots), int(G, 3)));
     }
     if (G.round % 3 === 0 && G.beasts.filter((b) => !b.boss).length < MAX_BEASTS) spawnBeast(G, false);
-    if (G.round === 7) { spawnBeast(G, true); log(G, `🐉 Aus dem Abgrund steigt der Schlundwyrm! Drei Treffer bezwingen ihn, sonst greift er alle ${WYRM_FUSE} Runden die Stadt an.`); }
+    if (G.round === 7) { spawnBeast(G, true); log(G, `🐉 Aus dem Abgrund steigt der Schlundwyrm! Drei Treffer bezwingen ihn, jeder schwächt ihn, sonst greift er alle ${WYRM_FUSE} Runden die Stadt an.`); }
     log(G, `— Runde ${G.round} —`);
     if (!hasMove(G, G.current)) nextTurn(G);
   }

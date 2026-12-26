@@ -48,7 +48,7 @@ Halbe Punkte werden abgerundet.
 - **Öffentliche Gebäude:** Fähnchen-Belohnung wie heute, für alle drei, höchstens 3 Anteile.
 - **Stadtverteidigung:** Alle drei dürfen mit dem Stadtgeschütz helfen, reihum ab dem Startspieler.
 - **Schlundwyrm:** greift reihum öffentlich, A, B, C an.
-- **Spielende:** unverändert (Denkmal und 30 Ruf, spätestens nach Runde 14). Der Startspieler wechselt reihum (5 / 5 / 4 Mal).
+- **Spielende:** unverändert (Denkmal und 40 Ruf, spätestens nach Runde 14). Der Startspieler wechselt reihum (5 / 5 / 4 Mal).
 - **Zug:** unverändert, je ein Einsatz im Äther und in der Stadt.
 
 ## 3. Balance
