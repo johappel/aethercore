@@ -1,17 +1,17 @@
-# Aethercore: Plan für 2 oder 3 Spieler, auch am selben Gerät
+# Aethercore: Plan für 2 oder 3 Spieler, online
 
-Stand 25.12.2026. Nur Planung, noch nichts gebaut. Alle Zahlen für drei Spieler sind **Startwerte**, die die Simulation bestätigen oder widerlegen muss.
+Stand 27.12.2026. Nur Planung, noch nichts gebaut. Alle Zahlen für drei Spieler sind **Startwerte**, die die Simulation bestätigen oder widerlegen muss.
 
 ## Grundsatz
-Beim Start wählt man **2 oder 3 Plätze**, und jeder Platz ist **Mensch oder KI** (mindestens ein Mensch). Mehrere Menschen spielen am selben Gerät. Das Duell bleibt regelgleich wie heute, die KI-Spieler verbünden sich nicht. Ein vierter Champion ist ein eigenes, späteres Vorhaben.
+Beim Start wählt man **2 oder 3 Plätze**, und jeder Platz ist **Mensch oder KI** (mindestens ein Mensch). Mehrere Menschen spielen **online von verschiedenen Orten** über einen Spielraum mit WebSocket, **gleichzeitig oder zeitversetzt**. Spielen am selben Gerät kommt später. Das Duell bleibt regelgleich wie heute, die KI-Spieler verbünden sich nicht. Ein vierter Champion ist ein eigenes, späteres Vorhaben.
 
 | Besetzung | Modus |
 |---|---|
-| 1 Mensch + 1 KI | wie heute |
-| 2 Menschen | Duell am selben Gerät |
-| 1 Mensch + 2 KI | zu dritt allein |
-| 2 Menschen + 1 KI | zu dritt mit KI |
-| 3 Menschen | ganz ohne KI |
+| 1 Mensch + 1 KI | wie heute, ohne Server |
+| 2 Menschen | Duell online |
+| 1 Mensch + 2 KI | zu dritt allein, ohne Server |
+| 2 Menschen + 1 KI | zu dritt online mit KI |
+| 3 Menschen | online, ganz ohne KI |
 
 ## 1. Stadtaufteilung
 Rund um den Turm liegen sechs Plätze (im Uhrzeigersinn ab Osten: 0, 5, 4, 3, 2, 1).
@@ -88,27 +88,63 @@ Nachgestellt wird immer nur eine Stellschraube auf einmal.
 - Zwei Gegneranzeigen, auf dem Tablet platzsparend untereinander oder umschaltbar.
 - Punktestand, Endbildschirm und Einflussfelder zeigen alle drei.
 - Texte mit "der Gegner" nennen den Namen.
-- Die zwei KI-Züge müssen sich beschleunigen oder überspringen lassen.
+- Fremde Züge (KI oder Mitspieler) müssen sich beschleunigen oder überspringen lassen.
+- Startbildschirm für online: Partie eröffnen oder mit Code beitreten.
 
-### Mehrere Menschen an einem Gerät
-Es gibt keine verdeckten Karten oder geheimen Vorräte, deshalb muss nichts verborgen werden.
+## 5. Online-Spiel
 
-- **Übergabe:** Wechselt der Zug zu einem anderen Menschen, erscheint "Jetzt ist <Name> am Zug" und wartet auf einen Klick. Mit nur einem Menschen entfällt das.
-- **Aktiver Spieler:** Heldentableau, Brettmarkierungen, "Mein Schiff" und Lagebericht gehören immer dem Menschen am Zug. Während KI-Zügen bleibt der letzte Mensch eingestellt.
-- **Anrede:** Bei mehreren Menschen steht der Name statt "Du".
-- **Geschichten und Aufträge:** Die Anliegen der Stadtbewohner werden je Mensch geführt, auch die Zähler für den Lagebericht. Vermutlich der kniffligste Teil.
-- **Entscheidungen und Meldungen:** Sie gehen an den betroffenen Spieler. Was ihn während eines fremden Zuges trifft (Wind, Bestie, erfülltes Versprechen), sieht er zu Beginn seines Zuges.
-- **Zug beenden:** Jeder Mensch beendet seinen Zug selbst und kann vorher Einsätze zurücknehmen, wie heute.
+### Spielraum
+- Ein Cloudflare Durable Object je Partie, erreichbar über einen **Einladungscode** oder Link.
+- Der Raum kennt die Regeln nicht. Er vergibt Plätze, speichert den neuesten Spielstand mit fortlaufender Nummer dauerhaft und verteilt ihn an alle, die verbunden sind. Wer später kommt, bekommt ihn beim Verbinden.
+- Keine Konten: Jedes Gerät merkt sich Code und Platzschlüssel und kann damit wieder einsteigen.
 
-## 5. Reihenfolge
-1. **Kern verallgemeinern**, weiterhin zu zweit: Jeder Platz ist "Mensch" oder "KI", statt "Spieler 1 bist du". Probe: Die Simulation liefert bei gleichem Zufallsstartwert exakt dieselben Ergebnisse wie vorher.
-2. **Duell am selben Gerät:** Übergabe, wechselnde Anzeige, Aufträge je Mensch. Dann Testspiel.
+### Abgleich
+- Das Gerät am Zug rechnet mit `engine.js` und schickt **nach jedem Einsatz den ganzen Spielstand** `G`. Der Raum nimmt ihn nur vom berechtigten Platz und nur mit der nächsten Nummer an.
+- Nach Neuladen oder Verbindungsabbruch gilt der Stand im Raum. So lässt sich auch kein Wurf wiederholen, der dort schon angekommen ist.
+- **Rückgängig** schickt einfach den früheren Stand, mit denselben Grenzen wie heute.
+- **KI-Züge** rechnet das Gerät, dessen Einsatz den Zug an die KI gibt, noch vor dem Schließen. Bricht es vorher ab, übernimmt das nächste Gerät, das sich verbindet. Der Raum nimmt je Nummer nur den ersten Stand an.
+- Alle Geräte brauchen dieselbe Spielversion. Der Raum weist andere ab.
+- Schummeln ist damit technisch möglich. Für Partien unter Freunden ist das hingenommen.
+
+### Je Gerät statt im gemeinsamen Stand
+- Aufträge und Geschichten (`quests`), Lagebericht, Auswahl, Meldungen und Rückgängig-Liste bleiben lokal. Belohnungen und Abgaben stehen im Spielerstand und werden mit `G` übertragen.
+- Meldungen an einen Spieler (`G.tales`) entfernt nur dessen Gerät.
+
+### Entscheidungen außer der Reihe
+Ereignisse trifft der Spieler am Zug. Die Wahl, welche Fracht über Bord geht, kann dagegen auch andere treffen, etwa nach dem Wind. Dann darf der betroffene Platz schreiben, und die Partie wartet, bis alle gewählt haben.
+
+### Zeitversetzt spielen
+- Ein Gerät kann mehrere Partien führen. Der Startbildschirm listet sie und zeigt, wo man am Zug ist. Lokal gespeichert wird je Raum statt wie heute nur eine Partie.
+- Beim Öffnen sieht man, was seit dem letzten Besuch passiert ist.
+- **Bescheid geben:** Nach dem eigenen Zug öffnet ein Knopf das Teilen-Menü mit "Du bist dran" und dem Link direkt in den richtigen Spielraum. Ohne Teilen-Menü wird der Link kopiert. Push-Benachrichtigungen kommen höchstens später.
+- Niemand muss online bleiben. Verlassene Räume werden nach einer längeren Ruhezeit gelöscht.
+
+### Warten und Ausfälle
+- Wer nicht am Zug ist, sieht die fremden Einsätze mit, so wie heute die KI-Züge.
+- Ein Ton und ein Hinweis melden "Du bist dran".
+- Fehlt jemand, wartet die Partie. Der Gastgeber kann den Platz an die KI übergeben, und der Mensch kann ihn später zurückholen.
+
+## 6. Reihenfolge
+1. **Kern verallgemeinern**, weiterhin zu zweit: Jeder Platz ist "Mensch" oder "KI". In `ui.js` und `companion.js` wird aus dem festen Spieler 0 "mein Platz", und `G.manual` in `engine.js` muss mehrere Menschen kennen. Probe: Die Simulation liefert bei gleichem Zufallsstartwert exakt dieselben Ergebnisse wie vorher.
+2. **Duell online:** Spielraum, Lobby mit Einladungscode, Abgleich, Wiedereinstieg, mehrere Partien je Gerät, Aufträge je Gerät. Dann Testspiel zu zweit von verschiedenen Orten, einmal gleichzeitig und einmal zeitversetzt.
 3. **Regeln zu dritt** samt KI-Bewertung und Balancemessung, noch ohne Grafik.
 4. **Stadtansicht** (2D und 3D-Modelle) mit drei Vierteln und dem Denkmal auf dem Turm.
 5. **Oberfläche und Texte zu dritt**, dann Testspiel.
 
 Schritt 2 ist für sich nutzbar, denn er braucht weder neue Stadt noch neue Wertung oder Balance. Nach Schritt 3 lässt sich entscheiden, ob sich die Grafikarbeit lohnt.
 
+## 7. Später: Spielen am selben Gerät
+Es gibt keine verdeckten Karten oder geheimen Vorräte, deshalb muss nichts verborgen werden.
+
+- **Übergabe:** Wechselt der Zug zu einem anderen Menschen am selben Gerät, erscheint "Jetzt ist <Name> am Zug" und wartet auf einen Klick.
+- **Aktiver Spieler:** Heldentableau, Brettmarkierungen, "Mein Schiff" und Lagebericht gehören dem Menschen am Zug.
+- **Anrede:** Bei mehreren Menschen steht der Name statt "Du".
+- **Geschichten und Aufträge:** Ein Gerät führt sie dann für mehrere Menschen getrennt.
+- **Meldungen:** Was einen Spieler während eines fremden Zuges trifft, sieht er zu Beginn seines Zuges.
+
 ## Offene Entscheidungen
 - Kriegsdenkmal auf dem Turm: passt das zur Spielidee von Frithjof?
 - Zu dritt "getroffen wird, was man sieht", im Duell aber die alte Zuordnung: so lassen oder später angleichen?
+- Wo liegt das Spiel selbst, und wer betreibt den Spielraum (Cloudflare-Konto)?
+- Reicht "warten oder an die KI übergeben", oder braucht es eine Zugfrist?
+- Nach welcher Ruhezeit wird ein Raum gelöscht?
