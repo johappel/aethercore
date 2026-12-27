@@ -15,6 +15,29 @@
   const human = () => !G.over && !G.pending && !G.placing && G.current === 0 && !busy;
   /* Stände vor den eigenen Einsätzen dieses Zuges, für „Rückgängig“ */
   let past = [];
+  /* Ersetzen: erst den neuen Matrosen aus der Auslage wählen, dann den eigenen, der geht */
+  let replacing = null;
+
+  /* Alle Paarungen „A ersetzt B“ zu einem Knopf je Matrose der Auslage zusammenfassen */
+  function byFace(list) {
+    const out = [];
+    for (const o of list) {
+      const [kind, i, j] = o.id.split(':');
+      if (kind !== 'hire' || j === undefined) { out.push(o); continue; }
+      if (!out.some((x) => x.id === 'replace:' + i)) out.push({ ...o, id: 'replace:' + i, label: `Ersetzen: ${o.label.split(' ersetzt ')[0]}` });
+    }
+    return out;
+  }
+  const replaceOptions = () => (!replacing ? [] : (replacing.voucher ? A.voucherOptions(G, 0) : A.cityOptions(G, 0, G.players[0].workers[replacing.worker].city))
+    .filter((o) => o.id.startsWith(`hire:${replacing.i}:`) && o.ok));
+  function replacePanel() {
+    const P = G.players[0], list = replaceOptions(), s = G.tavern[replacing.i];
+    const tokens = P.sailors.map((old, j) => {
+      const id = `hire:${replacing.i}:${j}`, skill = A.SKILLS[old.skill];
+      return `<button class="token on" data-out="${id}" ${list.some((o) => o.id === id) ? '' : 'disabled'} title="${skill ? `${skill.name}, ${A.skillText(old)}` : ''}"><span>⚓${skill ? skill.icon : ''}</span><small>${old.name}</small><b>${old.v}</b></button>`;
+    }).join('');
+    return `<div class="warn">Wen soll <b>${s.name}</b> ersetzen? Tippe den Matrosen an.</div><div class="bar">${tokens}<button data-cancel="1" class="round">Abbrechen</button></div>`;
+  }
 
   /* Die laufende Partie überlebt das Neuladen; erst die Wahl in einer neuen Partie überschreibt sie */
   const SAVE = 'aether.save';
@@ -216,7 +239,7 @@
   }
 
   /* Welches Stadtfeld liegt unter der Maus? slot -1 = Turm, sonst Richtung wie in A.DIRS */
-  const BUILT_ACTIONS = { handel: ['request', 'cannon', 'hold', 'harpoon', 'swap', 'market', 'steal'], taverne: ['request', 'hire', 'staff'], rat: ['request', 'track'], denkmal: ['request'] };
+  const BUILT_ACTIONS = { handel: ['request', 'cannon', 'hold', 'harpoon', 'swap', 'market', 'steal'], taverne: ['request', 'hire', 'replace', 'staff'], rat: ['request', 'track'], denkmal: ['request'] };
   const REFRESH_LABEL = { free: 'kostenlos (Forschung)', gold: '1 Gold', lore: '1 Wissen' };
   const refreshButtons = () => A.refreshOptions(G, 0).map((how) => `<button class="opt" data-new="${how}"><b>🔁 Auslage der Taverne erneuern</b><br><span class="dim">${REFRESH_LABEL[how]} · drei neue Gesichter, kostet keinen Arbeiter</span></button>`).join('');
   /* Gutscheine gelten jederzeit im eigenen Zug und brauchen keinen Arbeiter */
@@ -226,7 +249,7 @@
     const P = G.players[0];
     const have = Object.entries(A.VOUCHERS).filter(([id]) => P.vouchers[id]).map(([id, v]) => `${v.name}${P.vouchers[id] > 1 ? ` ×${P.vouchers[id]}` : ''}`).join(', ');
     const button = (o) => `<button class="opt" data-v="${o.id}" ${o.ok ? '' : 'disabled'}><b>${o.label}</b><br><span class="dim">${o.detail}</span>${lacking(o)}</button>`;
-    return `<details class="vouchers"><summary>🎟️ Gutschein einlösen: ${have}</summary><div class="choices">${list.map(button).join('')}</div></details>`;
+    return `<details class="vouchers"><summary>🎟️ Gutschein einlösen: ${have}</summary><div class="choices">${byFace(list).map(button).join('')}</div></details>`;
   }
   const PUB_SLOT = { 0: 'handel', 2: 'taverne', 3: 'rat', 5: 'denkmal' };
   function cityAt(e) {
@@ -267,12 +290,13 @@
     const worker = able.includes(sel) ? sel : able[0];
     const list = worker === undefined ? [] : A.cityOptions(G, 0, P.workers[worker].city)
       .filter((o) => { const [kind, arg] = o.id.split(':'); return BUILT_ACTIONS[spot.pub].includes(kind) && (kind !== 'request' || arg === spot.pub); });
-    const body = list.map((o) => `<button class="opt" data-c="${o.id}" ${o.ok ? '' : 'disabled'}><b>${o.label}</b><br><span class="dim">${o.detail}</span>${lacking(o)}</button>`).join('') ||
+    const body = byFace(list).map((o) => `<button class="opt" data-c="${o.id}" ${o.ok ? '' : 'disabled'}><b>${o.label}</b><br><span class="dim">${o.detail}</span>${lacking(o)}</button>`).join('') ||
       `<p class="dim">${worker === undefined ? 'Dafür brauchst du gerade einen freien Arbeiter für die Stadt.' : 'Hier gibt es gerade nichts zu tun. Ein neuer Auftrag hängt in der nächsten Runde aus.'}</p>`;
     const person = spot.place ? `<button data-visit="${spot.place.id}">${spot.place.who} ansprechen</button>` : '';
     const act = (btn) => {
       dlg.close();
-      if (btn.dataset.c) doAct({ type: 'city', worker, id: btn.dataset.c });
+      if (btn.dataset.c?.startsWith('replace:')) { replacing = { i: +btn.dataset.c.split(':')[1], worker }; render(); }
+      else if (btn.dataset.c) doAct({ type: 'city', worker, id: btn.dataset.c });
       else if (btn.dataset.new) doAct({ type: 'refresh', pay: btn.dataset.new });
       else if (btn.dataset.visit) visit(btn.dataset.visit);
     };
@@ -366,7 +390,7 @@
   function showCosts() {
     const P = G.players[0];
     const value = cityValue(0);
-    const rows = A.cityOptions(G, 0, value).map((o) => `<tr class="${o.ok ? 'ok' : ''}"><th scope="row">${o.label}</th><td>${o.cost}</td><td>${o.ok ? '✅ bezahlbar' : `fehlt: ${o.missing.join(', ')}${o.swap ? `<br>⚖️ ${SWAP_HINT}` : ''}`}</td></tr>`).join('');
+    const rows = byFace(A.cityOptions(G, 0, value)).map((o) => `<tr class="${o.ok ? 'ok' : ''}"><th scope="row">${o.label}</th><td>${o.cost}</td><td>${o.ok ? '✅ bezahlbar' : `fehlt: ${o.missing.join(', ')}${o.swap ? `<br>⚖️ ${SWAP_HINT}` : ''}`}</td></tr>`).join('');
     modal(`<h2>Kostenübersicht</h2><p class="dim">Lager: 🌲${P.stock.wood} ⛰️${P.stock.stone} · 🪙${P.gold} · 📘${P.lore} · Stadtlager: 🌲${G.warehouse.wood} ⛰️${G.warehouse.stone}<br>Gerechnet mit Stadtwert ${value} (ab 3 spart er beim Bauen 1 Material).</p>
       <table class="sums"><thead><tr><th>Aktion</th><th>Kosten</th><th>Stand</th></tr></thead><tbody>${rows}</tbody></table><button>Schließen</button>`, shut, 'report', shut);
   }
@@ -416,7 +440,7 @@
   }
 
   const TABS = [['bauen', 'Bauen', ['build', 'repair', 'public']], ['liefern', 'Arbeit', ['work', 'order', 'request']],
-    ['handel', 'Handel', ['cannon', 'hold', 'harpoon', 'swap', 'market', 'steal']], ['leute', 'Leute', ['hire', 'staff']], ['einfluss', 'Einfluss', ['track']]];
+    ['handel', 'Handel', ['cannon', 'hold', 'harpoon', 'swap', 'market', 'steal']], ['leute', 'Leute', ['hire', 'replace', 'staff']], ['einfluss', 'Einfluss', ['track']]];
   let tab = null;
 
   function renderActions() {
@@ -430,7 +454,10 @@
     const names = { hero: ['★', 'Anführer'], sailor: ['⚓', 'Matrose'], clerk: ['🏛', 'Angestellter'] };
     const ether = sel !== null && A.workersFor(G, 0, 'ether').includes(sel);
     const city = sel !== null && A.workersFor(G, 0, 'city').includes(sel);
+    if (replacing && replaceOptions().length) { box.innerHTML = replacePanel(); return; }
+    replacing = null;
     let html = voucherPanel();
+    if (ether && A.canRide(G, 0)) html += '<button class="opt" data-ride="1">🐉 <b>Letzte Fahrt</b><br><span class="dim">Einmal je Partie: alles auf einen Wurf</span></button>';
     if (ether) {
       const counts = { harvest: A.cargoFree(P) ? A.harvestable(G, 0).length : 0, board: A.boardable(G, 0, sel).length, fight: A.targets(G, 0).length, intercept: A.interceptable(G, 0, sel).length };
       if (mode !== 'fly') html += targetButtons(P);
@@ -440,7 +467,7 @@
         .map(([m, t]) => `<button data-m="${m}" class="round ${mode === m ? 'on' : ''}">${t}${counts[m] > 1 ? ` (${counts[m]})` : ''}</button>`).join('') + '</div>';
     }
     if (city) {
-      const opts = A.cityOptions(G, 0, P.workers[sel].city, P.workers[sel].kind);
+      const opts = byFace(A.cityOptions(G, 0, P.workers[sel].city, P.workers[sel].kind));
       const button = (o) => `<button class="opt" data-c="${o.id}" ${o.ok ? '' : 'disabled'}><b>${o.label}</b><br><span class="dim">${o.detail}</span>${lacking(o)}</button>`;
       /* je ein Reiter; die Zahl sagt, wie viel dort gerade geht */
       const groups = TABS.map(([id, name, kinds]) => ({ id, name, list: opts.filter((o) => kinds.includes(o.id.split(':')[0])) }))
@@ -679,7 +706,33 @@
       () => { if (G.pending) return showEvent(); dlg.close(); advance(true); }, 'event');
   }
 
+  /* Letzte Fahrt: vorher nachfragen, danach den Würfel zeigen */
+  function askRide() {
+    const P = G.players[0], bonus = A.dieBonus(P), need = A.RIDE_NEED - bonus;
+    modal(`<div class="result"><h2>🐉 Letzte Fahrt</h2><p class="story">Mitten ins Nest des Schlundwyrms. Wer heil zurückkommt, von dem spricht die ganze Stadt.</p>
+      <div><p>Würfel ${need}–6${bonus ? ' (mit +1 aus der Forschung)' : ''}: <b>+${A.RIDE_FAME} Ruf</b><br>Sonst: die Fracht ist weg und ${A.RIDE_DMG} Schaden. Nur einmal je Partie.</p></div>
+      <button data-r="go">🎲 Wagen</button> <button data-r="no" class="quiet">Doch nicht</button></div>`, (b) => {
+      dlg.close();
+      if (b.dataset.r === 'go') doAct({ type: 'ride', worker: sel });
+    }, 'event', shut);
+  }
+  function showRide() {
+    const { roll, won, summary } = G.scene;
+    modal(`<div class="result"><h2>${won ? '🎉 Die Fahrt ist geglückt!' : '💥 Die Fahrt ist gescheitert'}</h2>${window.AetherArt.die(roll)}<div><p>${summary}</p></div><button>Weiter</button></div>`,
+      () => { dlg.close(); advance(true); }, 'event');
+  }
+  function rerollRide() {
+    const pd = G.pending;
+    modal(`<div class="result"><h2>🐉 Letzte Fahrt</h2>${window.AetherArt.die(pd.roll)}<div><p>Fehlschlag: Du brauchst ${pd.need}–6. Deine Forschung erlaubt einen neuen Wurf.</p></div>
+      <button data-r="reroll">🎲 Neu werfen</button> <button data-r="keep" class="quiet">Wurf annehmen</button></div>`, (b) => {
+      if (A.resolve(G, 0, b.dataset.r) === null) return;
+      save();
+      showRide();
+    }, 'event');
+  }
+
   function showEvent() {
+    if (G.pending.ride) return rerollRide();
     if (G.pending.roll) return askReroll();
     const Art = window.AetherArt, pd = G.pending, two = pd.events.length > 1;
     const cards = pd.events.map((e, i) => {
@@ -687,13 +740,13 @@
       const tale = window.AetherTales[ev.name];
       return `<article class="playcard">${Art.scene(ev.art ?? e)}<h3>${ev.name}</h3><p>${tale ? tale.intro : ev.text}</p>
         <button class="choice" data-e="${i}" data-r="0"><b>Sicher: ${ev.safe[0]}</b><span>${outcome(pd, ev.safe[1])}</span></button>
-        <button class="choice" data-e="${i}" data-r="1"><b>🎲 Riskant: ${ev.risk[0]}</b><span>Würfel ${pd.need}–6: ${outcome(pd, ev.risk[1])}</span><span>Würfel 1–${pd.need - 1}: ${outcome(pd, ev.risk[2])}${ev.sequel ? '' : ', Lärm lockt oft Bestien an'}</span></button></article>`;
+        <button class="choice" data-e="${i}" data-r="1"><b>🎲 Riskant: ${ev.risk[0]}</b><span>Würfel ${Math.max(1, pd.need)}–6: ${outcome(pd, ev.risk[1])}</span>${pd.need > 1 ? `<span>Würfel 1–${pd.need - 1}: ${outcome(pd, ev.risk[2])}${ev.sequel ? '' : ', Lärm lockt oft Bestien an'}</span>` : ''}</button></article>`;
     }).join('');
     const lead = A.EVENTS[pd.events[0]].sequel ? '<b>Die Geschichte geht weiter …</b>' : two ? '<b>Wähle eine einzige Möglichkeit.</b> Kaelen sieht zwei Ereignisse, das andere verfällt.' : '<b>Wähle eine Möglichkeit.</b>';
     const P = G.players[pd.player];
     const f = A.FINDS[pd.find];
     const find = f ? `<button class="choice find" data-e="0" data-r="find"><b>${f.icon} Fund bergen statt ernten: ${f.name}</b><span>${f.text}. Keine Ressourcen, kein Risiko.</span></button>` : '';
-    const state = `<div class="hold-strip">${Card.portrait(A.faceOf(P))}<span>Frachtraum: <b>${A.cargoFree(P)}</b> Plätze frei</span><span>Schaden: <b class="${P.damage ? 'bad' : ''}">${P.damage}</b> (Absturz ab ${A.HULL - 1})</span>${pd.base ? `<span>Dein Arbeiter (Wert ${pd.value}) bringt <b>${pd.base}</b>, Wagnis gelingt ab <b>${pd.need}</b></span>` : ''}</div>`;
+    const state = `<div class="hold-strip">${Card.portrait(A.faceOf(P))}<span>Frachtraum: <b>${A.cargoFree(P)}</b> Plätze frei</span><span>Schaden: <b class="${P.damage ? 'bad' : ''}">${P.damage}</b> (Absturz ab ${A.HULL - 1})</span>${pd.base ? `<span>Dein Arbeiter (Wert ${pd.value}) bringt <b>${pd.base}</b>, Wagnis gelingt ab <b>${Math.max(1, pd.need)}</b>${pd.bonus ? ' (mit +1 aus der Forschung)' : ''}</span>` : ''}</div>`;
     modal(`<h2>Ereignis</h2><div>${lead}</div><div class="draw">${cards}</div>${find}${state}`, (b) => {
       settle(+b.dataset.e, b.dataset.r === 'find' ? 'find' : b.dataset.r === '1');
     }, 'event');
@@ -781,6 +834,7 @@
     if (waited && !G.over && !G.pending) Snd.play('turn');
     if (G.over) return showEnd();
     if (G.pending && G.pending.player === 0) {
+      if (G.pending.ride) return rerollRide();
       busy = true;
       const names = G.pending.events.map((e) => A.EVENTS[e].name).join(' oder ');
       if (!(await say(`📜 Ein neues Ereignis: ${names}`))) return;
@@ -816,6 +870,7 @@
     else past.push(before);
     tipShown = null; goal = null; news = []; seenLog = last; forced = null;
     save();                                              // sofort, sonst ließe sich ein Würfelwurf durch Neuladen zurückholen
+    if (a.type === 'ride') return G.pending ? rerollRide() : showRide();
     advance(false, beast && beast.hp < hp ? { beast, loot } : null);
   }
 
@@ -854,6 +909,15 @@
     if (!b) return;
     const d = b.dataset;
     if (d.go) return begin();
+    if (d.cancel) { replacing = null; return render(); }
+    if (d.out) {
+      const { voucher } = replacing;
+      replacing = null;
+      return doAct(voucher ? { type: 'voucher', id: d.out } : { type: 'city', worker: sel, id: d.out });
+    }
+    if (d.ride) return askRide();
+    if (d.v?.startsWith('replace:')) { replacing = { i: +d.v.split(':')[1], voucher: true }; return render(); }
+    if (d.c?.startsWith('replace:')) { replacing = { i: +d.c.split(':')[1], worker: sel }; return render(); }
     if (d.v) return doAct({ type: 'voucher', id: d.v });
     if (d.new) return doAct({ type: 'refresh', pay: d.new });
     if (d.w !== undefined) sel = +d.w;
@@ -1073,7 +1137,7 @@
     goal = a.q === undefined ? null : { q: a.q, r: a.r, level: a.level ?? [...G.islands, ...G.beasts, ...G.players].find((o) => o.q === a.q && o.r === a.r).level };
     if (a.type !== 'pass' && a.type !== 'end' && a.type !== 'voucher') {
       sel = a.worker;
-      if (a.type !== 'city') mode = a.type;
+      if (a.type !== 'city' && a.type !== 'ride') mode = a.type;
     }
     render();
   });
@@ -1087,7 +1151,7 @@
     <p><b>Tagwerk</b> (nur Angestellte, Reiter „Arbeit“): Trümmer räumen bringt Holz oder Stein, am Hafen aushelfen bringt Gold, jeweils den halben Wert (aufgerundet). Jedes der beiden geht einmal je Runde.</p>
     <p>Mit Holz und Stein baust du privat oder erfüllst <b>Stadtlieferungen</b> (Reiter „Arbeit“). Nur sie füllen das Stadtlager und bringen ein Fähnchen. Fünf Aufträge hängen aus, jede Runde wird der älteste durch einen neuen ersetzt. Was du für Aufträge von Personen oder Gebäuden abgibst, ist verbraucht. Wird ein öffentliches Gebäude errichtet, kassieren Bauherr und alle Fähnchen.</p></details>
     <details name="rules"><summary>Mannschaft und Tausch</summary>
-    <p><b>Matrosen:</b> In der Taverne liegen drei zur Auswahl, jede Runde wechselt ein Gesicht. 🗡️ Raufbold: Kampf +1. 🧺 Sammler: Ernte +1. 🍀 Glückspilz: Wagnisse gelingen eine Augenzahl früher. 🪝 Enterspezialist: überwindet beim Entern mehr Widerstand. Sein Wert ist Grundwert plus Verstärkung: normal zusammen 3 (häufig), stark 4 (selten, +2 Gold), Veteran 5 (sehr selten, +4 Gold). Die Auslage lässt sich ohne Arbeiter für 1 Gold oder 1 Wissen erneuern. Die Fähigkeit wirkt nur, wenn dieser Matrose handelt. Jedes zweite Wohnhaus (2., 4., 6.) schafft einen Platz mehr; ist alles besetzt, ersetzt der neue einen alten. Der neue geht im Hafen an Bord und kann sofort handeln; liegt dein Schiff draußen, wartet er, bis du einläufst. Ersetzt er jemanden, der in dieser Runde schon dran war, ist er erst nächste Runde wieder frei.</p>
+    <p><b>Matrosen:</b> In der Taverne liegen drei zur Auswahl, jede Runde wechselt ein Gesicht. 🗡️ Raufbold: Kampf +1. 🧺 Sammler: Ernte +1. 🍀 Glückspilz: Wagnisse gelingen eine Augenzahl früher. 🪝 Enterspezialist: überwindet beim Entern mehr Widerstand. Sein Wert ist Grundwert plus Verstärkung: normal zusammen 3 (häufig), stark 4 (selten, +2 Gold), Veteran 5 (sehr selten, +4 Gold). Die Auslage lässt sich ohne Arbeiter für 1 Gold oder 1 Wissen erneuern. Die Fähigkeit wirkt nur, wenn dieser Matrose handelt. Jedes zweite Wohnhaus (2., 4., 6.) schafft einen Platz mehr; ist alles besetzt, ersetzt der neue einen alten: erst in der Auslage <b>Ersetzen</b> wählen, dann den Matrosen antippen, der gehen soll. Der neue geht im Hafen an Bord und kann sofort handeln; liegt dein Schiff draußen, wartet er, bis du einläufst. Ersetzt er jemanden, der in dieser Runde schon dran war, ist er erst nächste Runde wieder frei.</p>
     <p><b>Fachleute</b> (in der Taverne, je einmal, einmalig bezahlt, ohne eigenen Zug): 🪚 Schreiner und 🧱 Maurer sparen beim Bauen 1 Holz bzw. 1 Stein, 🔭 Wissenschaftler bringt in geraden Runden 1 Wissen, 🎩 Politiker (braucht den Regierungssitz) senkt Einfluss auf 1 Gold.</p>
     <p><b>Tausch:</b> Im Handelshaus 2 Holz gegen 1 Stein oder umgekehrt, als Stadtaktion.</p>
     <p><b>Gutscheine:</b> Manche Ereignisse schenken einmal „Anheuern“ oder „Handeln“, auch ohne Taverne oder Handelshaus. Du löst ihn jederzeit in deinem Zug ein, ohne Arbeiter; die Kosten fallen an.</p>
@@ -1105,7 +1169,7 @@
     <p><b>Einschläge:</b> Eine Insel, die in die Stadt treibt, zerbricht dort und beschädigt so viele Gebäude, wie ihre Wucht angibt (Widerstand 1–2: 1, 3: 2, 4: 3; bis Runde 3 immer 1). Je nach Turmseite trifft es dein Viertel, das des Rivalen oder die öffentlichen Gebäude. Beschädigte Gebäude wirken und zählen nicht; ein Treffer auf ein Viertel, in dem schon alles beschädigt ist, zerstört eines. <b>Abfangen</b> mit dem Schiff verhindert den Einschlag (Arbeiterwert + Kanonen mindestens Wucht + 1). <b>Reparieren</b> ist eine Stadtaktion: je Gebäude 1 Holz oder Stein, mit jeder heilen Werkstatt eines mehr. Abfangen und öffentliche Reparatur bringen Fähnchen.</p></details>
     <details name="rules"><summary>Bestien</summary>
     <p>Jede Bestie zeigt, <b>in wie vielen Runden</b> sie angreift. Dann fällt sie über das nächste Schiff außerhalb des Hafens her, egal wie weit es ist. ${Object.values(A.BEASTS).map((k) => `<b>${k.name}:</b> ${k.trait}.`).join(' ')} Der Schatzwal (Stärke 6, 2 Treffer) bringt je Treffer Gold, mit dem letzten auch einen Inselfund. <b>Verlierst du einen Angriff</b> auf eine Bestie, kostet das 3 Schaden (Schlundwyrm 4) und deine Fracht, und dein Schiff flieht in den Hafen. Besiege sie vorher oder liege im Hafen: Dort wartet sie, bis jemand ausläuft. Neue Bestien tauchen regelmäßig auf, und <b>Lärm lockt sie an</b>: beim Ernten (besonders wenn ein Wagnis misslingt), beim Entern und beim Kämpfen.</p>
-    <p>Jeder Treffer schwächt den <b>Schlundwyrm</b>: Seine Stärke sinkt von 8 auf 7, dann auf 6. Jeder Treffer bringt Beute: 3 Ruf, 3 Ruf, dann 4 Ruf, 2 Wissen und 1 Gold. Der <b>Schlundwyrm</b> greift ab seinem Erwachen alle 2 Runden die Stadt an (Wucht 2), reihum die öffentlichen Gebäude und die Viertel. Ätherschild und Stadtgeschütz helfen.</p></details>
+    <p>Jeder Treffer schwächt den <b>Schlundwyrm</b>: Seine Stärke sinkt von 10 auf 9, dann auf 8. Jeder Treffer bringt Beute: 3 Ruf, 3 Ruf, dann 4 Ruf, 2 Wissen und 1 Gold. Der <b>Schlundwyrm</b> greift ab seinem Erwachen alle 2 Runden die Stadt an (Wucht 2), reihum die öffentlichen Gebäude und die Viertel. Ätherschild und Stadtgeschütz helfen.</p></details>
     <details name="rules"><summary>Schutz</summary>
     <p><b>Kampf und Abfangen:</b> Werkstätten zählen hier nicht mit. Mehr Stärke bringen Kanonen.</p>
     <p><b>Luftkampf:</b> Der Sieger erbeutet Fracht (sonst 1 Gold) und eine Kanone und bekommt 1 Ruf. Ranghöher ist, wer mindestens 3 Ruf mehr hat. Wer einen Ranghöheren besiegt, bekommt 3 Ruf, der Verlierer verliert 2. Wer als Ranghöherer angreift, wird geächtet: 2 Ruf weg, auch bei einem Sieg. Schicksalsmarken verbessert die Militärleiste.</p>
@@ -1117,6 +1181,7 @@
     <details name="rules"><summary>Ende und Finale</summary>
     <p><b>Ende:</b> Das Kriegsdenkmal lässt sich erst errichten, wenn Handelshaus, Taverne und Regierungssitz stehen. Steht es, folgen noch genau 3 Runden. Steht es bis Runde 10 nicht, sind die Runden 10 bis ${A.MAX_ROUND} das Finale.</p>
     <p><b>Im Finale</b> schützt der Hafen nicht vor Angriffen. Ein Sieg über Ranghöhere bringt 6 Ruf, der Verlierer verliert 4. Wer Ranghöhere angreift, kämpft mit +1, ab 8 Ruf Rückstand mit +2. Kanonen gibt es auch ohne Handelshaus (Schwarzmarkt, 3 Gold).</p>
+    <p><b>Letzte Fahrt</b> (experimentell): Liegst du im Finale mindestens 8 Ruf zurück, darfst du einmal je Partie mit einem Äther-Einsatz alles wagen. Würfel 4–6: +${A.RIDE_FAME} Ruf. Sonst ist die Fracht weg und das Schiff nimmt ${A.RIDE_DMG} Schaden. Die Forschungsboni (Neuwurf und +1) zählen mit.</p>
     <p><b>Sieg:</b> Die meisten Punkte: Ruf + 2 je heilem Wohnhaus + Einfluss. <b>Einfluss ist ein Wettstreit:</b> Wer in Militär, Wirtschaft oder Forschung die höhere Stufe hat, bekommt ${A.CONTEST} Punkte, bei Gleichstand beide ${A.CONTEST / 2}. Der Punktestand oben zeigt die Rechnung.</p></details>`;
 
   function start() {
@@ -1139,15 +1204,14 @@
 
   function pickTracks(look) {
     const names = Object.entries(A.TRACKS);
-    const pairs = names.flatMap(([a], i) => names.slice(i + 1).map(([b]) => [a, b]));
-    const buttons = pairs.map((p) => `<button class="opt" data-p="${p.join()}"><b>${p.map((id) => A.TRACKS[id]).join(' und ')}</b><br><span class="dim">${p.map((id) => A.LEVEL_TEXT[id][0]).join(' · ')}</span></button>`).join('');
-    modal(`<h2>Baupläne</h2><p>Auf welchen zwei Einflussleisten beginnst du mit Stufe 1?</p>${buttons}<button data-back="1" class="quiet">Zurück</button>`, (b) => (b.dataset.back ? start() : launch('brida', look, b.dataset.p.split(','))), 'pick');
+    const buttons = names.map(([id, name]) => `<button class="opt" data-p="${id}"><b>${name}</b><br><span class="dim">${A.LEVEL_TEXT[id][0]}</span></button>`).join('');
+    modal(`<h2>Baupläne</h2><p>Auf welcher Einflussleiste beginnst du mit Stufe 1?</p>${buttons}<button data-back="1" class="quiet">Zurück</button>`, (b) => (b.dataset.back ? start() : launch('brida', look, [b.dataset.p])), 'pick');
   }
 
   function launch(mine, look, picks) {
       const others = Object.keys(A.HEROES).filter((h) => h !== mine);
       const rival = others[Math.floor(Math.random() * others.length)];
-      const ids = Object.keys(A.TRACKS).sort(() => Math.random() - 0.5).slice(0, 2);
+      const ids = Object.keys(A.TRACKS).sort(() => Math.random() - 0.5).slice(0, 1);
       G = A.newGame({ heroes: [mine, rival], looks: [look, Math.random() < 0.5 ? 'f' : 'm'], tracks: [picks, ids] });
       G.manual = 0; G.placing = true; past = [];
       quests = St.log(); sel = null; mode = 'fly'; forced = null; tipShown = null; goal = null; news = []; seenLog = G.log[0]; told = G.logged || 0; busy = acting = false; staged = null; calmWind = false;

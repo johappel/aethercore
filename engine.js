@@ -16,6 +16,9 @@
   /* Luftkampf: ab so viel Ruf Unterschied gilt ein Kapitän als ranghöher */
   const RANK_GAP = 3, UPSET_FAME = 3, UPSET_LOSS = 2, OUTCAST_LOSS = 2;
   const HOLD_STEP = 2, MAX_HOLDS = 2, HOLD_FEE = 3;       // Frachtraum-Ausbau
+  /* Letzte Fahrt (Nr. 15), EXPERIMENTELL: Die Forschungsboni (+1 und Neuwurf) zählen hier mit.
+     Das hebt die 50 % auf bis zu 89 %; eventuell sollte die Fahrt ohne Boni bleiben. */
+  const RIDE_FAME = 8, RIDE_NEED = 4, RIDE_DMG = 3, RIDE_GAP = 8;
   const REFRESH_FEE = { gold: 1, lore: 1 };               // Auslage der Taverne erneuern
   /* Rundenenden bis zum Angriff: Bestien jagen Schiffe, der Schlundwyrm die Stadt */
   const FUSE = 3, WYRM_FUSE = 2, WYRM_FORCE = 2, MAX_BEASTS = 2;
@@ -28,7 +31,7 @@
     rox: { name: 'Rox', title: 'der Maschinist', city: 1, ether: 3, color: '#5ab4ff',
       text: 'Schlepper: 2 Harpunen, geenterte Stücke gehen nie verloren, und das schnelle Schiff fliegt 1 Schritt weiter.' },
     brida: { name: 'Brida', title: 'die Baumeisterin', city: 3, ether: 1, color: '#ffc14d',
-      text: 'Baupläne: beginnt mit je 1 Stufe auf zwei Einflussleisten nach Wahl.' },
+      text: 'Baupläne: beginnt mit 1 Stufe auf einer Einflussleiste nach Wahl.' },
   };
   /* Jeden Champion gibt es weiblich und männlich; die Fähigkeit bleibt dieselbe */
   const LOOKS = {
@@ -38,7 +41,7 @@
     brida: { f: {}, m: { name: 'Bram', title: 'der Baumeister' } },
   };
   const USUAL = { kaelen: 'f', gideon: 'm', rox: 'm', brida: 'f' };
-  const DEFAULT_PICKS = ['wirtschaft', 'forschung'];
+  const DEFAULT_PICKS = ['wirtschaft'];
   const heroOf = (P) => ({ ...HEROES[P.hero], ...LOOKS[P.hero][P.look || USUAL[P.hero]] });
   const faceOf = (P) => `${P.hero}-${P.look || USUAL[P.hero]}`;
 
@@ -161,7 +164,7 @@
   const LEVEL_TEXT = {
     militaer: ['Abwehrgeschütz +1', 'Schicksalsmarken: aus −2 wird 0', 'Abwehrgeschütz +1', 'Schicksalsmarken: aus einer −1 wird +2', '+3 Ruf', '+1 Matrose, +3 Ruf'],
     wirtschaft: ['+1 Holz je Runde', '+1 Stein je Runde', '+1 Gold je Runde', 'sofort +3 Holz, Stein und Gold', '+3 Ruf', '+1 Angestellter, +3 Ruf'],
-    forschung: ['+1 Wissen je Runde', 'Auslage 1× je Runde kostenlos erneuern', '1× je Runde den Würfel neu werfen', 'Bauen, Anheuern und Einfluss 1 billiger', '+3 Ruf', 'Anführer +1 Einsatz, +3 Ruf'],
+    forschung: ['+1 Wissen je Runde', 'Auslage 1× je Runde kostenlos erneuern', '1× je Runde den Würfel neu werfen', '+1 auf den Würfel bei Wagnissen', '+3 Ruf', 'Anführer +1 Einsatz, +3 Ruf'],
   };
   const contest = (mine, theirs) => (mine > theirs ? CONTEST : mine === theirs && mine ? CONTEST / 2 : 0);
 
@@ -259,7 +262,7 @@
     log(G, 'Die Splitterwelt erwacht. Runde 1 beginnt.');
     G.players.forEach((P, i) => {
       if (P.hero !== 'brida') return;
-      for (const id of new Set(opts.tracks?.[i] || DEFAULT_PICKS)) gainLevel(G, i, id);
+      for (const id of (opts.tracks?.[i] || DEFAULT_PICKS).slice(0, 1)) gainLevel(G, i, id);
     });
     G.players.forEach(refreshWorkers);
     return G;
@@ -326,7 +329,7 @@
     if (!spots.length) return null;
     const p = pick(G, spots), at = { id: G.nextId++, q: p.q, r: p.r };
     const b = boss
-      ? { ...at, level: 1, boss: true, name: 'Schlundwyrm', power: 8, hp: 3, fuse: WYRM_FUSE, aim: wyrmAim(G) }
+      ? { ...at, level: 1, boss: true, name: 'Schlundwyrm', power: 10, hp: 3, fuse: WYRM_FUSE, aim: wyrmAim(G) }
       : { ...at, level: near ? near.level : int(G, 3), boss: false, ...newBeast(G, pick(G, Object.keys(BEASTS))) };
     G.beasts.push(b);
     return b;
@@ -895,17 +898,45 @@
     if (P.hero === 'kaelen') events.push(pick(G, WILD.filter((e) => e !== events[0])));
     const loose = Object.keys(FINDS).filter((id) => !holds(P, id));
     const find = loose.length && rnd(G) < FIND_CHANCE ? pick(G, loose) : null;
-    G.pending = { player: pi, islandId: island.id, find, base: 2 + Math.floor(value / 2) + (skill === 'ernte' ? plus : 0), type: island.type, value,
-      need: riskNeed(value, skill, plus),
+    const bonus = dieBonus(P);
+    G.pending = { player: pi, islandId: island.id, find, bonus, base: 2 + Math.floor(value / 2) + (skill === 'ernte' ? plus : 0), type: island.type, value,
+      need: riskNeed(value, skill, plus) - bonus,
       events: events.map((e) => EVENTS.indexOf(e)) };
   }
 
   const barren = (G, id) => { const isl = G.islands.find((i) => i.id === id); if (isl) isl.barren = true; };
 
+  /* Forschung 4: +1 auf den Würfel, als um 1 gesenkte Schwelle gerechnet */
+  const dieBonus = (P) => (P.tracks.forschung >= 4 ? 1 : 0);
+  const canReroll = (P) => P.tracks.forschung >= 3 && !P.rerolled;
+
+  /* Letzte Fahrt: einmal je Partie, nur im Finale und nur mit deutlichem Rückstand */
+  const canRide = (G, pi) => inFinale(G) && !G.players[pi].rode && G.players[1 - pi].fame - G.players[pi].fame >= RIDE_GAP;
+  function finishRide(G, pi, roll, need) {
+    const P = G.players[pi], won = roll >= need;
+    G.pending = null;
+    let summary;
+    if (won) { P.fame += RIDE_FAME; summary = `Würfel ${roll}: Erfolg, +${RIDE_FAME} Ruf.`; }
+    else {
+      summary = `Würfel ${roll}: Fehlschlag, die Fracht ist weg, ${RIDE_DMG} Schaden.`;
+      P.cargo = { wood: 0, stone: 0 };
+    }
+    log(G, `🐉 ${P.name} – Letzte Fahrt: ${summary}`);
+    if (!won) damage(G, pi, RIDE_DMG);
+    G.scene = { ride: true, roll, won, summary };
+    return summary;
+  }
+
   /* risk: true = wagen, false = sicher, 'find' = statt der Ernte den Fund bergen.
      Nach einem Fehlschlag mit Forschung 3: 'reroll' wirft neu, 'keep' nimmt den Wurf an. */
   function resolveEvent(G, eventNo, risk) {
     const pd = G.pending, P = G.players[pd.player];
+    if (pd.ride) {
+      if (risk !== 'reroll' && risk !== 'keep') return null;
+      let roll = pd.roll;
+      if (risk === 'reroll') { P.rerolled = true; roll = 1 + int(G, 6); log(G, `🎲 ${P.name} wirft neu: ${pd.roll} wird zu ${roll}.`); }
+      return finishRide(G, pd.player, roll, pd.need);
+    }
     if (risk === 'find') {
       if (!pd.find) return null;
       const f = FINDS[pd.find];
@@ -926,7 +957,7 @@
     if (risk) {
       roll = risk === 'keep' ? pd.roll : 1 + int(G, 6);
       if (risk === 'reroll') { P.rerolled = true; log(G, `🎲 ${P.name} wirft neu: ${pd.roll} wird zu ${roll}.`); }
-      else if (risk === true && roll < pd.need && P.tracks.forschung >= 3 && !P.rerolled) {
+      else if (risk === true && roll < pd.need && canReroll(P)) {
         pd.roll = roll; pd.choice = eventNo;            // erst fragen, dann abrechnen
         return `Würfel ${roll}: Fehlschlag.`;
       }
@@ -960,23 +991,19 @@
     if (fx.errand && inPort(P)) keepPromises(G, pd.player);   // schon im Hafen: gleich einlösen
     G.scene = { event: pd.events[eventNo], ending: !risk ? 'safe' : roll >= pd.need ? 'win' : 'lose', roll, summary, crashed, shielded,
       beast: beast ? { name: beast.name, power: beast.power, fuse: beast.fuse } : null };
-    if (fx.next && !crashed) G.pending = { player: pd.player, base: 0, type: pd.type, need: pd.need, find: null,
+    if (fx.next && !crashed) G.pending = { player: pd.player, base: 0, type: pd.type, need: pd.need, bonus: pd.bonus, find: null,
       events: [EVENTS.findIndex((e) => e.name === fx.next)] };
     return summary;
   }
 
   /* ---------- Stadt ---------- */
-  /* Forschung 4 macht Bauen, Anheuern und Einfluss um 1 billiger */
-  const discount = (P) => (P.tracks.forschung >= 4 ? 1 : 0);
   function buildCost(P, id, value) {
     const b = BUILDINGS[id];
     const c = { wood: b.wood, stone: b.stone, lore: b.lore };
     if (value >= 3) { if (c.stone >= c.wood) c.stone--; else c.wood--; }
     if (P.staff.includes('schreiner')) c.wood = Math.max(0, c.wood - 1);
     if (P.staff.includes('maurer')) c.stone = Math.max(0, c.stone - 1);
-    for (const less of [holds(P, 'plan'), discount(P)]) {
-      if (less) { const k = c.stone >= c.wood ? 'stone' : 'wood'; c[k] = Math.max(0, c[k] - 1); }
-    }
+    if (holds(P, 'plan')) { const k = c.stone >= c.wood ? 'stone' : 'wood'; c[k] = Math.max(0, c[k] - 1); }
     return c;
   }
   const canPay = (have, c) => have.wood >= c.wood && have.stone >= c.stone;
@@ -986,7 +1013,7 @@
   const lack = (have, need, where = '') => Object.keys(NEED).filter((k) => (need[k] || 0) > have[k])
     .map((k) => `${need[k] - have[k]} ${NEED[k]}${where}`);
 
-  const trackGold = (P) => Math.max(0, (P.staff.includes('politiker') ? 1 : 2) - discount(P));
+  const trackGold = (P) => (P.staff.includes('politiker') ? 1 : 2);
 
   /* Wie sich die Endwertung durch eine weitere Stufe ändert: für mich (own) und für die Gegenseite (rival) */
   function trackSwing(G, pi, id) {
@@ -995,7 +1022,7 @@
   }
   const swingText = ({ own, rival }, name) => [own ? `+${own} Punkte für dich` : '', rival ? `−${-rival} für ${name}` : ''].filter(Boolean).join(', ') || 'Punkte unverändert';
 
-  const hireFee = (value, P, s) => Math.max(2, 6 - value) + TIERS[s?.tier || 0].fee - (P ? discount(P) : 0);
+  const hireFee = (value, P, s) => Math.max(2, 6 - value) + TIERS[s?.tier || 0].fee;
   const sailorRoom = (P) => 2 + Math.floor(intact(P, 'haus') / 2) + (P.tracks.militaer >= MAX_LEVEL ? 1 : 0);
   const hasRoom = (P) => P.sailors.length < sailorRoom(P);
   const sailorText = (s) => `${s.name} (Äther ${s.v}${s.skill ? ` +${boost(s)} ${SKILLS[s.skill].name}` : ''}${s.tier ? `, ${TIERS[s.tier].name}` : ''})`;
@@ -1090,10 +1117,8 @@
         const what = `${SKILLS[s.skill].icon} ${skillText(s)}`;
         if (hasRoom(P)) return hire('hire:' + i, `Anheuern: ${sailorText(s)}`, what, s);
         const same = (x) => [x.v, x.skill, x.skill && boost(x)].join();
-        const seen = new Set([same(s)]);                       // Gleiches gegen Gleiches bringt nichts
         P.sailors.forEach((old, j) => {
-          if (seen.has(same(old))) return;
-          seen.add(same(old));
+          if (same(old) === same(s)) return;                   // Gleiches gegen Gleiches bringt nichts
           hire(`hire:${i}:${j}`, `${sailorText(s)} ersetzt ${sailorText(old)}`, what, s);
         });
       });
@@ -1281,7 +1306,7 @@
   }
 
   /* Wofür ein Arbeiter in dieser Runde eingesetzt wurde, für die Anzeige */
-  const DID = { fly: 'geflogen', harvest: 'geerntet', board: 'geentert', fight: 'gekämpft', intercept: 'abgefangen', city: 'Stadt' };
+  const DID = { fly: 'geflogen', harvest: 'geerntet', board: 'geentert', fight: 'gekämpft', intercept: 'abgefangen', ride: 'Letzte Fahrt', city: 'Stadt' };
 
   /* Eine Aktion ausführen. a = {type, worker, ...} */
   /* Auslage der Taverne erneuern, ohne Arbeiter. Forschung 2: einmal je Runde kostenlos */
@@ -1366,6 +1391,17 @@
       const t = targets(G, pi).find((x) => x.q === a.q && x.r === a.r);
       if (!t) return false;
       fight(G, pi, t, fightValue(w));
+    } else if (a.type === 'ride') {
+      if (!canRide(G, pi)) return false;
+      P.rode = true;
+      use(w, DID.ride);
+      record(G, P, w, a);
+      G.done.ether = true;
+      const need = RIDE_NEED - dieBonus(P), roll = 1 + int(G, 6);
+      if (roll < need && canReroll(P)) { G.pending = { player: pi, ride: true, roll, need }; return true; }
+      finishRide(G, pi, roll, need);
+      afterAction(G);
+      return true;
     } else if (a.type === 'city') {
       const o = cityOptions(G, pi, value, w.kind).find((x) => x.id === a.id);
       if (!o || !o.ok) return false;
@@ -1386,7 +1422,7 @@
     return s;
   }
 
-  const api = { monumentNeeds, baseValue, riskNeed, hull, stakes, outsider, RANK_GAP, MAX_HOLDS, SKILLS, skillText, boost, TIERS, sailorTotal, STAFF, ERRANDS, FINDS, REQUESTS, SPIKE, fightValue, hasRoom, sailorRoom, hireFee, trackGold, buildCost, discount, prey, R, HULL, MAX_ROUND, MAX_LEVEL, LEVEL_TEXT, BEASTS, VOUCHERS, voucherOptions, refreshOptions, reward, rewardText, guns, gainLevel, inFinale, lastRound, startSpots, place, spillRange, jettison, log, note, copy, DIRS, DIR_NAMES, LEVELS, HEROES, heroOf, faceOf, EVENTS, BUILDINGS, PUBLIC, TRACKS, ALL,
+  const api = { monumentNeeds, baseValue, riskNeed, hull, stakes, outsider, RANK_GAP, MAX_HOLDS, SKILLS, skillText, boost, TIERS, sailorTotal, STAFF, ERRANDS, FINDS, REQUESTS, SPIKE, fightValue, hasRoom, sailorRoom, hireFee, trackGold, buildCost, prey, canRide, dieBonus, RIDE_FAME, RIDE_NEED, RIDE_DMG, R, HULL, MAX_ROUND, MAX_LEVEL, LEVEL_TEXT, BEASTS, VOUCHERS, voucherOptions, refreshOptions, reward, rewardText, guns, gainLevel, inFinale, lastRound, startSpots, place, spillRange, jettison, log, note, copy, DIRS, DIR_NAMES, LEVELS, HEROES, heroOf, faceOf, EVENTS, BUILDINGS, PUBLIC, TRACKS, ALL,
     dist, isCity, inPort, inBoard, newGame, act, odds, resolve, forecast, range, reachable, harvestable, boardable, boardValue, targets,
     workersFor, cityOptions, cargoUsed, cargoFree, score, trackSwing, swingText, CONTEST, intact, works, threats, interceptable, RESCUE_FAME, repairable, shieldLeft, gunLeft, secondWind, again, SIDES };
   root.Aether = api;

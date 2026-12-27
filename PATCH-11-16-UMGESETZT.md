@@ -1,18 +1,23 @@
-# Nächster Patch
+# Patch Nr. 11 bis 16 (umgesetzt am 27.12.2026)
 
-Sammelstelle für neue Vorschläge, noch nichts davon ist eingebaut. Die früheren Nr. 1 bis 10 stehen in [PATCH-01-10-UMGESETZT.md](PATCH-01-10-UMGESETZT.md), die Nummern laufen hier weiter.
+Rückmeldungen von Fritjof und Ergänzungen aus der Simulation. Die früheren Nr. 1 bis 10 stehen in [PATCH-01-10-UMGESETZT.md](PATCH-01-10-UMGESETZT.md). Neue Vorschläge kommen wieder in `NAECHSTER-PATCH.md`.
 
-Rückmeldungen von Fritjof vom 27.12.2026.
+## Entschieden und eingebaut
 
-## Übersicht
+| Nr. | Vorschlag | So eingebaut |
+|---|---|---|
+| 11 | Anheuern und Ersetzen über die Auslage | Ein Knopf je Matrose der Auslage, danach in der unteren Leiste antippen, wer geht; mit Abbrechen. Gilt auch für Gutscheine. |
+| 12 | Brida/Bram nur 1 Stufe zu Beginn | Eine Leiste nach Wahl. |
+| 13 | Forschung 4: +1 auf den Würfel | Die ganze Verbilligung entfällt. Wer ab 2 gewinnt, gelingt damit immer. |
+| 14 | Schlundwyrm 70 % | Stärke 10, 9, 8: 70 % für den ganzen Sieg auf gleicher Ebene mit Veteran, 3 Kanonen, Militär 4. |
+| 15 | Letzte Fahrt | Ab 8 Ruf Rückstand, nur im Finale, einmal je Partie, ein Äther-Einsatz, 4–6 bringt 8 Ruf, sonst Fracht weg und 3 Schaden. |
+| 16 | KI nutzt die Stärken der Anführer | Brida setzt auf Einfluss, Rox entert lieber, die KI greift den Wyrm bei mindestens 50 % je Angriff an und nutzt die Letzte Fahrt. |
 
-| Nr. | Vorschlag | Von | Offene Fragen |
-|---|---|---|---|
-| 11 | Anheuern und Ersetzen über die Auslage | Fritjof | ja |
-| 12 | Brida/Bram nur noch 1 Stufe zu Beginn | Fritjof | geklärt |
-| 13 | Forschung 4: +1 auf den Würfel statt billiger | Fritjof | ja |
-| 14 | Schlundwyrm: 70 % Siegchance | Fritjof | ja |
-| 15 | Letzte Fahrt | gemeinsam (aus Nr. 8) | ja |
+**Experimentell (Nr. 15):** Die Forschungsboni (+1 und Neuwurf) zählen bei der Letzten Fahrt mit. Damit steigt die Chance von 50 % auf bis zu 89 %. Eventuell sollte die Fahrt ohne Boni bleiben.
+
+**Nach dem Einbau simuliert (3000 Partien KI gegen KI):** Siegquote Rox 59 %, Gideon 50 %, Brida 47 %, Kaelen 45 %. Der Wyrm wird in 3,5 % der Partien besiegt (vorher 5,5 %). Die Letzte Fahrt kommt in 87 % der Partien vor und dreht in 6 % der Fahrten den Sieg. Zu beobachten: Ist Rox zu stark, und ist die Fahrt zu häufig?
+
+Die Abschnitte unten sind der Stand der Vorschläge vor dem Einbau.
 
 ## 11. Anheuern und Ersetzen über die Auslage
 
@@ -71,3 +76,12 @@ Offen, mit Vorschlägen (noch zu bestätigen):
 - **Wie wird entschieden?** Vorschlag: ein Würfelwurf, Erfolg bei 4–6 (50 %). Zählen dabei der Bonus aus Nr. 13 und das neue Würfeln aus Forschung 3?
 - **Was kostet sie?** Vorschlag: den Einsatz eines Matrosen oder des Anführers im Äther.
 - **Wie viel Schaden gibt es?** Vorschlag: 3, wie bei einer Niederlage gegen eine Bestie.
+
+## 16. KI nutzt die Stärken der Anführer
+
+Heute: Die KI bekommt die Fähigkeiten nur über die Regeln mit und plant für alle Anführer gleich.
+
+- Brida/Bram setzt stärker auf Einfluss. In der Simulation: 49 auf 53 % Siegquote, mit nur 1 Startstufe (Nr. 12) 43 auf 48 %.
+- Rox entert lieber. In der Simulation: 48 auf 56 %.
+- Kaelen bleibt, wie bisher (kein Unterschied messbar). Gideon bleibt auch: Einfach mehr zu kämpfen hat geschadet.
+- Passend zu Nr. 14 und 15 muss die KI den stärkeren Schlundwyrm noch angreifen und die Letzte Fahrt nutzen. Ohne Anpassung greift sie den Wyrm mit Stärke 10 nie an.

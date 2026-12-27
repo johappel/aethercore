@@ -51,7 +51,8 @@
     const w = P.workers[a.worker];
     const who = { hero: 'deinen Anführer', sailor: `${w.name} (Äther ${w.ether})`, clerk: 'deinen Angestellten' }[w.kind];
     let what;
-    if (a.type === 'harvest') what = 'die Insel neben uns abernten. Holz und Stein sind die Grundlage für alles.';
+    if (a.type === 'ride') what = 'die Letzte Fahrt wagen. Wir liegen weit zurück.';
+    else if (a.type === 'harvest') what = 'die Insel neben uns abernten. Holz und Stein sind die Grundlage für alles.';
     else if (a.type === 'board') what = 'das kahle Stück entern. Im Hafen wird daraus ein Bauplatz.';
     else if (a.type === 'fight') what = 'angreifen. Die Chancen stehen ordentlich.';
     else if (a.type === 'fly') {
@@ -117,6 +118,7 @@
     const city = A.workersFor(G, 0, 'city').map((i) => P.workers[i]);
     const ether = A.workersFor(G, 0, 'ether').map((i) => ({ w: P.workers[i], i }));
     const list = city.length ? A.cityOptions(G, 0, Math.max(...city.map((w) => w.city))).filter((o) => o.ok) : [];
+    if (ether.length && A.canRide(G, 0)) out.push(`🐉 Letzte Fahrt: +${A.RIDE_FAME} Ruf oder Fracht weg und ${A.RIDE_DMG} Schaden`);
     const saver = ether.map(({ i }) => A.interceptable(G, 0, i)[0]).find(Boolean);
     if (saver) out.push(`🛡️ Insel abfangen (Wucht ${saver.force}): schützt ${saver.owner === 0 ? 'dein Viertel' : saver.owner === 1 ? 'das gegnerische Viertel' : 'die Stadtgebäude'}, +${A.RESCUE_FAME} Ruf, 1 Fähnchen`);
     const fix = list.find((o) => o.id.startsWith('repair:'));

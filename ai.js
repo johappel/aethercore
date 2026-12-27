@@ -10,7 +10,7 @@
     const table = {
       militaer: [A.works(G, 'rat') ? 4 : 1, 4, A.works(G, 'rat') ? 4 : 1, 5, 6, 9],
       wirtschaft: [left, left, left * 1.2, 9, 6, 9],
-      forschung: [left * 0.8, 2, 3, P.plots ? 5 : 3, 6, 10],
+      forschung: [left * 0.8, 2, 3, 3, 6, 10],
     };
     return table[id][next - 1] || 0;
   }
@@ -22,7 +22,14 @@
     return (own - rival) * 2 + nextEffect(G, pi, id);
   }
 
+  /* Jeder Anführer spielt seine Stärke aus: Brida setzt auf Einfluss, Rox entert lieber */
+  const FOCUS = 12;
   function cityValue(G, pi, o) {
+    const v = baseValue(G, pi, o), kind = o.id.split(':')[0];
+    const influence = kind === 'track' || kind === 'request' || o.id === 'public:rat';
+    return v > 0 && influence && G.players[pi].hero === 'brida' ? v + FOCUS : v;
+  }
+  function baseValue(G, pi, o) {
     const P = G.players[pi];
     const [kind, arg] = o.id.split(':');
     if (kind === 'work') {
@@ -44,7 +51,7 @@
     }
     if (kind === 'track' && o.id.endsWith(':siegel')) return 28 + levelValue(G, pi, arg);
     if (kind === 'track') { const v = levelValue(G, pi, arg); return v ? 4 + v + (G.round > 8 ? 6 : 0) : 1; }
-    if (kind === 'cannon') return 14;
+    if (kind === 'cannon') return G.beasts.some((b) => b.boss) ? 22 : 14;
     if (kind === 'hold') return G.round > 9 ? 0 : 9;
     if (kind === 'harpoon') return 10;
     if (kind === 'hire') {
@@ -88,7 +95,7 @@
         } else if (d === 1 && P.towed.length < P.harpoons && P.plots < 2 && reach >= i.resist) v = Math.max(v, 18);
       }
     }
-    for (const b of G.beasts) if (A.dist(b, n) === 1 && strength + P.cannons + 2 >= b.power) v = Math.max(v, b.boss ? 24 : 17);
+    for (const b of G.beasts) if (A.dist(b, n) === 1 && strength + P.cannons + (b.boss ? 3 : 2) >= b.power) v = Math.max(v, b.boss ? 24 : 17);
     return v;
   }
 
@@ -120,10 +127,14 @@
         const need = target ? target.power : 3 + G.players[t.index].cannons;
         const edge = A.fightValue(P.workers[w]) + P.cannons + (target && target.boss && P.finds.includes('stachel') ? A.SPIKE : 0) + (target ? 0 : A.outsider(G, pi, t.index)) + 1.5 - need;
         const prize = target ? (target.boss ? 34 : 23) + (target.fuse <= 1 ? 5 : 0) : 6 + A.cargoUsed(G.players[t.index]) * 4 + (G.players[t.index].cannons && P.cannons < 3 ? 5 : 0) + A.stakes(G, pi, t.index).win.me * 4;
-        if (edge >= (target ? 0.5 : 0)) offer(prize + edge, { type: 'fight', worker: w, q: t.q, r: t.r });
+        if (target && target.boss) {                       // beim Wyrm zählt die echte Chance
+          const chance = A.odds(G, pi, t, A.fightValue(P.workers[w])).chance;
+          if (chance >= 0.5) offer(prize + chance * 6, { type: 'fight', worker: w, q: t.q, r: t.r });
+        } else if (edge >= (target ? 0.5 : 0)) offer(prize + edge, { type: 'fight', worker: w, q: t.q, r: t.r });
       }
       if (A.cargoFree(P)) for (const i of A.harvestable(G, pi)) offer(25 + value + (P.workers[w].skill ? 1 : 0), { type: 'harvest', worker: w, q: i.q, r: i.r });
-      if (P.plots < 3) for (const i of A.boardable(G, pi, w)) offer(21 - value * 0.5, { type: 'board', worker: w, q: i.q, r: i.r });
+      if (P.plots < 3) for (const i of A.boardable(G, pi, w)) offer(21 - value * 0.5 + (P.hero === 'rox' ? FOCUS : 0), { type: 'board', worker: w, q: i.q, r: i.r });
+      if (A.canRide(G, pi)) offer(45 - value, { type: 'ride', worker: w });   // wer zurückliegt, hat wenig zu verlieren
       const strength = A.fightValue(P.workers[w]);
       const here = spotValue(G, pi, P, value, strength, A.boardValue(P.workers[w]));
       for (const n of A.reachable(G, pi, w)) {
@@ -137,7 +148,7 @@
   /* Ereignis entscheiden: riskieren, wenn der Schaden verkraftbar ist */
   function chooseEvent(G) {
     const pd = G.pending, P = G.players[pd.player];
-    if (pd.roll) return [pd.choice, 'reroll'];             // neu werfen kostet nichts
+    if (pd.roll) return [pd.choice || 0, 'reroll'];             // neu werfen kostet nichts
     const luck = (7 - pd.need) / 6;
     const worth = (fx) => (fx.voucher ? 3 : 0) + (fx.errand ? 3 : 0) + (fx.find ? 4 : 0) + (fx.next ? 1 : 0) + (fx.res || 0) + (fx.gold || 0) + (fx.lore || 0) * 3 + (fx.fame || 0) * 2 - (fx.dmg || 0) * (P.damage >= 2 ? 6 : 2);
     let best = [0, false], bestV = -1e9;

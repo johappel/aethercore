@@ -560,7 +560,7 @@ console.log({ ...stats, rounds: stats.rounds / stats.games, score: stats.score /
   me.tracks.militaer = 0;
   assert(strong > A.odds(F, 0, t, 1).chance, 'bessere Marken');
   me.tracks.forschung = 4;
-  assert.deepStrictEqual([A.trackGold(me), A.hireFee(2, me), A.buildCost(me, 'haus', 2)], [1, 3, { wood: 1, stone: 1, lore: 0 }]);
+  assert.deepStrictEqual([A.trackGold(me), A.hireFee(2, me), A.buildCost(me, 'haus', 2), A.dieBonus(me)], [2, 4, { wood: 2, stone: 1, lore: 0 }, 1]);
   // neu würfeln: erst fragen, dann einmal je Runde
   const nest = A.EVENTS.findIndex((e) => e.name === 'Verlassenes Schmugglerversteck');
   const gamble = () => { F.pending = { player: 0, islandId: 0, find: null, base: 0, type: 'wood', need: 7, events: [nest] }; A.resolve(F, 0, true); };
@@ -579,7 +579,7 @@ console.log({ ...stats, rounds: stats.rounds / stats.games, score: stats.score /
 
   // 6: Brida
   F = A.newGame({ seed: 25, heroes: ['brida', 'rox'], tracks: [['militaer', 'forschung']] }); me = F.players[0];
-  assert.deepStrictEqual([me.tracks, me.workers[0].ether, me.workers[0].city], [{ militaer: 1, wirtschaft: 0, forschung: 1 }, 1, 3]);
+  assert.deepStrictEqual([me.tracks, me.workers[0].ether, me.workers[0].city], [{ militaer: 1, wirtschaft: 0, forschung: 0 }, 1, 3]);
 
   // 7: Fracht über Bord selbst wählen, auch nach dem Entladen
   const hurt = () => {
@@ -662,4 +662,51 @@ console.log({ ...stats, rounds: stats.rounds / stats.games, score: stats.score /
   assert.deepStrictEqual([used(), F.current, me.gold < 20], [0, 0, true]);
   assert(!A.act(F, { type: 'voucher', id: 'cannon' }), 'nur einmal');
   console.log('Vorschläge 1–10 ok');
+}
+
+/* Vorschläge 11–16 */
+{
+  // 11: jede Paarung ist wählbar, auch bei zwei gleichen Matrosen
+  let F = A.newGame({ seed: 41 }), me = F.players[0];
+  F.built.taverne = 1; me.gold = 40; me.sailors = [{ name: 'A', v: 2 }, { name: 'B', v: 2 }];
+  assert.deepStrictEqual(A.cityOptions(F, 0, 2).filter((o) => o.id.startsWith('hire:0:')).map((o) => o.id), ['hire:0:0', 'hire:0:1']);
+
+  // 14: der Wyrm kommt mit Stärke 10
+  F = A.newGame({ seed: 42 });
+  while (F.round < 7) A.act(F, { type: 'pass' });
+  assert.strictEqual(F.beasts.find((b) => b.boss).power, 10);
+
+  // 15: Letzte Fahrt
+  const ride = (seed, forschung = 0) => {
+    const G = A.newGame({ seed }), P = G.players[0];
+    G.finale = 1; G.players[1].fame = 8; P.tracks.forschung = forschung; P.cargo = { wood: 2, stone: 0 };
+    Object.assign(P, { q: -4, r: 0 });
+    assert(A.canRide(G, 0) && A.act(G, { type: 'ride', worker: 0 }));
+    return { G, P };
+  };
+  const seen = new Set();
+  for (let seed = 1; seed <= 40; seed++) {
+    const { G, P } = ride(seed);
+    seen.add(G.scene.won);
+    assert.strictEqual(G.scene.won, G.scene.roll >= 4);
+    if (G.scene.won) assert.deepStrictEqual([P.fame, P.cargo.wood, P.damage], [8, 2, 0]);
+    else assert.deepStrictEqual([P.fame, P.cargo.wood], [0, 0]), assert(P.damage > 0 && P.damage <= 3);
+    assert(!A.canRide(G, 0) && !A.act(G, { type: 'ride', worker: 1 }), 'nur einmal');
+  }
+  assert.strictEqual(seen.size, 2, 'Erfolg und Fehlschlag kommen vor');
+  const again = Array.from({ length: 40 }, (_, n) => ride(n + 1, 3)).find((x) => x.G.pending?.ride);
+  assert(again && A.resolve(again.G, 0, 'reroll') !== null && !again.G.pending && again.P.rerolled, 'Neuwurf aus Forschung 3');
+  const near = A.newGame({ seed: 43 });
+  near.finale = 1; near.players[1].fame = 7;
+  assert(!A.canRide(near, 0), 'erst ab 8 Ruf Rückstand');
+
+  // 16: die KI greift den starken Wyrm an, wenn die Chance stimmt, und nutzt die Letzte Fahrt
+  F = A.newGame({ seed: 44 }); me = F.players[0];
+  F.islands = []; F.beasts = [{ id: 995, q: -5, r: 0, level: 1, boss: true, name: 'Schlundwyrm', power: 10, hp: 3, fuse: 2, aim: 0 }];
+  Object.assign(me, { q: -4, r: 0, cannons: 3 }); me.tracks.militaer = 4;
+  me.workers = [{ kind: 'sailor', name: 'V', ether: 5, fight: 5, used: false }];
+  assert.strictEqual(AI.choose(F).type, 'fight');
+  F.beasts = []; F.finale = 1; F.players[1].fame = 20;
+  assert.strictEqual(AI.choose(F).type, 'ride');
+  console.log('Vorschläge 11–16 ok');
 }
