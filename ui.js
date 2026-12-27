@@ -422,12 +422,15 @@
   $('townbtn').onclick = openTown;
 
   /* Feste Tabelle aller Stadtaktionen, gerechnet mit dem besten freien Stadtarbeiter */
-  function showCosts() {
+  function showCosts(want = tab) {
     const P = G.players[me];
     const value = cityValue(me);
-    const rows = byFace(A.cityOptions(G, me, value)).map((o) => `<tr class="${o.ok ? 'ok' : ''}"><th scope="row">${o.label}</th><td>${o.cost}</td><td>${o.ok ? '✅ bezahlbar' : `${lack(o)}${o.swap ? `<br>⚖️ ${SWAP_HINT}` : ''}`}</td></tr>`).join('');
+    const groups = groupsOf(byFace(A.cityOptions(G, me, value))), open = openGroup(groups, want);
+    const rows = open.list.map((o) => `<tr class="${o.ok ? 'ok' : ''}"><th scope="row">${o.label}</th><td>${o.cost}</td><td>${o.ok ? '✅ bezahlbar' : `${lack(o)}${o.swap ? `<br>⚖️ ${SWAP_HINT}` : ''}`}</td></tr>`).join('');
     modal(`<h2>Kostenübersicht</h2><p class="dim">Lager: 🌲${P.stock.wood} ⛰️${P.stock.stone} · 🪙${P.gold} · 📘${P.lore} · Stadtlager: 🌲${G.warehouse.wood} ⛰️${G.warehouse.stone}<br>Gerechnet mit Stadtwert ${value} (ab 3 spart er beim Bauen 1 Material).</p>
-      <table class="table"><thead><tr><th>Aktion</th><th>Kosten</th><th>Stand</th></tr></thead><tbody>${rows}</tbody></table>`, shut, 'report', shut);
+      ${tabBar(groups, open)}
+      <table class="table"><thead><tr><th>Aktion</th><th>Kosten</th><th>Stand</th></tr></thead><tbody>${rows}</tbody></table>`,
+      (b) => { if (b.dataset.tab) { showCosts(b.dataset.tab); dlg.querySelector('[aria-selected="true"]').focus(); } }, 'report costs', shut);
   }
 
   /* Spielstand samt Verlauf als Text, zum Weitergeben an eine KI (auch am Tablet ohne Entwicklertools) */
@@ -476,6 +479,13 @@
   const TABS = [['bauen', 'Bauen', ['build', 'repair', 'public']], ['liefern', 'Arbeit', ['work', 'order', 'request']],
     ['handel', 'Handel', ['cannon', 'hold', 'harpoon', 'swap', 'market', 'steal']], ['leute', 'Leute', ['hire', 'replace', 'staff']], ['einfluss', 'Einfluss', ['track']]];
   let tab = null;
+  /* Stadtaktionen je Reiter, in der Aktionsleiste und in der Kostenübersicht gleich. Die Zahl sagt, wie viel dort gerade geht */
+  const groupsOf = (opts) => TABS.map(([id, name, kinds]) => ({ id, name, list: opts.filter((o) => kinds.includes(o.id.split(':')[0])) })).filter((g) => g.list.length);
+  const openGroup = (groups, want) => groups.find((g) => g.id === want) || groups.find((g) => g.list.some((o) => o.ok)) || groups[0];
+  const tabBar = (groups, open) => `<div class="tabs" role="tablist">${groups.map((g) => {
+    const n = g.list.filter((o) => o.ok).length;
+    return `<button role="tab" data-tab="${g.id}" aria-selected="${g === open}" class="pill ${g === open ? 'on' : ''}">${g.name}${n ? ` <b>${n}</b>` : ''}</button>`;
+  }).join('')}</div>`;
 
   function renderActions() {
     const box = $('actions'), P = G.players[me];
@@ -502,22 +512,16 @@
       const counts = { harvest: A.cargoFree(P) ? A.harvestable(G, me).length : 0, board: A.boardable(G, me, sel).length, fight: A.targets(G, me).length, intercept: A.interceptable(G, me, sel).length };
       if (mode !== 'fly') { html += targetButtons(P); aimed = marks().length === 1; }
       /* nur zeigen, was gerade geht (und was gewählt ist) */
-      html += '<div class="bar">' + [['fly', '✈ Fliegen'], ['harvest', '🌿 Ernten'], ['board', '🪝 Entern'], ['fight', '⚔ Kämpfen'], ['intercept', '🛡 Abfangen']]
+      html += '<div class="bar modes">' + [['fly', '✈ Fliegen'], ['harvest', '🌿 Ernten'], ['board', '🪝 Entern'], ['fight', '⚔ Kämpfen'], ['intercept', '🛡 Abfangen']]
         .filter(([m]) => m === 'fly' || m === mode || counts[m])
         .map(([m, t]) => `<button data-m="${m}" class="pill ${mode === m ? 'on' : ''}" aria-pressed="${mode === m}">${t}${counts[m] > 1 ? ` (${counts[m]})` : ''}</button>`).join('') + '</div>';
     }
     if (city) {
       const opts = byFace(A.cityOptions(G, me, P.workers[sel].city, P.workers[sel].kind));
       const button = (o) => `<button class="opt" data-c="${o.id}" ${o.ok ? '' : 'disabled'}><b>${o.label}</b><small>${o.detail}</small>${lacking(o)}</button>`;
-      /* je ein Reiter; die Zahl sagt, wie viel dort gerade geht */
-      const groups = TABS.map(([id, name, kinds]) => ({ id, name, list: opts.filter((o) => kinds.includes(o.id.split(':')[0])) }))
-        .filter((g) => g.list.length);
-      const open = groups.find((g) => g.id === tab) || groups.find((g) => g.list.some((o) => o.ok)) || groups[0];
+      const groups = groupsOf(opts), open = openGroup(groups, tab);
       const yes = open.list.filter((o) => o.ok), no = open.list.filter((o) => !o.ok);
-      html += '<div class="tabs" role="tablist">' + groups.map((g) => {
-        const n = g.list.filter((o) => o.ok).length;
-        return `<button role="tab" data-tab="${g.id}" aria-selected="${g === open}" class="pill ${g === open ? 'on' : ''}">${g.name}${n ? ` <b>${n}</b>` : ''}</button>`;
-      }).join('') + '</div>' +
+      html += tabBar(groups, open) +
         `<div class="choices">${yes.map(button).join('') || '<p class="note none">Hier geht gerade nichts.</p>'}${open.id === 'leute' ? refreshButtons() : ''}</div>` +
         (no.length ? `<details><summary>Noch nicht möglich (${no.length})</summary><div class="choices">${no.map(button).join('')}</div></details>` : '');
     }
@@ -544,7 +548,7 @@
     if (!human() || sel === null) return '';
     if (!A.workersFor(G, me, 'ether').includes(sel)) return 'Wähle unten eine Stadtaktion.';
     const both = A.workersFor(G, me, 'city').includes(sel) ? 'Im Hafen hat dein Anführer die Wahl: Äther oder Stadtaktion. ' : '';
-    return both + { fly: `Zielebene: ${forced === null ? 'automatisch' : A.LEVELS[forced]} (Taste T). Klick auf Feld, Insel oder Bestie.`,
+    return both + { fly: `Zielebene: ${forced === null ? 'automatisch' : A.LEVELS[forced]}${matchMedia('(pointer: coarse)').matches ? '. Tippe auf' : ' (Taste T). Klick auf'} Feld, Insel oder Bestie.`,
       harvest: 'Ernten: bewachsene Insel direkt neben dir auf derselben Ebene.',
       board: 'Entern: kahle Insel neben dir, Arbeiterwert mindestens so hoch wie ihr Widerstand ⬡ (Enterspezialist +2).',
       fight: 'Kämpfen: Bestie oder Rivalenschiff auf einem Nachbarfeld.',
@@ -668,6 +672,7 @@
   function render() {
     if (!G) return;
     save();
+    arm(null);
     $('round').innerHTML = `Runde <b>${G.round}</b>/${A.lastRound(G)}<span class="goal"> · ${A.inFinale(G) ? '🔔 Finale' : G.finale ? `Finale ab Runde ${G.finale}` : 'Ende: 3 Runden nach dem Denkmal'}</span>`;
     $('score').innerHTML = `🏆 <span class="lbl">Punkte</span> <b>${A.score(G, me).total}</b> : ${A.score(G, 1 - me).total}`;
     $('wind').innerHTML = `💨 Nächster Wind: <b>${G.wind.name}</b> nach <b>${A.DIR_NAMES[G.wind.dir]}</b> <span class="dim">(Oben ${G.wind.moves[2]} · Mitte ${G.wind.moves[1]} · Unten ${G.wind.moves[0]})</span>`;
@@ -694,6 +699,7 @@
   const shut = () => dlg.close();
   function modal(html, onClick, kind = '', close = null) {
     dismiss = close;
+    freeMap(false);
     dlg.innerHTML = html;
     if (close && !dlg.querySelector('.x')) dlg.insertAdjacentHTML('beforeend', '<button class="x" data-close="1" aria-label="Schließen" title="Schließen (Esc)">✕</button>');
     dlg.className = kind;
@@ -923,6 +929,7 @@
     const before = { G: JSON.stringify(G), quests: JSON.stringify(quests), news, seenLog, sel, heard };
     const seed = G.seed;
     if (!A.act(G, a)) return;
+    freeMap(false);
     /* Endgültig wird es mit dem Zugende und mit allem, was den Zufall befragt hat (Kampf, Ernte, neue Karten) */
     if (a.type === 'pass' || a.type === 'end' || G.seed !== seed) past = [];
     else past.push(before);
@@ -1114,8 +1121,23 @@
     if (lastMove) cv.dispatchEvent(new MouseEvent('mousemove', lastMove));
     else draw();
   });
-  let touch = false, armed = null;
-  cv.addEventListener('pointerdown', (e) => { touch = e.pointerType === 'touch'; });
+  /* Freie Karte: Auf dem Handy macht die Bedienung Platz, sobald ein Finger die Welt berührt.
+     Unten bleiben Hinweis, Aktionsart und Bestätigung. Eine Aktion, ein Dialog oder der Knopf holt den Rest zurück. */
+  function freeMap(on) { $('hud').classList.toggle('free', on); }
+  /* Vorgemerktes Ziel am Touchscreen: nochmal antippen oder den Knopf drücken */
+  let touch = false, armed = null, aim = null;
+  const DO = { fly: 'Hierher fliegen', harvest: 'Hier ernten', board: 'Hier entern', fight: 'Angreifen', intercept: 'Abfangen' };
+  function arm(key, act) {
+    armed = key; aim = act || null;
+    $('confirm').hidden = !aim;
+    if (aim) $('confirm').textContent = DO[aim.type];
+  }
+  $('confirm').onclick = () => { const act = aim; if (!act) return; arm(null); hideTip(); doAct(act); };
+  $('unfree').onclick = () => { arm(null); hideTip(); draw(); freeMap(false); };
+  cv.addEventListener('pointerdown', (e) => {
+    touch = e.pointerType === 'touch';
+    if (touch && G && !G.over && matchMedia('(max-width: 900px), (max-height: 600px)').matches) freeMap(true);
+  });
   cv.addEventListener('click', (e) => {
     if (view.wasDrag() || !G) return;
     if (placing()) {
@@ -1129,16 +1151,18 @@
     const { p } = markAt(e);
     /* Am Touchscreen erst wählen, dann bestätigen: ein Fehlgriff kostet sonst den Zug */
     const key = p && `${mode},${sel},${p.q},${p.r}`, confirmed = !touch || key === armed;
-    armed = key;
+    const act = p && { type: mode, worker: sel, q: p.q, r: p.r, level: p.level };
+    arm(key, act);
     if (p && !confirmed) {
       hover = p; draw();
       const tip = $('tip');
       if (tip.style.display !== 'block') { tip.style.display = 'block'; tip.textContent = ''; tip.style.left = `${e.offsetX + 14}px`; tip.style.top = `${e.offsetY + 14}px`; }
       tip.textContent = `${tip.textContent.split('\n👆')[0]}\n👆 Nochmal antippen zum Bestätigen`;
+      tip.style.left = Math.max(0, Math.min(parseFloat(tip.style.left), cv.clientWidth - tip.offsetWidth - 8)) + 'px';
       return;
     }
-    armed = null;
-    if (p) { hideTip(); doAct({ type: mode, worker: sel, q: p.q, r: p.r, level: p.level }); }
+    arm(null);
+    if (p) { hideTip(); doAct(act); }
   });
 
   const panels = ['me', 'rival', 'book'].map($);
@@ -1170,6 +1194,7 @@
     const b = e.target.closest('button');
     if (!b) return;
     openViews(false);
+    if (b.id === 'freebtn') return freeMap(true);
     if (b.id === 'ground') {
       b.setAttribute('aria-pressed', !ground);
       ground = !ground;
@@ -1229,7 +1254,7 @@
     <p><b>Inselfunde:</b> Manchmal liegt beim Ernten etwas zwischen den Wurzeln. Du nimmst es <b>statt</b> der Ressourcen mit. ${Object.values(A.FINDS).map((f) => `${f.icon} ${f.name}: ${f.text}.`).join(' ')}</p>
     <p><b>Gebäudeaufträge:</b> Jedes öffentliche Gebäude, das steht, hängt einen Auftrag aus. Erfüllen ist eine Stadtaktion, offen für beide, und bringt Ruf, meist auch eine Stufe Einfluss. Ein neuer folgt in der nächsten Runde. Das abgegebene Material geht <b>nicht</b> ins Stadtlager.</p></details>
     <details name="rules"><summary>Kamera und Stadt</summary>
-    <p><b>Kamera mit Maus:</b> rechte Taste ziehen dreht, Umschalt + Ziehen verschiebt, das Mausrad zoomt. <b>Am Touchscreen:</b> ein Finger dreht und neigt, zwei Finger spreizen oder zusammenziehen zoomt, zwei Finger gemeinsam ziehen verschiebt. Die Ebenen haben Farben: <b style="color:var(--level-0)">Unten</b>, <b style="color:var(--level-1)">Mitte</b>, <b style="color:var(--level-2)">Oben</b>.</p>
+    <p><b>Kamera mit Maus:</b> rechte Taste ziehen dreht, Umschalt + Ziehen verschiebt, das Mausrad zoomt. <b>Am Touchscreen:</b> ein Finger dreht und neigt, zwei Finger spreizen oder zusammenziehen zoomt, zwei Finger gemeinsam ziehen verschiebt. <b>Auf dem Handy</b> verschwindet die Bedienung, sobald du die Karte berührst; der Knopf „Bedienung zeigen“ holt sie zurück. Die Ebenen haben Farben: <b style="color:var(--level-0)">Unten</b>, <b style="color:var(--level-1)">Mitte</b>, <b style="color:var(--level-2)">Oben</b>.</p>
     <p><b>Stadt:</b> Klick auf den Turm oder die Felder darum. Die Bewohner stehen vor ihren Gebäuden und haben Geschichten und Aufgaben (angenommene Aufgaben – goldener Ring: läuft, grüner Ring: bereit zum Abgeben). Ansprechen kannst du sie, wenn dein Schiff im Hafen liegt; höchstens 3 Aufträge sind gleichzeitig offen. Dein Rivale erledigt dieselben Aufträge für sich, nach denselben Regeln. Die Ansicht „Stadt“ blendet den Ätherraum aus, „Übersicht“ zeigt wieder alles. Annehmen und Zuhören kostet keinen Arbeiter. Was du den Leuten bringst, geht <b>nicht</b> ins Stadtlager.</p></details>
     <details name="rules"><summary>Wind und Einschläge</summary>
     <p>Die Pfeile zeigen, wohin der Wind die Inseln am Rundenende treibt. Rammen sie dein Schiff, gibt es Schaden. In Runde 7 erwacht der Schlundwyrm.</p>

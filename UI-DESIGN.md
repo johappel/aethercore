@@ -49,7 +49,7 @@ Zahlen, die sich ändern, laufen mit `tabular-nums`.
 - **Rand:** 1 px. 3 px nur bei runden Marken, 6 px nur als Heldenkante oben.
 - **Höhe von Bedienelementen:** 36 px, bei Touch (`pointer: coarse`) 44 px.
 - **Schatten:** zwei Stufen, `--sh-panel` und `--sh-dialog`.
-- **Umbrüche:** Breite 900 und 1500 px, Höhe 800 und 600 px. Keine weiteren.
+- **Umbrüche:** Breite 900, 1500 und 1700 px, Höhe 800 und 600 px. Keine weiteren. Die Kopfzeile bleibt immer einzeilig (außer auf dem Handy); wer dort etwas ergänzt, prüft 1501 und 1701 px.
 - **Ebenen (`z-index`):** Welt 0, HUD 1, Meldungen 2, Aufklappmenü 3. Dialoge liegen als `<dialog>` immer darüber.
 
 ## 5. Bausteine
@@ -81,7 +81,13 @@ Immer dieselbe Reihenfolge: **Titel → Text → Inhalt → Fuß**.
 - Reine Ansichten schließen mit ✕ und Esc, ohne zusätzlichen Knopf „Schließen“. Was von selbst erscheint (Lagebericht, Meldungen), hat eine Hauptaktion zum Weiterspielen.
 - Steht eine Entscheidung an, fehlt das ✕ (gilt schon heute in `modal()`).
 - Drei Breiten: 480 px (Frage, Lobby), 720 px (Text, Tabelle, Heldenwahl), 1000 px (Charakterkarte, Stadtausbau).
+- Passt eine Tabelle nicht in 768 px Höhe, wird sie in Reiter aufgeteilt (`.tabs`), nicht verkleinert. Beispiel: Kosten, mit denselben Reitern wie die Stadtaktionen.
 - Eigene Form behalten nur **Gespräch** (unten, Stadt sichtbar) und **Ereignis** (gezogene Karten). Knöpfe, Felder und Schrift sind auch dort gleich.
+
+## 6a. Freie Karte auf dem Handy
+- Bis 900 px Breite oder 600 px Höhe (Handy quer) verschwindet die Bedienung, sobald ein Finger die Welt berührt (`#hud.free`). Unten bleiben nur Hinweis, Aktionsart, Bestätigung und „Bedienung zeigen“.
+- Ziele werden erst gewählt, dann bestätigt: nochmal antippen oder die goldene Hauptaktion.
+- Jede Aktion und jeder Dialog holt die Bedienung zurück. Neue HUD-Teile sind in der freien Karte ausgeblendet.
 
 ## 7. Zeichen
 - **Gemalt** (`icons.js`): Dinge der Spielwelt, also Rohstoffe, Gebäude, Arbeiter, Bestien, Funde.

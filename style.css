@@ -57,30 +57,49 @@ header { position: relative; z-index: 3; display: flex; flex-wrap: wrap; align-i
 #news { position: absolute; z-index: 2; top: 72px; left: var(--s2); right: var(--s2); display: flex; flex-direction: column; align-items: center; gap: var(--s1); pointer-events: none; }
 #news > div { pointer-events: auto; cursor: pointer; }
 
-/* ---------- Umbrüche: Breite 1500 und 900, Höhe 800 und 600 ---------- */
+/* Freie Karte (Handy): nur Hinweis, Aktionsart, Bestätigung und der Weg zurück */
+#freebar { display: none; }
+#hud.free > :is(header, #middle), #hud.free :is(#me, #pixel), #hud.free #actions > :not(.modes, .card) { display: none; }
+#hud.free #dock { margin-top: auto; }
+#hud.free #freebar { display: flex; }
+
+/* ---------- Umbrüche: Breite 1700, 1500 und 900, Höhe 800 und 600 ---------- */
+
+/* Die ganze Kopfzeile braucht rund 1660 px. Der Zusatz zum Spielende steht auch im Lagebericht. */
+@media (max-width: 1700px) { #round .goal { display: none; } }
 
 /* Kopfzeile nur mit Zeichen. Die Beschriftung bleibt für Vorleseprogramme erhalten. */
 @media (max-width: 1500px) {
   header > button { position: relative; min-width: 44px; }
   header > .pill { padding-inline: var(--s2); }
   header > button .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  #round .goal { display: none; }                         /* steht auch im Lagebericht */
   h1 { font-size: var(--fs-xl); }
   .emblem { width: 48px; height: 48px; }
 }
 
 /* Das Ansichtsmenü ist nur auf dem Handy eingeklappt */
-@media (min-width: 901px) { #viewbtn, #camera > .x { display: none; } }
+@media (min-width: 901px) { #viewbtn, #camera > .x, #freebtn { display: none; } }
+/* Eine Zeile, auch wenn es eng wird: Nur der Wind gibt nach und bricht um, die Knöpfe bleiben alle sichtbar */
+@media (min-width: 901px) {
+  header { flex-wrap: nowrap; }
+  header > * { flex-shrink: 0; }
+  #wind { flex-shrink: 1; min-width: 0; }
+}
 @media (max-width: 900px) {
   #hud { padding: var(--s2); }
   header { gap: var(--s1); }
   header > button { min-width: 40px; padding-inline: var(--s1); }
   #actions { max-height: 58vh; }
+  .choices { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
   #me .card { padding: var(--s2); }
   #me .head { gap: var(--s2); }
   #me .head .dim { display: none; }
   #me .face { width: 40px; height: 40px; }
-  .tabs .pill { padding-inline: var(--s3); }
+  .tabs { flex-wrap: nowrap; }
+  .tabs .pill { padding-inline: var(--s2); }
+  /* Stadtaktionen brauchen den Platz: eigene Tafel ohne Kopf, Hinweis zum Zug weg */
+  #dock:has(.tabs) :is(#me .head, #actions > .note) { display: none; }
+  #dock:has(.tabs) #actions { max-height: 66vh; }
   h1 .title { display: none; }
   .emblem { width: 40px; height: 40px; }
   #dock { flex-wrap: wrap; justify-content: center; }
