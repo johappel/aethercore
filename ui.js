@@ -548,8 +548,9 @@
       const skill = A.SKILLS[w.skill];
       html += `<button data-w="${i}" aria-pressed="${i === sel}" class="token ${i === sel ? 'on' : ''}${w.used && !usable.has(i) ? ' used' : ''}" title="${w.name || name}${skill ? `: ${skill.name}, ${A.skillText(w)}` : ''}" ${usable.has(i) ? '' : 'disabled'}><span>${icon}${skill ? skill.icon : ''}</span><small>${w.name || name}</small><b>${val}</b>${w.used ? `<em class="did">${A.again(P, w) ? '↻ noch 1×' : '✓ ' + w.did}</em>` : ''}</button>`;
     });
+    html += '<i class="cut"></i>';                          // Handy: die Knöpfe zum Zug beginnen eine neue Reihe
     if (G.done.ether || G.done.city) html += `<button data-end="1" class="pill${aimed ? '' : ' primary'}">Zug beenden</button>`;
-    if (past.length) html += '<button data-undo="1" class="pill">↶ Rückgängig</button>';
+    if (past.length) html += '<button data-undo="1" class="pill" title="Rückgängig">↶ <span class="lbl">Rückgängig</span></button>';
     html += '<button data-pass="1" class="pill">Runde passen</button></div>';
     box.innerHTML = html;
   }
@@ -687,7 +688,7 @@
     arm(null);
     $('round').innerHTML = `Runde <b>${G.round}</b>/${A.lastRound(G)}<span class="goal"> · ${A.inFinale(G) ? '🔔 Finale' : G.finale ? `Finale ab Runde ${G.finale}` : 'Ende: 3 Runden nach dem Denkmal'}</span>`;
     $('score').innerHTML = `🏆 <span class="lbl">Punkte</span> <b>${A.score(G, me).total}</b><span class="others">${foes().map((i) => ` : ${A.score(G, i).total}`).join('')}</span>`;
-    $('wind').innerHTML = `💨 Nächster Wind: <b>${G.wind.name}</b> nach <b>${A.DIR_NAMES[G.wind.dir]}</b> <span class="dim">(Oben ${G.wind.moves[2]} · Mitte ${G.wind.moves[1]} · Unten ${G.wind.moves[0]})</span>`;
+    $('wind').innerHTML = `💨 <span class="long">Nächster Wind: </span><b>${G.wind.name}</b> nach <b>${A.DIR_NAMES[G.wind.dir]}</b> <span class="dim">(Oben ${G.wind.moves[2]} · Mitte ${G.wind.moves[1]} · Unten ${G.wind.moves[0]})</span>`;
     $('me').innerHTML = Card.small(G, me, !acting, shown);
     $('rival').innerHTML = foes().map((i) => Card.small(G, i, acting && i === (G.current !== me ? G.current : mover))).join('');
     $('hud').classList.toggle('trio', G.players.length > 2);

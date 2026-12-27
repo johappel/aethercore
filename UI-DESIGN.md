@@ -87,6 +87,7 @@ Immer dieselbe Reihenfolge: **Titel → Text → Inhalt → Fuß**.
 ## 6a. Freie Karte auf dem Handy
 - Bis 900 px Breite oder 600 px Höhe (Handy quer) verschwindet die Bedienung, sobald ein Finger die Welt berührt (`#hud.free`). Unten bleiben nur Hinweis, Aktionsart und „Bedienung zeigen“.
 - Ziele werden erst gewählt, dann bestätigt. Der goldene Knopf steht direkt am Ziel (`#aim`), ist 52 px hoch und wandert mit der Kamera. Nochmal antippen geht auch, darf aber nie der einzige Weg sein.
+- Auch mit Bedienung hat die Karte Vorrang: oben zwei Reihen, unten die eigenen Werte als eine Zeile (Antippen öffnet die Charakterkarte), Arbeiter als flache Felder mit 50 px Höhe statt runder Marken, alle Zugknöpfe in einer Reihe.
 - Jede Aktion und jeder Dialog holt die Bedienung zurück. Neue HUD-Teile sind in der freien Karte ausgeblendet.
 
 ## 6b. Mitspieler einladen

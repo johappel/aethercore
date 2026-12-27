@@ -109,8 +109,8 @@ header { position: relative; z-index: 3; display: flex; flex-wrap: wrap; align-i
   #me .face { width: 40px; height: 40px; }
   .tabs { flex-wrap: nowrap; }
   .tabs .pill { padding-inline: var(--s2); }
-  /* Stadtaktionen brauchen den Platz: eigene Tafel ohne Kopf, Hinweis zum Zug weg */
-  #dock:has(.tabs) :is(#me .head, #actions > .note) { display: none; }
+  /* Stadtaktionen brauchen den Platz: Hinweise weg */
+  #dock:has(.tabs) :is(#hint, #actions > .note) { display: none; }
   #dock:has(.tabs) #actions { max-height: 66vh; }
   h1 .title { display: none; }
   .emblem { width: 40px; height: 40px; }
@@ -158,3 +158,44 @@ header { position: relative; z-index: 3; display: flex; flex-wrap: wrap; align-i
   #actions { flex: 0 1 auto; min-height: 0; }
   #actions > .choices, #actions > details { min-height: 40px; }
 }
+
+.cut { display: none; }
+/* Handy: Die Karte hat Vorrang. Zwei Reihen oben, eigene Werte als eine Zeile unten, flache Arbeiter, Zugknöpfe in einer Reihe */
+@media (max-width: 900px) {
+  h1, #wind .long, #actions .lbl { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  #round, #wind, #score { padding-inline: var(--s2); font-size: var(--fs-s); }
+  #wind { flex: 1 1 45vw; min-width: 0; margin: 0; }
+  #wind .dim { font-size: var(--fs-xs); }
+  header > button:not(#score) { flex: 1; }
+
+  #turn, #actions { gap: var(--s1); }
+  #actions { width: 100%; }
+  #actions .bar { gap: var(--s1); padding: 0; width: 100%; }
+  #actions .pill { padding-inline: var(--s3); }
+  #actions .tabs { gap: 2px; width: 100%; }
+  #actions .tabs .pill { flex: 1 0 auto; padding-inline: 6px; font-size: var(--fs-s); }
+  #actions > .note { padding-block: 2px; }
+  .cut { display: block; flex-basis: 100%; }
+  .token { display: grid; grid-template-columns: auto auto; justify-content: center; align-content: center; column-gap: var(--s1); flex: 1 1 76px; width: auto; max-width: 110px; height: 50px; border-width: 2px; border-radius: var(--r-m); line-height: 1.15; }
+  .token small, .token .did { grid-column: 1 / -1; order: 1; }
+  .token b:has(br) { line-height: 1.05; }
+  .token:has(.did) small { display: none; }               /* was der Arbeiter getan hat, steht statt des Namens da */
+  .token .did { position: static; transform: none; padding: 0; background: none; border: 0; }
+
+  #dock { align-items: center; gap: var(--s1); }
+  #me { flex: 1; width: auto; min-width: 0; }
+  #me .card { display: flex; align-items: center; gap: var(--s1); padding: var(--s1); border-top-width: 3px; }
+  #me .head { display: block; flex: 0 0 auto; }
+  #me .head > div, #me :is(.stat small, .depot h4) { display: none; }
+  #me .face { display: block; width: 36px; height: 36px; }
+  #me :is(.stats, .depot) { display: flex; gap: var(--s1); margin: 0; flex: 3 1 0; min-width: 0; }
+  #me .depot { flex-grow: 2; }
+  #me .stat { flex: 1; min-width: 0; min-height: 36px; padding: 0 2px; column-gap: 3px; }
+  #me .stat b { font-size: var(--fs-m); }
+  #pixel { margin-bottom: calc(-1 * var(--s2)); }
+  #pixel .sprite { width: 60px; height: 44px; margin: 0; }
+  #pixel.open { order: -1; width: 100%; }
+  #turn { order: -2; }
+}
+/* hochkant hat die Kopfzeile zwei Reihen: Einblendungen darunter */
+@media (max-width: 900px) and (orientation: portrait) { #news { top: 120px; } }

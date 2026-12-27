@@ -406,7 +406,7 @@ function ruin(top) {
   /* Schutthang: unter der Bresche hoch und dicht, nach außen flacher und kleiner */
   for (let k = 0; k < 64; k++) {
     const far = rnd(k + 200), a = GAP + (rnd(k + 300) - 0.5) * (1.1 + far * 0.7), r = 0.3 + far * 0.55, s = (0.17 - far * 0.09) * (0.6 + rnd(k + 400) * 0.7);
-    if (Math.hypot(Math.sin(a) * r - 0.42, Math.cos(a) * r - 0.72) < 0.2) continue;   // hier steht die Archivarin (folkAt)
+    if (Math.hypot(Math.sin(a) * r - 0.49, Math.cos(a) * r - 0.84) < 0.24) continue;   // hier steht die Archivarin (folkAt, durch den Maßstab geteilt)
     const o = box(s * 1.4, s * 0.85, s, k % 6 ? stones[k % 4] : soot[k % 2], Math.sin(a) * r, top + Math.max(0.02, (0.3 - Math.abs(r - 0.42) * 0.75) * rnd(k + 500)), Math.cos(a) * r);
     o.rotation.set(rnd(k + 600) * 3, rnd(k + 700) * 3, rnd(k + 800) * 3);
   }
@@ -433,7 +433,12 @@ function ruin(top) {
 }
 /* Der Turm: das Einzige, was den Krieg überstanden hat; mit dem Regierungssitz wiederhergestellt */
 function tower(top, whole) {
-  if (!whole) return ruin(top);
+  if (!whole) {                                                      // deutlich niedriger und schmaler als der wiederhergestellte Turm
+    const outer = into, g = new T.Group(); outer.add(g);
+    g.position.y = top; g.scale.set(0.86, 0.68, 0.86);
+    into = g; ruin(0); into = outer;
+    return;
+  }
   const stone = mat('#cbb893', { flatShading: true });
   cyl(0.6, 0.75, 1.5, stone, 0, top + 0.75, 0, into, 8);
   torus(0.62, 0.05, brass, 0, top + 1.5, 0, into, 8).rotation.x = Math.PI / 2;
