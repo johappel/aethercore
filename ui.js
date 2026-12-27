@@ -1396,7 +1396,7 @@
     picker('<h2>Aethercore</h2><p>Die Welt ist zerbrochen. Wer führt künftig den Rat der Turmstadt? Wähle deinen Champion.</p>', seats, {
       extra: `${games && `<div class="or">oder weiterspielen</div>${games}`}<div class="or">oder einer Einladung folgen</div>
         <div class="inline"><label class="field">Einladungscode<input id="code" maxlength="6" placeholder="6 Zeichen" autocomplete="off"></label><button data-code="1">Mit Code beitreten</button></div>
-        ${foot({ back: '<button data-story="1" class="quiet">Vorgeschichte ansehen</button>' })}`,
+        ${foot({ back: '<button data-story="1" class="quiet">Vorgeschichte ansehen</button>' })}<p class="dim"><a href="datenschutz.html" target="_blank" style="color:inherit">Datenschutz</a></p>`,
       onExtra: (b) => {
         const d = b.dataset;
         if (d.story) return intro();

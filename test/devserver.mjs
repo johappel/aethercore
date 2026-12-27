@@ -8,7 +8,7 @@ import { dirname, join } from 'node:path';
 import { RoomLogic } from '../server/room.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css' };
+const TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', woff2: 'font/woff2' };
 const rooms = new Map();                                 // code -> { logic, sockets }
 
 function makeRoom() {
@@ -41,7 +41,7 @@ const server = createServer(async (req, res) => {
     return reply(r);
   }
   const file = path === '/' ? 'index.html' : path.slice(1);
-  if (!/^[\w.-]+\.(html|js|css)$/.test(file)) { res.writeHead(404); return res.end(); }
+  if (!/^(fonts\/)?[\w.-]+\.(html|js|css|woff2)$/.test(file)) { res.writeHead(404); return res.end(); }
   try {
     const data = await readFile(join(ROOT, file));
     res.writeHead(200, { 'Content-Type': `${TYPES[file.split('.').pop()]}; charset=utf-8`, 'Cache-Control': 'no-store' });

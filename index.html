@@ -7,10 +7,10 @@
 if (location.protocol === 'http:' && !/^((.+\.)?localhost|[\d.]+|\[.*\])$/.test(location.hostname)) location.replace('https:' + location.href.slice(5));
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
 <title>Aethercore – Spielidee von Frithjof Happel</title>
 <link rel="stylesheet" href="tokens.css">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+SC:wght@700&family=Alegreya:ital,wght@0,400;0,600;0,700;1,400&display=swap">
+<link rel="stylesheet" href="fonts.css">
 <link rel="stylesheet" href="material.css">
 <link rel="stylesheet" href="dialogs.css">
 <link rel="stylesheet" href="style.css">
@@ -50,6 +50,7 @@ if (location.protocol === 'http:' && !/^((.+\.)?localhost|[\d.]+|\[.*\])$/.test(
         <button id="mute" title="Ton ein- oder ausschalten"></button>
         <hr>
         <button id="restart">🔄 Neue Partie</button>
+        <a href="datenschutz.html" target="_blank">Datenschutz</a>
       </div>
     </header>
     <div id="middle">

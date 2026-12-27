@@ -5,7 +5,7 @@
 export const HEROES = ['kaelen', 'gideon', 'rox', 'brida'];
 const LOOKS = ['f', 'm'];
 const TRACKS = ['militaer', 'wirtschaft', 'forschung'];
-export const MAX_BYTES = 1_500_000;                     // ein Stand samt Verlauf bleibt weit darunter
+export const MAX_BYTES = 300_000;                       // gemessen: ein Stand samt Verlauf bleibt unter 60.000
 export const KEEP_DAYS = 60;                            // so lange bleibt ein verlassener Raum bestehen
 
 const fail = (status, error) => ({ status, body: { error } });

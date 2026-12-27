@@ -74,6 +74,10 @@ export default {
     const match = url.pathname.match(/^\/api\/rooms(?:\/([A-Z2-9]{6})(\/join|\/ws)?)?$/);
     if (!match) return url.pathname.startsWith('/api/') ? json({ status: 404, body: { error: 'unbekannt' } }) : env.ASSETS.fetch(request);
     const [, code, action] = match;
+    const key = request.headers.get('CF-Connecting-IP') || 'lokal';
+    const allowed = async (limiter) => (await limiter.limit({ key })).success;
+    if (!await allowed(env.API_LIMIT) || (!code && request.method === 'POST' && !await allowed(env.CREATE_LIMIT)))
+      return json({ status: 429, body: { error: 'Zu viele Anfragen. Bitte warte eine Minute.' } });
     const body = request.method === 'POST' ? await request.json().catch(() => null) : null;
 
     if (!code) {
