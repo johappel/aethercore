@@ -23,12 +23,14 @@ Rund um den Turm liegen sechs Plätze (im Uhrzeigersinn ab Osten: 0, 5, 4, 3, 2,
 | 2 | Taverne | Viertel Spieler B |
 | 3 | Regierungssitz | Taverne |
 | 4 | Viertel B | Viertel Spieler C |
-| 5 | Kriegsdenkmal | Regierungssitz |
-| Turm | | Kriegsdenkmal (auf der Spitze) |
+| 5 | Kriegsdenkmal | Kriegsdenkmal |
+| Turm | | Regierungssitz (Ratssaal am Fuß) |
 
 **Einschläge:** Heute gehört nicht jede Seite zu dem, was dort steht: Ein Treffer auf Platz 0 (Handelshaus) beschädigt das Viertel von A. A, B und die öffentlichen Gebäude werden je mit 1/3 getroffen.
 
 Zu dritt soll gelten: **getroffen wird, was man sieht.** Plätze 0, 2, 4 treffen das jeweilige Viertel, 1, 3, 5 die öffentlichen Gebäude. Damit wird jedes Viertel nur noch halb so oft getroffen (1/6), die öffentlichen Gebäude öfter (1/2). Weil alle drei sie reparieren und verteidigen können, ist das vertretbar, muss aber gemessen werden.
+
+**Regierungssitz im Turm:** Er ist das Einzige, was den Krieg überstanden hat, dort tagt der Rat. Kein Seitentreffer erreicht den Regierungssitz, er ist zu dritt also unbeschädigbar, was die Simulation mitprüfen muss. Sein Baufortschritt muss am Turm sichtbar sein (erst Ruine, dann wiederhergestellt, mit Bannern). Sein Bewohner in `story.js` zieht mit in den Turm.
 
 **Startplätze:** Jedes Schiff startet im Hafenring vor dem eigenen Viertel.
 
@@ -128,7 +130,7 @@ Ereignisse trifft der Spieler am Zug. Die Wahl, welche Fracht über Bord geht, k
 1. **Kern verallgemeinern**, weiterhin zu zweit: Jeder Platz ist "Mensch" oder "KI". In `ui.js` und `companion.js` wird aus dem festen Spieler 0 "mein Platz", und `G.manual` in `engine.js` muss mehrere Menschen kennen. Probe: Die Simulation liefert bei gleichem Zufallsstartwert exakt dieselben Ergebnisse wie vorher.
 2. **Duell online:** Spielraum, Lobby mit Einladungscode, Abgleich, Wiedereinstieg, mehrere Partien je Gerät, Aufträge je Gerät. Dann Testspiel zu zweit von verschiedenen Orten, einmal gleichzeitig und einmal zeitversetzt.
 3. **Regeln zu dritt** samt KI-Bewertung und Balancemessung, noch ohne Grafik.
-4. **Stadtansicht** (2D und 3D-Modelle) mit drei Vierteln und dem Denkmal auf dem Turm.
+4. **Stadtansicht** (2D und 3D-Modelle) mit drei Vierteln und dem Regierungssitz im Turm.
 5. **Oberfläche und Texte zu dritt**, dann Testspiel.
 
 Schritt 2 ist für sich nutzbar, denn er braucht weder neue Stadt noch neue Wertung oder Balance. Nach Schritt 3 lässt sich entscheiden, ob sich die Grafikarbeit lohnt.
@@ -143,7 +145,7 @@ Es gibt keine verdeckten Karten oder geheimen Vorräte, deshalb muss nichts verb
 - **Meldungen:** Was einen Spieler während eines fremden Zuges trifft, sieht er zu Beginn seines Zuges.
 
 ## Offene Entscheidungen
-- Kriegsdenkmal auf dem Turm: passt das zur Spielidee von Frithjof?
+- Regierungssitz im Turm: passt das zur Spielidee von Frithjof?
 - Zu dritt "getroffen wird, was man sieht", im Duell aber die alte Zuordnung: so lassen oder später angleichen?
 - Wo liegt das Spiel selbst, und wer betreibt den Spielraum (Cloudflare-Konto)?
 - Reicht "warten oder an die KI übergeben", oder braucht es eine Zugfrist?
