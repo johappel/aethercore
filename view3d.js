@@ -195,8 +195,25 @@
       if (r1 > 0) poly(hi.map(project), shade(color, 1), o.stroke, o.width);
     }
 
-    function text(str, v, color, scale, min, max) {
+    /* Gebäudenamen der Stadt: Von vorn nach hinten gesetzt, weicht ein Schild nach oben aus, bis es frei steht */
+    let signsUp = [];
+    function nameSigns() {
+      const set = [];
+      signsUp.map((n) => ({ ...n, p: project(n.v) })).sort((a, b) => b.p.y - a.p.y).forEach((n) => {
+        const px = Math.min(16, Math.max(11, n.p.s * 0.26)), row = px * 1.15;
+        ctx.font = `700 ${px}px Alegreya, "Palatino Linotype", Georgia, serif`;
+        const half = ctx.measureText(n.str).width / 2 + 3;
+        let y = n.p.y, hit;
+        while ((hit = set.find((o) => Math.abs(o.x - n.p.x) < o.half + half && Math.abs(o.y - y) < row - 0.01))) y = hit.y - row;
+        set.push({ x: n.p.x, y, half });
+        text(n.str, n.v, '#fff', 0.26, 11, 16, y - n.p.y);
+      });
+      signsUp = [];
+    }
+
+    function text(str, v, color, scale, min, max, lift) {
       const p = project(v);
+      p.y += lift || 0;
       const px = Math.min(max || Infinity, Math.max(min || 9, p.s * scale));
       ctx.font = `700 ${px}px Alegreya, "Palatino Linotype", Georgia, serif`;
       ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
@@ -262,7 +279,7 @@
         } else {
           [[-0.25, -0.1, 0.9], [0.2, -0.2, 0.55], [0.1, 0.22, 0.3]].forEach(([dx, dz, hh]) =>
             box({ x: c.x + dx, z: c.z + dz }, top + 1.5, top + 1.5 + hh, 0.17, 0.08, '#8d826c', { n: 4 }));
-          if (window.matchMedia('(hover: none)').matches) text(A.PUBLIC.rat.name, { ...c, y: 1.2 }, '#fff', 0.26, 11, 16);
+          if (window.matchMedia('(hover: none)').matches) signsUp.push({ str: A.PUBLIC.rat.name, v: { ...c, y: 1.2 } });
         }
         return;
       }
@@ -271,7 +288,7 @@
       if (pub) {
         const built = !!G.built[pub];
         if (!built) {                                              // Name nur ohne Maus, sonst zeigt ihn das Mouseover
-          if (window.matchMedia('(hover: none)').matches) text(A.PUBLIC[pub].name, { ...c, y: 1.7 }, '#fff', 0.26, 11, 16);
+          if (window.matchMedia('(hover: none)').matches) signsUp.push({ str: A.PUBLIC[pub].name, v: { ...c, y: 1.7 } });
           [[-0.35, -0.2, 0.5], [0.3, -0.15, 0.25], [0.05, 0.35, 0.36]].forEach(([dx, dz, hh]) =>
             box({ x: c.x + dx, z: c.z + dz }, top, top + hh, 0.17, 0.13, '#77706a', { n: 4 }));
         } else if (pub === 'denkmal') {
@@ -373,6 +390,7 @@
         t.draw(world(t.p), t.y);
       }
       ctx.globalAlpha = 1;
+      nameSigns();
 
       for (const m of marks) {
         // Flugziele bleiben unsichtbar; die Reichweite leuchtet nur, solange die Maus auf dem eigenen Schiff liegt
