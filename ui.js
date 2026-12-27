@@ -520,9 +520,12 @@
     return `<button role="tab" data-tab="${g.id}" aria-selected="${g === open}" class="pill ${g === open ? 'on' : ''}">${g.name}${n ? ` <b>${n}</b>` : ''}</button>`;
   }).join('')}</div>`;
 
-  /* Ebene als Knöpfe, für Finger und Maus. Beim Fliegen auch „Auto“, am Start liegt das Schiff auf einer festen */
-  const levelBar = (label, on, auto) => `<div class="bar modes levels">${label && `<span class="dim">${label}</span>`}${[...(auto ? [null] : []), 2, 1, 0]
-    .map((l) => `<button data-lv="${l === null ? 'auto' : l}" class="pill ${on === l ? 'on' : ''}" aria-pressed="${on === l}">${l === null ? 'Auto' : A.LEVELS[l]}</button>`).join('')}</div>`;
+  /* Startebene als Umschalter. Beim Fliegen steckt die Ebene im Fliegen-Knopf (Maus) oder im Knopf am Ziel (Finger) */
+  const levelBar = (label, on) => `<div class="bar modes levels"><span class="dim">${label}</span>${[2, 1, 0]
+    .map((l) => `<button data-lv="${l}" class="pill ${on === l ? 'on' : ''}" aria-pressed="${on === l}">${A.LEVELS[l]}</button>`).join('')}</div>`;
+  const coarse = () => matchMedia('(pointer: coarse)').matches;
+  const levelSelect = () => `<select data-level class="on" aria-label="Zielebene" title="Zielebene: Tasten O, M und U, nochmal drücken für Auto">${[null, 2, 1, 0]
+    .map((l) => `<option value="${l ?? ''}" ${forced === l ? 'selected' : ''}>${l === null ? 'Auto' : A.LEVELS[l]}</option>`).join('')}</select>`;
   function setLevel(level) {
     if (placing()) { const P = G.players[me]; A.place(G, me, P.q, P.r, level); return render(); }
     forced = level; arm(null); hideTip(); render();
@@ -556,11 +559,13 @@
     if (ether) {
       const counts = { harvest: A.cargoFree(P) ? A.harvestable(G, me).length : 0, board: A.boardable(G, me, sel).length, fight: A.targets(G, me).length, intercept: A.interceptable(G, me, sel).length };
       if (mode !== 'fly') { html += targetButtons(P); aimed = marks().length === 1; }
-      else html += levelBar('', forced, true);
       /* nur zeigen, was gerade geht (und was gewählt ist) */
       html += '<div class="bar modes">' + [['fly', '✈ Fliegen'], ['harvest', '🌿 Ernten'], ['board', '🪝 Entern'], ['fight', '⚔ Kämpfen'], ['intercept', '🛡 Abfangen']]
         .filter(([m]) => m === 'fly' || m === mode || counts[m])
-        .map(([m, t]) => `<button data-m="${m}" class="pill ${mode === m ? 'on' : ''}" aria-pressed="${mode === m}">${t}${counts[m] > 1 ? ` (${counts[m]})` : ''}</button>`).join('') + '</div>';
+        .map(([m, t]) => {
+          const b = `<button data-m="${m}" class="pill ${mode === m ? 'on' : ''}" aria-pressed="${mode === m}">${t}${counts[m] > 1 ? ` (${counts[m]})` : ''}</button>`;
+          return m === 'fly' && mode === m && !coarse() ? `<span class="combo">${b}${levelSelect()}</span>` : b;
+        }).join('') + '</div>';
     }
     if (city) {
       const opts = byFace(A.cityOptions(G, me, P.workers[sel].city, P.workers[sel].kind));
@@ -595,7 +600,7 @@
     if (!human() || sel === null) return '';
     if (!A.workersFor(G, me, 'ether').includes(sel)) return 'Wähle unten eine Stadtaktion.';
     const both = A.workersFor(G, me, 'city').includes(sel) ? 'Im Hafen hat dein Anführer die Wahl: Äther oder Stadtaktion. ' : '';
-    return both + { fly: `Zielebene: ${forced === null ? 'automatisch' : A.LEVELS[forced]}${matchMedia('(pointer: coarse)').matches ? '. Tippe auf' : ' (Knöpfe oder Taste T). Klick auf'} Feld, Insel oder Bestie.`,
+    return both + { fly: coarse() ? 'Tippe auf Feld, Insel oder Bestie. Die Ebene wählst du am Ziel.' : `Zielebene: ${forced === null ? 'automatisch' : A.LEVELS[forced]} (Tasten O, M, U). Klick auf Feld, Insel oder Bestie.`,
       harvest: 'Ernten: bewachsene Insel direkt neben dir auf derselben Ebene.',
       board: 'Entern: kahle Insel neben dir, Arbeiterwert mindestens so hoch wie ihr Widerstand ⬡ (Enterspezialist +2).',
       fight: 'Kämpfen: Bestie oder Rivalenschiff auf einem Nachbarfeld.',
@@ -1063,12 +1068,17 @@
       <p class="sum">Aus dem Stadtlager: ${price(A.publicCost(G, id))}<br>${mine}</p>`, next('Verstanden')), () => { dlg.close(); done(); }, 'event'));
   }
 
+  $('actions').addEventListener('change', (e) => {
+    if (!e.target.matches('[data-level]')) return;
+    setLevel(e.target.value === '' ? null : +e.target.value);
+    $('actions').querySelector('[data-level]')?.focus();    // die Leiste ist neu gezeichnet
+  });
   $('actions').addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b) return;
     const d = b.dataset;
     if (d.go) return begin();
-    if (d.lv) return setLevel(d.lv === 'auto' ? null : +d.lv);
+    if (d.lv) return setLevel(+d.lv);
     if (d.nudge) return share('Du bist dran bei Aethercore:', linkOf(online.code), b);
     if (d.yield) return online.link.send({ t: 'ai', seat: +d.yield, on: true });
     if (d.fast) { fast = true; b.disabled = true; return skip(); }
@@ -1152,6 +1162,7 @@
     return { p, bd, object };
   }
 
+  const landing = (p) => `fliegen: ${p.cost} von ${A.range(G, me, sel)} Schritten\nDu landest: ${A.LEVELS[p.level]}`;
   /* Was liegt beim Fliegen unter der Maus: ein Ziel, das eigene Schiff oder nichts Erreichbares? */
   function flyHint(e) {
     const m = mouse(e), P = G.players[me];
@@ -1160,7 +1171,7 @@
     const about = object ? describe(object) + '\n' : '';
     if (object && forced === null && A.harvestable(G, me).includes(object))
       return { text: about + 'Du liegst schon daneben: Wähle „Ernten“.' };
-    if (p) return { p, text: `${about}${object ? 'Daneben' : 'Hierher'} fliegen: ${p.cost} von ${A.range(G, me, sel)} Schritten\nDu landest: ${A.LEVELS[p.level]}` };
+    if (p) return { p, text: `${about}${object ? 'Daneben' : 'Hierher'} ${landing(p)}` };
     if (object) return { text: about + 'Zu weit weg' };
     const empty = A.ALL.some((c) => !A.isCity(c) && near(m, view.screen(c, P.level)) < 0.9);
     return empty ? { text: 'Nicht erreichbar' } : {};
@@ -1209,15 +1220,15 @@
     draw();
   });
   cv.addEventListener('mouseleave', () => { lastMove = null; hideTip(); draw(); });
-  /* T wechselt die Zielebene: automatisch → Oben → Mitte → Unten */
+  /* O, M und U legen die Zielebene fest, dieselbe Taste nochmal gibt sie wieder frei. T schaltet reihum: automatisch → Oben → Mitte → Unten */
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !dlg.open && !$('menu').hidden) { openMenu(false); $('menubtn').focus(); return; }
     if (e.key === 'Escape' && !dlg.open && !$('book').hidden) openBook(false);
     if (e.key === 'Escape' && !dlg.open) openViews(false);
-    if (e.key.toLowerCase() !== 't' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || dlg.open || !G || !(flying() || placing())) return;
-    if (placing()) return setLevel((G.players[me].level + 2) % 3);
-    forced = forced === null ? 2 : forced === 0 ? null : forced - 1;
-    render();
+    const key = e.key.toLowerCase(), level = { o: 2, m: 1, u: 0 }[key];
+    if ((key !== 't' && level === undefined) || e.target.matches?.('input, textarea, select') || e.repeat || e.ctrlKey || e.metaKey || e.altKey || dlg.open || !G || !(flying() || placing())) return;
+    if (placing()) return setLevel(level ?? (G.players[me].level + 2) % 3);
+    setLevel(level === undefined ? (forced === null ? 2 : forced === 0 ? null : forced - 1) : forced === level ? null : level);
     if (lastMove) cv.dispatchEvent(new MouseEvent('mousemove', lastMove));
     else draw();
   });
@@ -1235,8 +1246,21 @@
     $('confirm').textContent = DO[aim.type];
     $('aim').firstElementChild.textContent = tip.style.display === 'block' ? tip.textContent : '';
     tip.style.display = 'none';
+    /* Ebenen, auf denen das Schiff an diesem Feld landen kann */
+    const lands = aim.type === 'fly' ? A.reachable(G, me, aim.worker).filter((n) => n.q === aim.q && n.r === aim.r).sort((a, b) => b.level - a.level) : [];
+    $('aimlevel').hidden = lands.length < 2;
+    $('aimlevel').innerHTML = lands.map((n) => `<option value="${n.level}" ${n.level === aim.level ? 'selected' : ''}>${A.LEVELS[n.level]}</option>`).join('');
     placeAim();
   }
+  $('aimlevel').onchange = () => {
+    const list = aim ? A.reachable(G, me, aim.worker).filter((n) => n.q === aim.q && n.r === aim.r) : [];
+    const old = list.find((n) => n.level === aim.level), now = list.find((n) => n.level === +$('aimlevel').value);
+    if (!old || !now) return;
+    aim.level = now.level; hover = now;
+    const text = $('aim').firstElementChild;
+    text.textContent = text.textContent.replace(landing(old), landing(now));
+    draw(); placeAim();
+  };
   /* über dem Ziel, bei Platzmangel darunter, nie unter der Leiste am unteren Rand */
   function placeAim() {
     if (!aim || !G) return;
@@ -1277,7 +1301,7 @@
     const { p } = markAt(e);
     /* Am Touchscreen erst wählen, dann bestätigen: ein Fehlgriff kostet sonst den Zug */
     const key = p && `${mode},${sel},${p.q},${p.r}`, confirmed = !touch || key === armed;
-    const act = p && { type: mode, worker: sel, q: p.q, r: p.r, level: p.level };
+    const act = p && (touch && confirmed && aim ? aim : { type: mode, worker: sel, q: p.q, r: p.r, level: p.level });   // am Ziel gewählte Ebene gilt
     if (p && !confirmed) {
       hover = p; draw();
       arm(key, act);
@@ -1362,7 +1386,7 @@
     <details name="rules" open><summary>Am Zug</summary>
     <p>Ihr seid ${trio ? 'reihum' : 'abwechselnd'} am Zug. Ein Zug sind bis zu zwei Einsätze: <b>einer im Äther</b> (Matrose) und <b>einer in der Stadt</b> (Angestellter), in beliebiger Reihenfolge. Der Anführer zählt als der, wo er gerade arbeitet. Du beendest den Zug selbst mit <b>Zug beenden</b>, auch schon nach einem Einsatz. Bis dahin nimmt <b>↶ Rückgängig</b> Schritt für Schritt zurück, etwa ein falsches Flugziel. Endgültig ist alles, bei dem der Zufall mitspielt, samt den Schritten davor: Kämpfen, Ernten samt Ereignis, Entern auf offener See, Anheuern, Liefern und das Errichten öffentlicher Gebäude. Jeder Arbeiter handelt <b>einmal je Runde</b>, auch Fliegen verbraucht ihn. <b>Matrosen</b> handeln im Äther, <b>Angestellte</b> in der Stadt. Dein <b>Anführer</b> arbeitet im Äther; liegt dein Schiff im Hafen, wählst du: Äther oder Stadtaktion.</p></details>
     <details name="rules"><summary>Fliegen und Ernten</summary>
-    <p><b>Fliegen:</b> Wert + 1 Bewegungspunkte, auch ein Ebenenwechsel kostet einen. Die Ebene wählt sich selbst, mit den Knöpfen <b>Oben, Mitte, Unten</b> oder der <b>Taste T</b> legst du sie fest, auch für den Start; klick auf eine Insel, um auf ihrer Höhe daneben zu landen. <b>Ernten</b> füllt den Frachtraum, die Insel wird kahl: 2 + halber Arbeiterwert. Ein riskantes Wagnis gelingt ab Würfel 4, ab Arbeiterwert 4 schon ab 3. Nimmt Schaden dir Frachtplätze, wählst du selbst, was über Bord geht. Im Handelshaus lässt sich der Frachtraum zweimal um 2 Plätze ausbauen (je 3 Gold). Kahle Inseln kannst du <b>entern</b> und in den Hafen schleppen: Das sind deine Bauplätze. Sie docken als Plattformen am Stadtrand an (Fähnchen: noch frei), dort stehen auch deine Bauten.</p></details>
+    <p><b>Fliegen:</b> Wert + 1 Bewegungspunkte, auch ein Ebenenwechsel kostet einen. Die Ebene wählt sich selbst, mit den <b>Tasten O, M und U</b> oder der Auswahl am Knopf „Fliegen“ legst du sie fest (nochmal drücken: wieder automatisch), am Touchscreen neben „Hierher fliegen“; klick auf eine Insel, um auf ihrer Höhe daneben zu landen. <b>Ernten</b> füllt den Frachtraum, die Insel wird kahl: 2 + halber Arbeiterwert. Ein riskantes Wagnis gelingt ab Würfel 4, ab Arbeiterwert 4 schon ab 3. Nimmt Schaden dir Frachtplätze, wählst du selbst, was über Bord geht. Im Handelshaus lässt sich der Frachtraum zweimal um 2 Plätze ausbauen (je 3 Gold). Kahle Inseln kannst du <b>entern</b> und in den Hafen schleppen: Das sind deine Bauplätze. Sie docken als Plattformen am Stadtrand an (Fähnchen: noch frei), dort stehen auch deine Bauten.</p></details>
     <details name="rules"><summary>Bauen</summary>
     <p><b>Tagwerk</b> (nur Angestellte, Reiter „Arbeit“): Trümmer räumen bringt Holz oder Stein, am Hafen aushelfen bringt Gold, jeweils den halben Wert (aufgerundet). Jedes der beiden geht einmal je Runde.</p>
     <p>Mit Holz und Stein baust du privat oder erfüllst <b>Stadtlieferungen</b> (Reiter „Arbeit“). Nur sie füllen das Stadtlager und bringen ein Fähnchen. Fünf Aufträge hängen aus, jede Runde wird der älteste durch einen neuen ersetzt. Was du für Aufträge von Personen oder Gebäuden abgibst, ist verbraucht. Wird ein öffentliches Gebäude errichtet, kassieren Bauherr und alle Fähnchen. Was am Ende noch steht, zählt je Fähnchen ${A.FLAG_FAME} Punkte. Wo Holz oder Stein gezahlt wird, wählst du selbst.${trio ? ' Zu dritt kosten Handelshaus, Taverne und Regierungssitz anderthalbmal so viel wie im Duell, das Denkmal doppelt so viel.' : ''}</p></details>

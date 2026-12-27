@@ -41,6 +41,16 @@ button.x { display: grid; place-items: center; width: var(--ctl-x); height: var(
 .tabs { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s1); }
 .tabs b { display: inline-block; min-width: 18px; margin-left: var(--s1); border-radius: var(--r-pill); background: var(--inset); color: var(--ether); font-size: var(--fs-xs); }
 
+/* Kombiknopf: links die Handlung, rechts angesetzt die Auswahl dazu */
+.combo { display: inline-flex; }
+.combo select { appearance: none; min-height: var(--ctl); padding: var(--s1) 28px var(--s1) var(--s3); font: inherit; font-weight: 700; border: 1px solid var(--ether); border-left-color: var(--edge); border-radius: 0 var(--r-pill) var(--r-pill) 0; box-shadow: var(--bevel); cursor: pointer; }
+.combo select.on { background: var(--arrow), var(--glow); color: var(--on-glow); }
+.combo select.primary { background: var(--arrow), var(--primary); color: var(--on-primary); border-color: var(--gold); border-left-color: var(--edge); }
+.combo select:hover { filter: brightness(1.12); }
+.combo option { background: var(--edge); color: var(--text); }
+.combo select[hidden] { display: none; }
+.combo:has(> select:not([hidden])) > button { border-right: 0; border-radius: var(--r-pill) 0 0 var(--r-pill); }
+
 /* Auswahlzeile: Titel, darunter die Folge, darunter was fehlt */
 .opt { display: block; width: 100%; margin: 0 0 var(--s1); padding: var(--s2) var(--s3); text-align: left; }
 .opt small { display: block; margin-top: 2px; color: var(--dim); font-size: var(--fs-s); font-weight: 400; }

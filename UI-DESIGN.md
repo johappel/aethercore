@@ -62,6 +62,7 @@ Zahlen, die sich ändern, laufen mit `tabular-nums`.
 | Löschend | `.danger` | Rand und Schrift `--bad`, nie neben der Hauptaktion |
 | Ausgewählt | `.on` | Türkis. Nur für Zustände, dazu `aria-pressed` oder `aria-selected` |
 | Schließen | `.x` | rund, 32 px (Touch 44 px), oben rechts, überall gleich |
+| Kombiknopf | `.combo` | Knopf mit angesetzter Auswahl für eine Nebenentscheidung, etwa Fliegen mit Zielebene |
 | Pille | `.pill` | Kopfzeile, Aktionsarten, Reiter. Reine Anzeigen (Runde, Wind) ohne Hover und ohne Knopfschatten |
 | Auswahlzeile | `.opt` | Titel fett, Folge darunter, Fehlendes in `--bad`. Ersetzt auch `.choice` |
 | Arbeitermarke | `.token` | rund, 72 px: Zeichen, Name, Wert. In sehr niedrigen Fenstern 56 px ohne Namen |
