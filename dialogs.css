@@ -172,6 +172,20 @@ dialog.event h2 { margin: 0 0 var(--s1); text-shadow: 0 2px 8px #000; }
 .quarter .slot:is(.open, .locked) .rim { fill: transparent; stroke: var(--gold); stroke-dasharray: 4 3; }
 .quarter .slot.locked .rim { stroke: var(--line); }
 
+/* Einfluss aller Spieler: je Bereich eine Leiste von 0 bis 6, die Steine tragen Farbe und Anfangsbuchstaben */
+.track { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--s1); }
+.track > * { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: var(--s1); min-width: 0; height: 56px; padding: var(--s1) 0; border: 1px solid var(--line); border-radius: var(--r-s); }
+.track > div { background: var(--inset); }
+.track small { color: var(--dim); font-size: var(--fs-xs); line-height: 1.1; }
+.track span { display: flex; justify-content: center; }
+.track [aria-pressed="true"] { border-color: var(--ether); box-shadow: var(--halo); }
+.stone { display: inline-grid; place-items: center; width: 24px; height: 24px; color: var(--edge); background: var(--who); border: 1px solid var(--edge); border-radius: 50%; font: 700 var(--fs-s)/1 var(--serif); }
+.stone.own { box-shadow: 0 0 0 2px var(--text); }
+.track .stone + .stone { margin-left: -6px; }
+.standing { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s4); padding-left: 2px; font-size: var(--fs-s); }
+.standing .stone { margin-right: var(--s1); }
+.influence .effect { min-height: 2.8em; margin-top: var(--s3); padding-top: var(--s2); border-top: 1px solid var(--line); }
+
 /* ---------- Umbrüche ---------- */
 @media (max-height: 800px) {
   dialog { padding: var(--s4) var(--s5); }
@@ -193,5 +207,9 @@ dialog.event h2 { margin: 0 0 var(--s1); text-shadow: 0 2px 8px #000; }
   .townsheet .plates-city { grid-template-columns: 1fr 1fr; }
   .sheet .head { flex-wrap: wrap; }
   .talk .face.big { width: 76px; height: 76px; }
+  .track { gap: 2px; }
+  .track .stone { width: 18px; height: 18px; font-size: var(--fs-xs); }
+  .track .stone.own { box-shadow: 0 0 0 1px var(--text); }
+  .track .stone + .stone { margin-left: calc(-1 * var(--s1)); }
 }
 @media (prefers-reduced-motion: reduce) { dialog.talk, .playcard, .die, .cheer h2, .intro * { animation: none !important; } }

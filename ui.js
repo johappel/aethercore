@@ -475,6 +475,32 @@
     }, 'report', back);
   }
 
+  /* Einfluss aller Spieler: drei Leisten, je Spieler ein Stein. Reine Ansicht, gekauft wird über die Stadtaktion */
+  function showInfluence() {
+    const seats = [me, ...foes()], who = (i) => (i === me ? 'Du' : nameOf(i));
+    const points = Object.fromEntries(seats.map((i) => [i, A.score(G, i).parts]));
+    const stone = (i) => `<i class="stone${i === me ? ' own' : ''}" style="--who:${A.heroOf(G.players[i]).color}" aria-hidden="true">${nameOf(i)[0]}</i>`;
+    const tracks = Object.entries(A.TRACKS).map(([id, name]) => {
+      const steps = Array.from({ length: A.MAX_LEVEL + 1 }, (_, n) => {
+        const here = seats.filter((i) => G.players[i].tracks[id] === n);
+        const inner = `<small>${n}</small><span>${here.map(stone).join('')}</span>`;
+        return n ? `<button data-track="${id}" data-level="${n}" aria-pressed="false" aria-label="${name}, Stufe ${n}${here.length ? ': ' + here.map(who).join(', ') : ''}">${inner}</button>` : `<div>${inner}</div>`;
+      }).join('');
+      return `<section><h4>${INFLUENCE[id]} ${name}</h4><div class="track">${steps}</div>
+        <p class="standing">${seats.map((i) => `<span>${stone(i)} ${who(i)}: Stufe ${G.players[i].tracks[id]} · <b>${points[i][name]} P.</b></span>`).join('')}</p></section>`;
+    }).join('');
+    const rule = seats.length > 2 ? A.TRIO_TEXT : `höhere Stufe ${A.CONTEST}, Gleichstand je ${A.CONTEST / 2}`;
+    modal(`<div class="influence"><h2>Einfluss</h2>
+      <p>Punkte (P.), wenn jetzt Schluss wäre: ${rule}. Stufe 0 bringt nie Punkte.</p>
+      ${G.built.rat ? '' : '<p class="dim">🏛️ Der Regierungssitz steht noch nicht. Erst mit ihm lässt sich Einfluss als Stadtaktion kaufen.</p>'}
+      ${tracks}<p class="effect" role="status">Tippe auf eine Stufe, um zu sehen, was sie bringt.</p></div>`, (b) => {
+      const { track, level } = b.dataset;
+      if (!track) return;
+      dlg.querySelectorAll('[data-track]').forEach((x) => x.setAttribute('aria-pressed', x === b));
+      dlg.querySelector('.effect').innerHTML = `<b>${A.TRACKS[track]}, Stufe ${level}:</b> ${A.LEVEL_TEXT[track][level - 1]}`;
+    }, 'report', shut);
+  }
+
   /* Endwertung, wie sie jetzt ausfiele, für alle mit Rechenweg */
   function showScore() {
     const s = [me, ...foes()].map((i) => A.score(G, i));
@@ -1724,6 +1750,7 @@
   speaker();
   $('costs').onclick = () => { if (!dlg.open && G && !G.over) showCosts(); };
   $('score').onclick = () => { if (!dlg.open && G) showScore(); };
+  $('influence').onclick = () => { if (!dlg.open && G) showInfluence(); };
   $('export').onclick = () => { if (!dlg.open && G) showExport(); };
   $('report').onclick = () => { if (!dlg.open && G && !G.over) showReport(); };
   $('restart').onclick = () => { if (!dlg.open) start(); };
