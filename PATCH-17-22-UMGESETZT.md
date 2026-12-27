@@ -1,6 +1,14 @@
-# Nächste Änderungen
+# Änderungen 17 bis 22 (umgesetzt)
 
-Sammelstelle für Vorschläge. Noch nichts davon ist eingebaut. Zahlen sind geschätzt und nicht erprobt.
+Umgesetzt am 28.12.2026. Zahlen sind geschätzt und nur mit KI gegen KI durchgespielt.
+
+Beim Einbau so entschieden (bitte bestätigen oder ändern):
+- **Nr. 17:** Je Person 5 Anliegen, je Partie 2 davon. Laufende Spielstände mit begonnenen Aufträgen behalten die alten.
+- **Nr. 18:** Steuermann, Zimmermann und Kanonier. Der Unterhändler entfällt, weil Matrosen nur im Äther arbeiten.
+- **Nr. 19:** Fünf Plätze; Wechsel je Runde und Erneuern bleiben.
+- **Nr. 20:** Gilt für Schwarzmarkt, Reparieren, Korruption und die Schiffsreparatur im Hafen (dort nachträglich gewählt). Die Rostharpyie wählt selbst.
+- **Nr. 21:** Alle übrigen Fähnchen zählen 3 Punkte, ohne Obergrenze, schon im laufenden Punktestand. Die Wimpelkette zeigt höchstens 10. Das Aufleuchten am Spielende ist nicht gebaut.
+- **Nr. 22:** Knöpfe für Zielebene und Startebene.
 
 | Nr. | Vorschlag | Von | Offene Fragen |
 |---|---|---|---|

@@ -496,15 +496,15 @@ function docks(P, k, trio, flags) {
   const own = mat(['#b5862f', '#7c3aa8', '#2f6fc8'][k]), rock = mat('#6b4f3a', { flatShading: true });
   /* Wimpelkette zwischen zwei Masten vor dem Viertel: je Fähnchen ein Wimpel */
   const garland = () => {
-    const at = (a, y) => V(Math.sin(a) * 1.75, y, Math.cos(a) * 1.75), wood = mat('#4a3020');
-    const ends = [home - 0.42, home + 0.42];
-    ends.forEach((a) => { const p = at(a, 0.6); cyl(0.022, 0.03, 0.9, wood, p.x, p.y, p.z, into, 6); });
-    const rope = (t) => at(ends[0] + (ends[1] - ends[0]) * t, 1.03 - 0.16 * 4 * t * (1 - t));
-    for (let n = 0; n < 8; n++) strut(rope(n / 8), rope((n + 1) / 8), 0.006, wood);
-    const count = Math.min(flags, 14);
+    const at = (a, y) => V(Math.sin(a) * 1.85, y, Math.cos(a) * 1.85), wood = mat('#4a3020');
+    const ends = [home - 0.5, home + 0.5];
+    ends.forEach((a) => { const p = at(a, 0.8); cyl(0.028, 0.038, 1.3, wood, p.x, p.y, p.z, into, 6); });
+    const rope = (t) => at(ends[0] + (ends[1] - ends[0]) * t, 1.43 - 0.16 * 4 * t * (1 - t));
+    for (let n = 0; n < 8; n++) strut(rope(n / 8), rope((n + 1) / 8), 0.01, wood);
+    const count = Math.min(flags, 10);
     for (let n = 0; n < count; n++) {
       const p = rope((n + 1) / (count + 1));
-      const tip = add(new T.ConeGeometry(0.065, 0.17, 3), own, p.x, p.y - 0.085, p.z);
+      const tip = add(new T.ConeGeometry(0.1, 0.28, 3), own, p.x, p.y - 0.14, p.z);
       tip.rotation.set(Math.PI, home, 0);
     }
   };

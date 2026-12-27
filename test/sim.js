@@ -481,6 +481,7 @@ console.log({ ...stats, rounds: stats.rounds / stats.games, score: stats.score /
   AI.errands(F, 1);
   assert.strictEqual(rival.quests, undefined, 'nicht im Hafen');
   Object.assign(rival, { q: 2, r: 0 });
+  rival.quests = St.log();                                  // ohne Kennung: die festen ersten Anliegen
   AI.errands(F, 1);
   assert.deepStrictEqual([rival.stock.stone, rival.fame, F.warehouse.stone], [5, 2, 2], 'Steine für die Namen, 5 bleiben als Reserve');
   assert.strictEqual(Object.keys(rival.quests.active).length, 3, 'höchstens drei offen');
@@ -709,4 +710,26 @@ console.log({ ...stats, rounds: stats.rounds / stats.games, score: stats.score /
   F.beasts = []; F.finale = 1; F.players[1].fame = 20;
   assert.strictEqual(AI.choose(F).type, 'ride');
   console.log('Vorschläge 11–16 ok');
+}
+
+/* Nr. 17–22: wechselnde Anliegen, neue Fähigkeiten, selbst zahlen, Fähnchenwertung, Startebene */
+{
+  const draw = (seed) => St.PLACES.map((p) => St.chosen(St.log(seed), p).map((q) => q.title).join()).join('|');
+  assert.strictEqual(draw(5), draw(5));
+  assert(new Set(Array.from({ length: 20 }, (_, n) => draw(n + 1))).size > 15, 'jede Partie andere Anliegen');
+  for (const p of St.PLACES.filter((x) => x.quests.length)) { assert(p.quests.length >= 5, p.id); const c = St.chosen(St.log(9), p); assert(c.length === 2 && c[0] !== c[1]); }
+  const F = A.newGame({ seed: 3, humans: [0] }), me = F.players[0];
+  assert.strictEqual(F.tavern.length, 5);
+  me.stock = { wood: 3, stone: 3 }; F.built.handel = 1;
+  assert.deepStrictEqual(A.payRange(F, 0, 'market'), [0, 2, 2]);
+  const city = me.workers.findIndex((w) => w.city !== undefined);
+  assert(A.act(F, { type: 'city', worker: city, id: 'market', give: 0 }));
+  assert.deepStrictEqual(me.stock, { wood: 3, stone: 1 });
+  F.flags = [2, 0]; assert.strictEqual(A.score(F, 0).parts['Fähnchen'], 6);
+  const G3 = A.newGame({ seed: 4 }), P = G3.players[0];
+  assert(A.place(G3, 0, P.q, P.r, 2)); assert.strictEqual(P.level, 2);
+  const w = { kind: 'sailor', name: 'S', skill: 'steuer', plus: 2, ether: 2, fight: 2 };
+  P.workers.push(w); const i = P.workers.length - 1, far = A.range(G3, 0, i); w.skill = 'ernte';
+  assert.strictEqual(far - A.range(G3, 0, i), 2);
+  console.log('Nr. 17–22 ok');
 }
