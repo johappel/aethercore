@@ -276,15 +276,15 @@
       [has(P.towed.length, 'Ein kahles Bruchstück entern'), has(false, 'Mit dem Bruchstück in den Hafen fliegen')]));
 
     /* Einfluss */
-    const at = G.players.indexOf(P), points = A.score(G, at).parts, rival = G.players[1 - at];
+    const at = G.players.indexOf(P), points = A.score(G, at).parts, foes = A.rivals(G, at).map((k) => G.players[k]);
     const icons = { militaer: '⚔️', wirtschaft: '💰', forschung: '🔬' };
     const tracks = Object.entries(A.TRACKS).map(([id, name]) => {
       const n = P.tracks[id];
       const done = n ? ` Du hast: ${A.LEVEL_TEXT[id].slice(0, n).map((t, k) => `${k + 1}. ${t}`).join(' · ')}.` : '';
-      const next = n < A.MAX_LEVEL ? ` Nächste Stufe: ${A.LEVEL_TEXT[id][n]} (${A.swingText(A.trackSwing(G, at, id), A.heroOf(rival).name)}).` : '';
+      const next = n < A.MAX_LEVEL ? ` Nächste Stufe: ${A.LEVEL_TEXT[id][n]} (${A.swingText(G, A.trackSwing(G, at, id))}).` : '';
       const now = id === 'militaer' && n ? ` Stadtgeschütz (braucht Regierungssitz und Werkstatt): ${A.gunLeft(G, P)} Ladung.` : '';
       return slot(n ? 'full' : G.built.rat ? 'open' : 'locked', icons[id], `${name}<em class="pips">${Array.from({ length: A.MAX_LEVEL }, (_, k) => `<b class="${k < n ? 'on' : ''}"></b>`).join('')}</em><em class="val">${points[name]} P.</em>`, `Einfluss: ${name}`,
-        `Endwertung: Stufe ${n} gegen ${rival.tracks[id]} = ${points[name]} Punkte (höhere Stufe ${A.CONTEST}, Gleichstand ${A.CONTEST / 2}).${next}${done}${now}`,
+        `Endwertung: Stufe ${n} gegen ${A.listText(foes.map((R) => R.tracks[id]))} = ${points[name]} Punkte (${foes.length > 1 ? A.TRIO_TEXT : `höhere Stufe ${A.CONTEST}, Gleichstand ${A.CONTEST / 2}`}).${next}${done}${now}`,
         n >= A.MAX_LEVEL ? [] : [has(G.built.rat, 'Der Regierungssitz steht'), has(P.gold >= A.trackGold(P) || P.lore >= 1, `${A.trackGold(P)} Gold oder 1 Wissen`), has(false, `Stadtaktion „Einfluss: ${name}“`)]);
     });
 
@@ -295,7 +295,7 @@
       <div class="cols">
         <section><h4>🎈 Luftschiff <span class="dim">${A.cargoFree(P)} Frachtplätze frei</span></h4>
           <p class="dim">🪝 Harpune: kahle Insel abschleppen. 💥 Absturz ab ${A.HULL - 1} Schaden (jetzt ${P.damage}).</p>
-          <div class="ship" style="--cloth:${i ? '#6d2f9e' : '#a8262a'}">${balloon}
+          <div class="ship" style="--cloth:${['#a8262a', '#6d2f9e', '#3f7d34'][i]}">${balloon}
             <div class="hull"><div class="bow"><small>Bug</small>${hooks.join('')}</div><div class="hold"><small>Frachtraum</small><div>${cargo.join('')}</div></div></div>
             <div class="ports"><small>Geschütze</small>${guns.join('')}</div>
           </div></section>

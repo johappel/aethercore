@@ -37,7 +37,8 @@ export class RoomLogic {
     const seat = seatFrom(data);
     if (!seat || !Number.isInteger(data.v)) return fail(400, 'ungültig');
     const token = this.token();
-    const room = { v: data.v, seats: [{ ...seat, kind: 'human', host: true, token }, null] };
+    const size = data.size === 3 ? 3 : 2;
+    const room = { v: data.v, seats: [{ ...seat, kind: 'human', host: true, token }, ...Array(size - 1).fill(null)] };
     await this.store.put('room', room);
     return { status: 200, body: { seat: 0, token, ...this.view(room) } };
   }

@@ -1,21 +1,22 @@
 /* Verbindung zum Spielraum: Räume anlegen und beitreten, dann ein WebSocket, der sich selbst wieder verbindet */
 (function (root) {
   'use strict';
-  const RULES = 2;                                        // bei jeder Regeländerung erhöhen: alte Geräte bleiben draußen
+  /* Je Spielerzahl; bei jeder Regeländerung erhöhen: alte Geräte bleiben draußen, laufende Einladungen zum Duell gelten weiter */
+  const RULES = { 2: 2, 3: 3 };
 
   async function call(path, body) {
     let res, data;
     try {
-      res = await fetch('/api/rooms' + path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...body, v: RULES }) } : undefined);
+      res = await fetch('/api/rooms' + path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...body, v: RULES[body.size] }) } : undefined);
       data = await res.json();
     } catch { throw new Error('Der Spielraum ist nicht erreichbar.'); }
     if (!res.ok) throw new Error(data.error || 'Der Spielraum ist nicht erreichbar.');
     return data;
   }
 
-  const create = (pick) => call('', pick);
+  const create = (pick, size) => call('', { ...pick, size });
   const info = (code) => call('/' + code);
-  const join = (code, pick) => call(`/${code}/join`, pick);
+  const join = (code, pick, size) => call(`/${code}/join`, { ...pick, size });
 
   /* onMessage bekommt alles vom Raum, onStatus meldet 'online', 'offline' oder 'denied' */
   function connect(code, token, onMessage, onStatus) {

@@ -6,7 +6,7 @@
   const DIRS = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]];
   const DIR_NAMES = ['Ost', 'Nordost', 'Nordwest', 'West', 'Südwest', 'Südost'];
   const LEVELS = ['Unten', 'Mitte', 'Oben'];
-  const ORDERS = 5, MAX_ROUND = 12, HULL = 6;
+  const MAX_ROUND = 12, HULL = 6;
   /* Finale: die letzten drei Runden. Es beginnt nach dem Bau des Denkmals, spätestens in Runde 10 */
   const FINALE_LATEST = 10, FINALE_ROUNDS = 3, MAX_LEVEL = 6;
   /* Im Finale zählt der Sieg über Ranghöhere doppelt, ab so viel Rückstand gibt es Kampfkraft +2 */
@@ -21,7 +21,25 @@
   const RIDE_FAME = 8, RIDE_NEED = 4, RIDE_DMG = 3, RIDE_GAP = 8;
   const REFRESH_FEE = { gold: 1, lore: 1 };               // Auslage der Taverne erneuern
   /* Rundenenden bis zum Angriff: Bestien jagen Schiffe, der Schlundwyrm die Stadt */
-  const FUSE = 3, WYRM_FUSE = 2, WYRM_FORCE = 2, MAX_BEASTS = 2;
+  const FUSE = 3, WYRM_FUSE = 2, WYRM_FORCE = 2;
+
+  /* Was von der Zahl der Spieler abhängt. islands/least/green: Inseln beim Start, Mindestzahl, davon grün.
+     dear, dearest: Aufschlag auf öffentliche Gebäude und auf das Denkmal, denn mehr Leute füllen dasselbe Stadtlager.
+     sides: welche Turmseite wem gehört (null: öffentliche Gebäude), pubs: wo die öffentlichen Gebäude stehen
+     (der Regierungssitz sitzt im Turm), homes: die Viertel, ports: Startfelder. Richtungen wie in DIRS. */
+  const TABLES = {
+    2: { islands: 16, least: 14, green: 7, orders: 5, tavern: 3, beasts: 2, dear: 1, dearest: 1,
+      sides: [0, 0, null, 1, 1, null], pubs: { handel: 0, taverne: 2, denkmal: 5 }, homes: [1, 4], ports: [[-2, 0], [2, 0]] },
+    3: { islands: 20, least: 18, green: 10, orders: 5, tavern: 4, beasts: 3, dear: 1.5, dearest: 2,
+      sides: [0, null, 1, null, 2, null], pubs: { handel: 1, taverne: 3, denkmal: 5 }, homes: [0, 2, 4], ports: [[2, 0], [0, -2], [-2, 2]] },
+  };
+  const tableOf = (G) => TABLES[G.players.length];
+  /* öffentliches Gebäude auf einer Turmseite, -1 = der Turm selbst */
+  const pubAt = (G, slot) => (slot < 0 ? 'rat' : Object.keys(tableOf(G).pubs).find((id) => tableOf(G).pubs[id] === slot));
+  const rivals = (G, pi) => G.players.map((_, i) => i).filter((i) => i !== pi);
+  /* reihum ab dem Startspieler */
+  const inOrder = (G) => G.players.map((_, i) => (G.start + i) % G.players.length);
+  const listText = (a) => (a.length > 1 ? `${a.slice(0, -1).join(', ')} und ${a[a.length - 1]}` : a.join(''));
 
   const HEROES = {
     kaelen: { name: 'Kaelen', title: 'die Windreiterin', city: 2, ether: 2, color: '#5fd38a',
@@ -156,6 +174,11 @@
   };
   /* Erst die Stadt, dann das Gedenken: ohne diese drei Gebäude kein Denkmal */
   const BEFORE_MONUMENT = ['handel', 'taverne', 'rat'];
+  /* Preis eines öffentlichen Gebäudes aus dem Stadtlager */
+  function publicCost(G, id) {
+    const b = PUBLIC[id], f = id === 'denkmal' ? tableOf(G).dearest : tableOf(G).dear;
+    return { wood: Math.round(b.wood * f), stone: Math.round(b.stone * f) };
+  }
   const monumentNeeds = (G) => BEFORE_MONUMENT.filter((id) => !G.built[id]).map((id) => PUBLIC[id].name);
   const TRACKS = { militaer: 'Militär', wirtschaft: 'Wirtschaft', forschung: 'Forschung' };
   /* Endwertung je Bereich: Die höhere Stufe bekommt CONTEST Punkte, bei Gleichstand beide die Hälfte */
@@ -166,7 +189,13 @@
     wirtschaft: ['+1 Holz je Runde', '+1 Stein je Runde', '+1 Gold je Runde', 'sofort +3 Holz, Stein und Gold', '+3 Ruf', '+1 Angestellter, +3 Ruf'],
     forschung: ['+1 Wissen je Runde', 'Auslage 1× je Runde kostenlos erneuern', '1× je Runde den Würfel neu werfen', '+1 auf den Würfel bei Wagnissen', '+3 Ruf', 'Anführer +1 Einsatz, +3 Ruf'],
   };
-  const contest = (mine, theirs) => (mine > theirs ? CONTEST : mine === theirs && mine ? CONTEST / 2 : 0);
+  function contest(mine, others) {
+    if (!mine) return 0;                                    // Stufe 0 bringt nie Punkte
+    const above = others.filter((x) => x > mine).length, same = others.filter((x) => x === mine).length;
+    if (others.length < 2) return above ? 0 : same ? CONTEST / 2 : CONTEST;
+    if (!above) return [CONTEST, 4, CONTEST / 2][same];      // allein vorn, zu zweit, alle drei gleich
+    return above > 1 ? 0 : same ? 1 : CONTEST / 2;           // Letzter, geteilter zweiter Platz, Zweiter
+  }
 
   /* Inselfunde: statt der Ernte mitnehmen. Jeder liegt höchstens einmal an Bord. */
   const FIND_CHANCE = 0.25, SPIKE = 2;
@@ -241,24 +270,25 @@
     const heroes = opts.heroes || ['kaelen', 'gideon'];
     const G = { seed: opts.seed ?? (Math.random() * 1e9) | 0, round: 1, start: 0, current: 0, nextId: 1,
       islands: [], beasts: [], log: [], history: [], finale: null, pending: null, done: {}, over: false, lastRound: false, orders: [],
-      warehouse: { wood: 2, stone: 2 }, flags: [0, 0], built: {}, broken: {}, requests: {}, tales: [], players: [] };
+      warehouse: { wood: 2, stone: 2 }, flags: heroes.map(() => 0), built: {}, broken: {}, requests: {}, tales: [], players: [] };
     if (opts.humans) G.humans = [...opts.humans];       // Plätze, an denen Menschen sitzen
+    const table = TABLES[heroes.length];
     G.game = G.seed;                  // feste Kennung der Partie; seed selbst ändert sich mit jedem Zufall
     G.players = heroes.map((h, i) => ({
-      hero: h, look: opts.looks?.[i] || USUAL[h], name: heroOf({ hero: h, look: opts.looks?.[i] }).name + (i === 0 && !opts.online ? ' (Du)' : ''), q: i === 0 ? -2 : 2, r: 0, level: 1,
+      hero: h, look: opts.looks?.[i] || USUAL[h], name: heroOf({ hero: h, look: opts.looks?.[i] }).name + (i === 0 && !opts.online ? ' (Du)' : ''), q: table.ports[i][0], r: table.ports[i][1], level: 1,
       damage: 0, cargo: { wood: 0, stone: 0 }, stock: { wood: 1, stone: 1 }, gold: 2, lore: 0, fame: 0,
       broken: { haus: 0, werk: 0, labor: 0 }, used: { shield: 0, gun: 0 }, cannons: 0, holds: 0, harpoons: h === 'rox' ? 2 : 1, towed: [], plots: 1, houses: 0, works: 0, labs: 0,
       sailors: [{ name: 'Piet', v: 2 }, { name: 'Ysa', v: 3 }], clerks: [2], staff: [], finds: [], errands: [], tracks: { militaer: 0, wirtschaft: 0, forschung: 0 },
       workers: [], passed: false, worked: {}, vouchers: { hire: 0, trade: 0 }, peak: 0,
       deeds: { harvest: 0, high: 0, low: 0, boards: 0, kills: 0 },
     }));
-    for (let n = 0; n < 16; n++) {
+    for (let n = 0; n < table.islands; n++) {
       const spots = ALL.filter((p) => free(G, p) && dist(p, CENTER) >= 3);
       G.islands.push(freshIsland(G, pick(G, spots), n % 3));
     }
-    for (let n = 0; n < ORDERS; n++) G.orders.push(newOrder(G));
+    for (let n = 0; n < table.orders; n++) G.orders.push(newOrder(G));
     G.tavern = [];
-    for (let n = 0; n < 3; n++) G.tavern.push(newSailor(G));
+    for (let n = 0; n < table.tavern; n++) G.tavern.push(newSailor(G));
     G.wind = drawWind(G);
     log(G, 'Die Splitterwelt erwacht. Runde 1 beginnt.');
     G.players.forEach((P, i) => {
@@ -341,7 +371,7 @@
 
   /* Ernten, Entern und Luftkämpfe machen Lärm: mit der Wahrscheinlichkeit p lockt das eine Bestie an */
   function lure(G, pi, p) {
-    if (G.beasts.filter((b) => !b.boss).length >= MAX_BEASTS || rnd(G) >= p) return;
+    if (G.beasts.filter((b) => !b.boss).length >= tableOf(G).beasts || rnd(G) >= p) return;
     const b = spawnBeast(G, false, G.players[pi]);
     if (b) log(G, `🐙 Der Lärm lockt eine Bestie an: ${b.name}, Stärke ${b.power}. ${BEASTS[b.kind].calm ? `Sie verschwindet in ${b.fuse} Runden.` : `Sie greift in ${b.fuse} Runden an.`}`);
     return b;
@@ -356,7 +386,7 @@
 
   /* Der Wyrm nimmt sich reihum die öffentlichen Gebäude und die Viertel vor (null = öffentlich) */
   function wyrmAim(G, last) {
-    const order = [null, 0, 1];
+    const order = [null, ...G.players.keys()];
     let n = last === undefined ? 0 : (order.indexOf(last) + 1) % order.length;
     if (order[n] === null && !EXPOSED.some((id) => G.built[id])) n++;
     return order[n];
@@ -406,7 +436,6 @@
   const COUNT = { haus: 'houses', labor: 'labs', werk: 'works' };
   const CIVIC = ['handel', 'taverne', 'rat', 'denkmal'];
   const EXPOSED = CIVIC.filter((id) => id !== 'rat');       // der Regierungssitz sitzt im Turm, Einschläge erreichen ihn nicht
-  const SIDES = [0, 0, null, 1, 1, null];                   // welche Turmseite wem gehört (null: öffentliche Gebäude)
   const intact = (P, kind) => P[COUNT[kind]] - P.broken[kind];
   const works = (G, id) => !!G.built[id] && !G.broken[id];
   const forceOf = (G, isl) => (G.round < 4 || isl.resist <= 2 ? 1 : isl.resist === 3 ? 2 : 3);
@@ -419,7 +448,7 @@
 
   /* Wie viel Wucht nach Geschütz und Schild übrig bleibt */
   function defend(G, owner, force) {
-    const crew = owner === null ? [G.players[G.start], G.players[1 - G.start]] : [G.players[owner]];
+    const crew = owner === null ? inOrder(G).map((i) => G.players[i]) : [G.players[owner]];
     for (const P of crew) {
       const n = Math.min(force, gunLeft(G, P));
       if (!n) continue;
@@ -670,7 +699,7 @@
       return;
     }
     if (isCity(dest)) {                                 // Einschlag: die Insel zerbricht an der Stadt
-      const owner = SIDES[DIRS.findIndex((d) => d[0] === dest.q && d[1] === dest.r)];
+      const owner = tableOf(G).sides[DIRS.findIndex((d) => d[0] === dest.q && d[1] === dest.r)];
       const force = forceOf(G, isl);
       hit(G, isl, dest, ['i' + isl.id, 'city']);
       G.hits[G.hits.length - 1].city = { id: isl.id, force, owner };
@@ -916,7 +945,7 @@
   const canReroll = (P) => P.tracks.forschung >= 3 && !P.rerolled;
 
   /* Letzte Fahrt: einmal je Partie, nur im Finale und nur mit deutlichem Rückstand */
-  const canRide = (G, pi) => inFinale(G) && !G.players[pi].rode && G.players[1 - pi].fame - G.players[pi].fame >= RIDE_GAP;
+  const canRide = (G, pi) => inFinale(G) && !G.players[pi].rode && Math.max(...rivals(G, pi).map((i) => G.players[i].fame)) - G.players[pi].fame >= RIDE_GAP;
   function finishRide(G, pi, roll, need) {
     const P = G.players[pi], won = roll >= need;
     G.pending = null;
@@ -1020,12 +1049,17 @@
 
   const trackGold = (P) => (P.staff.includes('politiker') ? 1 : 2);
 
-  /* Wie sich die Endwertung durch eine weitere Stufe ändert: für mich (own) und für die Gegenseite (rival) */
+  const TRIO_TEXT = 'Rang 6, 3, 0; zwei vorn je 4; zwei hinter einem je 1; alle gleich je 3';
+  /* Endwertung eines Bereichs, wenn die Stufen so stünden */
+  const contestIn = (levels, i) => contest(levels[i], levels.filter((_, k) => k !== i));
+  /* Wie sich die Endwertung durch eine weitere Stufe ändert: für mich (own) und je Gegner (others: [Platz, Punkte]) */
   function trackSwing(G, pi, id) {
-    const mine = G.players[pi].tracks[id], theirs = G.players[1 - pi].tracks[id];
-    return { own: contest(mine + 1, theirs) - contest(mine, theirs), rival: contest(theirs, mine + 1) - contest(theirs, mine) };
+    const now = G.players.map((P) => P.tracks[id]), then = now.map((n, i) => (i === pi ? n + 1 : n));
+    const change = (i) => contestIn(then, i) - contestIn(now, i);
+    return { own: change(pi), others: rivals(G, pi).map((i) => [i, change(i)]) };
   }
-  const swingText = ({ own, rival }, name) => [own ? `+${own} Punkte für dich` : '', rival ? `−${-rival} für ${name}` : ''].filter(Boolean).join(', ') || 'Punkte unverändert';
+  const swingText = (G, { own, others }) => [own ? `+${own} ${own === 1 ? 'Punkt' : 'Punkte'} für dich` : '', ...others.filter(([, n]) => n).map(([i, n]) => `${n > 0 ? '+' : '−'}${Math.abs(n)} für ${heroOf(G.players[i]).name}`)]
+    .filter(Boolean).join(', ') || 'Punkte unverändert';
 
   const hireFee = (value, P, s) => Math.max(2, 6 - value) + TIERS[s?.tier || 0].fee;
   const sailorRoom = (P) => 2 + Math.floor(intact(P, 'haus') / 2) + (P.tracks.militaer >= MAX_LEVEL ? 1 : 0);
@@ -1092,8 +1126,9 @@
     }
     for (const [id, b] of Object.entries(PUBLIC)) {
       if (G.built[id]) continue;
-      add('public:' + id, `${b.name} errichten`, `Stadtlager: ${b.wood} Holz, ${b.stone} Stein`,
-        `${b.fame} Ruf je Bauherr und Fähnchen · ${b.text}`, [...(id === 'denkmal' ? monumentNeeds(G) : []), ...lack(G.warehouse, b, ' im Stadtlager')]);
+      const c = publicCost(G, id);
+      add('public:' + id, `${b.name} errichten`, `Stadtlager: ${c.wood} Holz, ${c.stone} Stein`,
+        `${b.fame} Ruf je Bauherr und Fähnchen · ${b.text}`, [...(id === 'denkmal' ? monumentNeeds(G) : []), ...lack(G.warehouse, c, ' im Stadtlager')]);
     }
     const blackMarket = inFinale(G) && !works(G, 'handel');
     add('cannon', 'Kanone kaufen', '3 Gold', `Kampfkraft +1${blackMarket ? ' · vom Schwarzmarkt' : ''}`,
@@ -1136,7 +1171,7 @@
     for (const [id, name] of Object.entries(TRACKS))
       for (const [pay, price, label] of pays) {
         const missing = [pay === 'siegel' ? '' : house('rat'), ...lack(P, price), P.tracks[id] < MAX_LEVEL ? '' : 'nicht möglich: höchste Stufe erreicht'];
-        const gain = P.tracks[id] < MAX_LEVEL ? ` · ${LEVEL_TEXT[id][P.tracks[id]]} · ${swingText(trackSwing(G, pi, id), heroOf(G.players[1 - pi]).name)}` : '';
+        const gain = P.tracks[id] < MAX_LEVEL ? ` · ${LEVEL_TEXT[id][P.tracks[id]]} · ${swingText(G, trackSwing(G, pi, id))}` : '';
         add(`track:${id}:${pay}`, `Einfluss: ${name} mit ${label}`, label,
           `Stufe ${P.tracks[id]} → ${Math.min(MAX_LEVEL, P.tracks[id] + 1)}${gain}`,
           missing);
@@ -1180,8 +1215,8 @@
       log(G, `📦 ${P.name} liefert: ${o.name}. ${o.wood} Holz, ${o.stone} Stein ins Stadtlager, +${o.fame} Ruf, +${o.gold} Gold, 1 Fähnchen.`);
       G.orders[+arg] = newOrder(G);
     } else if (kind === 'public') {
-      const b = PUBLIC[arg];
-      G.warehouse.wood -= b.wood; G.warehouse.stone -= b.stone; G.built[arg] = pi + 1;
+      const b = PUBLIC[arg], c = publicCost(G, arg);
+      G.warehouse.wood -= c.wood; G.warehouse.stone -= c.stone; G.built[arg] = pi + 1;
       newRequest(G, arg);
       const paid = [];
       G.players.forEach((X, i) => {
@@ -1190,7 +1225,7 @@
         if (shares) paid.push(`${X.name} +${b.fame * shares} Ruf${b.gold ? `, +${b.gold * shares} Gold` : ''}`);
       });
       G.flags = G.flags.map(() => 0);
-      log(G, `🏛️ ${P.name} errichtet: ${b.name}! Aus dem Stadtlager: ${b.wood} Holz, ${b.stone} Stein. Lohn: ${paid.join('; ')}.`);
+      log(G, `🏛️ ${P.name} errichtet: ${b.name}! Aus dem Stadtlager: ${c.wood} Holz, ${c.stone} Stein. Lohn: ${paid.join('; ')}.`);
       if (arg === 'denkmal' && !G.finale) {
         G.finale = G.round + 1;
         log(G, `⏳ Das Finale steht bevor: Nach dieser Runde folgen noch genau ${FINALE_ROUNDS} Runden.`);
@@ -1237,12 +1272,12 @@
 
   /* ---------- Zugfolge ---------- */
   function score(G, pi) {
-    const P = G.players[pi], R = G.players[1 - pi];
+    const P = G.players[pi], others = rivals(G, pi).map((i) => G.players[i]);
     const parts = { Ruf: P.fame, Wohnhäuser: 2 * intact(P, 'haus') };
     const how = { Ruf: 'gesammelter Ruf', Wohnhäuser: `${intact(P, 'haus')} heile Wohnhäuser × 2` };
     for (const [id, name] of Object.entries(TRACKS)) {
-      parts[name] = contest(P.tracks[id], R.tracks[id]);
-      how[name] = `Stufe ${P.tracks[id]} gegen ${R.tracks[id]}`;
+      parts[name] = contest(P.tracks[id], others.map((R) => R.tracks[id]));
+      how[name] = `Stufe ${P.tracks[id]} gegen ${listText(others.map((R) => R.tracks[id]))}`;
     }
     return { parts, how, total: Object.values(parts).reduce((a, b) => a + b, 0) };
   }
@@ -1298,12 +1333,12 @@
     beastsAct(G);
     // Die Welt wächst nach: kahle Ränder werden neu besiedelt
     const green = G.islands.filter((x) => !x.barren).length;
-    for (const isl of G.islands.filter((x) => x.barren && dist(x, CENTER) >= 4).slice(0, Math.max(0, 7 - green))) isl.barren = false;
-    while (G.islands.length < 14) {
+    for (const isl of G.islands.filter((x) => x.barren && dist(x, CENTER) >= 4).slice(0, Math.max(0, tableOf(G).green - green))) isl.barren = false;
+    while (G.islands.length < tableOf(G).least) {
       const spots = ALL.filter((p) => free(G, p) && dist(p, CENTER) === R);
       G.islands.push(freshIsland(G, pick(G, spots), int(G, 3)));
     }
-    if (G.round % 3 === 0 && G.beasts.filter((b) => !b.boss).length < MAX_BEASTS) spawnBeast(G, false);
+    if (G.round % 3 === 0 && G.beasts.filter((b) => !b.boss).length < tableOf(G).beasts) spawnBeast(G, false);
     if (G.round === 7) { spawnBeast(G, true); log(G, `🐉 Aus dem Abgrund steigt der Schlundwyrm! Drei Treffer bezwingen ihn, jeder schwächt ihn, sonst greift er alle ${WYRM_FUSE} Runden die Stadt an.`); }
     log(G, `— Runde ${G.round} —`);
     if (G.round === G.finale) log(G, `🔔 Das Finale beginnt: noch ${FINALE_ROUNDS} Runden. Der Hafen schützt nicht mehr, Siege über Ranghöhere zählen doppelt, Kanonen gibt es auch ohne Handelshaus.`);
@@ -1429,7 +1464,7 @@
 
   const api = { isHuman, monumentNeeds, baseValue, riskNeed, hull, stakes, outsider, RANK_GAP, MAX_HOLDS, SKILLS, skillText, boost, TIERS, sailorTotal, STAFF, ERRANDS, FINDS, REQUESTS, SPIKE, fightValue, hasRoom, sailorRoom, hireFee, trackGold, buildCost, prey, canRide, dieBonus, RIDE_FAME, RIDE_NEED, RIDE_DMG, R, HULL, MAX_ROUND, MAX_LEVEL, LEVEL_TEXT, BEASTS, VOUCHERS, voucherOptions, refreshOptions, reward, rewardText, guns, gainLevel, inFinale, lastRound, startSpots, place, spillRange, jettison, log, note, copy, DIRS, DIR_NAMES, LEVELS, HEROES, heroOf, faceOf, EVENTS, BUILDINGS, PUBLIC, TRACKS, ALL,
     dist, isCity, inPort, inBoard, newGame, act, odds, resolve, forecast, range, reachable, harvestable, boardable, boardValue, targets,
-    workersFor, cityOptions, cargoUsed, cargoFree, score, trackSwing, swingText, CONTEST, intact, works, threats, interceptable, RESCUE_FAME, repairable, shieldLeft, gunLeft, secondWind, again, SIDES };
+    workersFor, cityOptions, cargoUsed, cargoFree, score, trackSwing, swingText, CONTEST, intact, works, threats, interceptable, RESCUE_FAME, repairable, shieldLeft, gunLeft, secondWind, again, tableOf, rivals, listText, contestIn, publicCost, pubAt, TRIO_TEXT };
   root.Aether = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

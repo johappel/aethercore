@@ -7,6 +7,9 @@
   let me = 0;                                              // der Platz, für den Pixel spricht
   const seat = (n) => { me = n; };
 
+  /* Gegner mit Fähnchen am Stadtlager */
+  const flagged = (G) => A.rivals(G, me).filter((i) => G.flags[i]);
+
   function place(G, P) {
     const height = ['tief über dem Abgrund', 'auf mittlerer Höhe', 'hoch oben im Äther'][P.level];
     if (A.inPort(P)) return `Wir liegen im Hafen der Turmstadt, ${height}. Es riecht nach Teer und frischem Brot.`;
@@ -17,7 +20,7 @@
       near.push(`${what} ${where}`);
     }
     for (const b of G.beasts.filter((b) => A.dist(b, P) === 1)) near.push(`${b.boss ? 'der' : 'eine'} ${b.name} (!)`);
-    if (A.dist(P, G.players[1 - me]) === 1) near.push(`das Schiff von ${G.players[1 - me].name}`);
+    for (const i of A.rivals(G, me)) if (A.dist(P, G.players[i]) === 1) near.push(`das Schiff von ${G.players[i].name}`);
     return `Wir schweben ${height}. ` + (near.length ? `Neben uns: ${near.join(', ')}.` : 'Ringsum nur Wind und violettes Leuchten.');
   }
 
@@ -33,11 +36,11 @@
   function warning(G) {
     const next = A.forecast(G), P = G.players[me];
     if (next.players[me].damage > P.damage) return '⚠️ Achtung: Bleiben wir hier, rammt uns beim nächsten Wind eine Insel!';
-    const hit = next.hits.find((h) => h.city && h.city.owner !== 1 - me);
+    const hit = next.hits.find((h) => h.city && [null, me].includes(h.city.owner));
     if (hit) return `⚠️ Beim nächsten Wind trifft eine Insel (Wucht ${hit.city.force}) ${hit.city.owner === me ? 'unser Viertel' : 'die öffentlichen Gebäude'}. Fangen wir sie ab?`;
     const hunter = G.beasts.find((b) => !b.boss && !A.BEASTS[b.kind]?.calm && b.fuse <= 1 && A.prey(next, b) === me);
     if (hunter) return `⚠️ ${hunter.name} greift am Ende der Runde unser Schiff an! Besiegen oder in den Hafen.`;
-    const wyrm = G.beasts.find((b) => b.boss && b.fuse <= 1 && b.aim !== 1 - me);
+    const wyrm = G.beasts.find((b) => b.boss && b.fuse <= 1 && [null, me].includes(b.aim));
     if (wyrm) return `⚠️ Der Schlundwyrm greift am Ende der Runde ${wyrm.aim === me ? 'unser Viertel' : 'die öffentlichen Gebäude'} an!`;
     if (P.damage >= 3) return '⚠️ Der Rumpf ächzt. Ab in den Hafen und reparieren, das kostet Material.';
     if (!A.cargoFree(P)) return 'Der Frachtraum ist voll. Entladen können wir nur im Hafen.';
@@ -123,14 +126,14 @@
     const list = city.length ? A.cityOptions(G, me, Math.max(...city.map((w) => w.city))).filter((o) => o.ok) : [];
     if (ether.length && A.canRide(G, me)) out.push(`🐉 Letzte Fahrt: +${A.RIDE_FAME} Ruf oder Fracht weg und ${A.RIDE_DMG} Schaden`);
     const saver = ether.map(({ i }) => A.interceptable(G, me, i)[0]).find(Boolean);
-    if (saver) out.push(`🛡️ Insel abfangen (Wucht ${saver.force}): schützt ${saver.owner === me ? 'dein Viertel' : saver.owner === 1 - me ? 'das gegnerische Viertel' : 'die Stadtgebäude'}, +${A.RESCUE_FAME} Ruf, 1 Fähnchen`);
+    if (saver) out.push(`🛡️ Insel abfangen (Wucht ${saver.force}): schützt ${saver.owner === me ? 'dein Viertel' : saver.owner === null ? 'die Stadtgebäude' : `das Viertel von ${G.players[saver.owner].name}`}, +${A.RESCUE_FAME} Ruf, 1 Fähnchen`);
     const fix = list.find((o) => o.id.startsWith('repair:'));
     if (fix) out.push(`🛠️ ${fix.label}: ${fix.detail}`);
     const pub = list.find((o) => o.id.startsWith('public:'));
     if (pub) {
       const b = A.PUBLIC[pub.id.split(':')[1]];
       out.push(`🏛️ ${b.name} errichten: +${b.fame * Math.min(1 + G.flags[me], 3)} Ruf für dich` +
-        (G.flags[1 - me] ? `, aber auch ${G.players[1 - me].name} kassiert` : ''));
+        (flagged(G).length ? `, aber auch ${A.listText(flagged(G).map((i) => G.players[i].name))} ${flagged(G).length > 1 ? 'kassieren' : 'kassiert'}` : ''));
     }
     const order = list.filter((o) => o.id.startsWith('order:')).map((o) => G.orders[+o.id.split(':')[1]]).sort((a, b) => b.fame - a.fame)[0];
     if (order) out.push(`📦 „${order.name}“ liefern: +${order.fame} Ruf, ${order.gold} Gold, 1 Fähnchen. Sicher.`);
@@ -157,14 +160,14 @@
 
   /* Lagebericht zum Rundenbeginn: worum es geht, wie viel Zeit bleibt, was offensteht, was droht */
   function report(G) {
-    const P = G.players[me], R = G.players[1 - me];
+    const P = G.players[me], others = A.rivals(G, me).map((i) => G.players[i]);
     const missing = Object.entries(A.PUBLIC).filter(([id]) => !G.built[id]).map(([, b]) => b.name);
-    const mine = A.score(G, me).total, theirs = A.score(G, 1 - me).total;
+    const mine = A.score(G, me).total, theirs = A.rivals(G, me).map((i) => `${G.players[i].name} ${A.score(G, i).total}`);
     const goal = [
       missing.length ? `Der Stadt fehlen noch: ${missing.join(', ')}.` : 'Das Denkmal steht, die Stadt ist wieder ganz.',
       G.finale ? `Die Partie endet nach Runde ${A.lastRound(G)}.` : `Steht das Denkmal, folgen noch genau 3 Runden. Spätestens nach Runde ${A.MAX_ROUND} ist Schluss.`,
       ...(A.monumentNeeds(G).length ? [`Das Denkmal lässt sich erst errichten, wenn auch ${A.monumentNeeds(G).join(', ')} ${A.monumentNeeds(G).length > 1 ? 'stehen' : 'steht'}.`] : []),
-      `Gewonnen hat, wer am Ende die meisten Punkte hat. Stand jetzt: du ${mine}, ${R.name} ${theirs}.`,
+      `Gewonnen hat, wer am Ende die meisten Punkte hat. Stand jetzt: du ${mine}, ${theirs.join(', ')}.`,
     ];
     const left = A.lastRound(G) - G.round;
     const time = `Runde ${G.round} von ${A.lastRound(G)}, ${left ? `danach noch ${left}` : 'es ist die letzte'}.` +
@@ -174,8 +177,8 @@
     const w = warning(G);
     if (w) watch.push(w);
     if (G.round === 6) watch.push('Nächste Runde steigt der Schlundwyrm auf. Halte Abstand oder rüste dich.');
-    if (G.flags[1 - me] && missing.length) watch.push(`${R.name} hat ${G.flags[1 - me]} Fähnchen am Stadtlager und kassiert beim nächsten öffentlichen Bau mit.`);
-    if (R.cannons > P.cannons) watch.push(`${R.name} hat mehr Kanonen als du.`);
+    if (missing.length) for (const i of flagged(G)) watch.push(`${G.players[i].name} hat ${G.flags[i]} Fähnchen am Stadtlager und kassiert beim nächsten öffentlichen Bau mit.`);
+    for (const R of others) if (R.cannons > P.cannons) watch.push(`${R.name} hat mehr Kanonen als du.`);
     if (!watch.length) watch.push('Nichts Dringendes. Gute Zeit, um vorzubauen.');
     return { goal, time, options: options(G), watch: watch.slice(0, 3) };
   }

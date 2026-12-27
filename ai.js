@@ -17,13 +17,16 @@
 
   /* Was eine weitere Stufe bringt: Vorsprung in der Endwertung und die sofortige Wirkung */
   function levelValue(G, pi, id) {
-    const { own, rival } = A.trackSwing(G, pi, id);
+    const { own, others } = A.trackSwing(G, pi, id);
     if (G.players[pi].tracks[id] >= A.MAX_LEVEL) return 0;
-    return (own - rival) * 2 + nextEffect(G, pi, id);
+    const theirs = others.reduce((s, [, n]) => s + n, 0) / others.length;
+    return (own - theirs) * 2 + nextEffect(G, pi, id);
   }
 
   /* Jeder Anführer spielt seine Stärke aus: Brida setzt auf Einfluss, Rox entert lieber */
   const FOCUS = 12;
+  /* Wie gern geentert wird. Zu dritt lohnt es sich für alle; mit den Werten aus dem Duell gewann Rox dort 43 % */
+  const ZEAL = { 2: { rox: FOCUS, rest: 0 }, 3: { rox: 8, rest: 4 } };
   function cityValue(G, pi, o) {
     const v = baseValue(G, pi, o), kind = o.id.split(':')[0];
     const influence = kind === 'track' || kind === 'request' || o.id === 'public:rat';
@@ -99,17 +102,26 @@
     return v;
   }
 
+  /* Zu dritt entscheidet bei gleich guten Zielen das Los statt der Feldreihenfolge, die sonst einen Startplatz bevorzugt.
+     Aus dem Spielstand gerechnet, ohne den Zufall des Spiels zu verbrauchen. */
+  function lot(G, a) {
+    if (G.players.length < 3 || a.q === undefined) return 0;
+    let h = Math.imul(G.seed ^ a.q * 7919 ^ a.r * 104729 ^ (a.level ?? 0) * 1299709, 0x45d9f3b);
+    h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d);
+    return ((h ^ (h >>> 13)) >>> 0) / 4294967296 / 100;
+  }
+
   function choose(G) {
     const pi = G.current, P = G.players[pi];
     let best = { type: G.done.ether || G.done.city ? 'end' : 'pass' }, bestV = 0;
-    const offer = (v, a) => { if (v > bestV) { bestV = v; best = a; } };
+    const offer = (v, a) => { if (v > 0) v += lot(G, a); if (v > bestV) { bestV = v; best = a; } };
 
     for (const o of A.voucherOptions(G, pi)) if (o.ok) offer(cityValue(G, pi, o) && cityValue(G, pi, o) + 20, { type: 'voucher', id: o.id });
     for (const w of A.workersFor(G, pi, 'city')) {
       const value = P.workers[w].city;
       for (const o of A.cityOptions(G, pi, value, P.workers[w].kind)) if (o.ok) offer(cityValue(G, pi, o), { type: 'city', worker: w, id: o.id });
     }
-    const ether = A.workersFor(G, pi, 'ether');
+    const ether = A.workersFor(G, pi, 'ether'), zeal = ZEAL[G.players.length];
     // Abfangen lohnt, wenn der Einschlag mich oder alle träfe
     for (const w of ether) for (const t of A.interceptable(G, pi, w)) {
       if (t.owner !== null && t.owner !== pi) {          // fremdes Viertel: nur für den Ruf
@@ -133,7 +145,7 @@
         } else if (edge >= (target ? 0.5 : 0)) offer(prize + edge, { type: 'fight', worker: w, q: t.q, r: t.r });
       }
       if (A.cargoFree(P)) for (const i of A.harvestable(G, pi)) offer(25 + value + (P.workers[w].skill ? 1 : 0), { type: 'harvest', worker: w, q: i.q, r: i.r });
-      if (P.plots < 3) for (const i of A.boardable(G, pi, w)) offer(21 - value * 0.5 + (P.hero === 'rox' ? FOCUS : 0), { type: 'board', worker: w, q: i.q, r: i.r });
+      if (P.plots < 3) for (const i of A.boardable(G, pi, w)) offer(21 - value * 0.5 + (P.hero === 'rox' ? zeal.rox : zeal.rest), { type: 'board', worker: w, q: i.q, r: i.r });
       if (A.canRide(G, pi)) offer(45 - value, { type: 'ride', worker: w });   // wer zurückliegt, hat wenig zu verlieren
       const strength = A.fightValue(P.workers[w]);
       const here = spotValue(G, pi, P, value, strength, A.boardValue(P.workers[w]));

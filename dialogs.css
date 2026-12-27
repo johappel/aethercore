@@ -21,6 +21,7 @@ dialog > .x { position: absolute; top: var(--s3); right: var(--s3); }
 .lobby .table { margin: var(--s2) 0; }
 
 /* Trennzeile zwischen zwei Wegen */
+.sizes .pill { min-width: 110px; justify-content: center; }
 .or { display: flex; align-items: center; gap: var(--s3); margin: var(--s4) 0 var(--s2); color: var(--dim); font-size: var(--fs-s); }
 .or::before, .or::after { content: ''; flex: 1; height: 1px; background: var(--line); }
 

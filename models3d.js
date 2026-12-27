@@ -72,7 +72,7 @@ const glow = mat('#ffd98a', { emissive: '#b97a1c' });
 const hole = mat('#120c08', { roughness: 1 });
 const tan = tex('#a97f55', (g) => speckle(g, 900), 3, 2, { metalness: 0.2 });
 const deckWood = tex('#9a6b3f', planks, 0.45, 0.45, { roughness: 0.7, side: T.DoubleSide });
-const LIVERY = ['#a8262a', '#6d2f9e'].map((c) => ({
+const LIVERY = ['#a8262a', '#6d2f9e', '#3f7d34'].map((c) => ({
   cloth: tex(c, (g) => speckle(g, 900), 3, 2, { metalness: 0.15 }),
   wood: tex(c, planks, 0.5, 1, { side: T.DoubleSide }),
 }));
@@ -414,28 +414,30 @@ function square(top) {
 }
 function cityTile(G, p) {
   const slot = A.DIRS.findIndex((d) => d[0] === p.q && d[1] === p.r);
-  const pub = { [-1]: 'rat', 0: 'handel', 2: 'taverne', 5: 'denkmal' }[slot];
-  const key = `city|${slot}|${pub ? !!G.built[pub] : ''}`;
+  const pub = A.pubAt(G, slot);
+  const key = `city|${G.players.length}|${slot}|${pub ? !!G.built[pub] : ''}`;
   return [key, () => build(() => {
     cyl(0.98, 0.55, 1.25, mat('#6f5a44', { flatShading: true }), 0, -0.3, 0, into, 6);
     cyl(0.95, 0.97, 0.08, mat('#8d8272', { flatShading: true }), 0, 0.33, 0, into, 6);
     torus(0.98, 0.035, brass, 0, 0.33, 0, into, 6).rotation.set(Math.PI / 2, 0, Math.PI / 6);
     const top = 0.36;
     if (slot < 0) tower(top, !!G.built.rat);
-    if (slot === 3) square(top);
+    if (slot === 3 && !pub) square(top);                 // Duell: hier stand früher der Regierungssitz
     if (pub && G.built[pub]) publicBuilding(pub, p, top);
                                              // Spielerviertel: die Bauten stehen auf den Plattformen (docks)
   })];
 }
 
 /* Angedockte Bruchstücke eines Spielers: je Bau oder freiem Bauplatz eine Plattform in den Buchten am Stadtrand.
-   Je drei Buchten pro Spieler, deine vorn (sonst verdeckt sie der Turm); was nicht passt, kommt in eine zweite, tiefere Reihe. */
-function docks(P, k) {
+   Im Duell je drei Buchten pro Spieler; was nicht passt, kommt in eine zweite, tiefere Reihe.
+   Zu dritt hat jeder ein Drittel vor seinem Viertel: zwei Buchten, dahinter Reihen zu vier. Der Weg zum Steg bleibt frei. */
+const DOCKS = [[-30, 30], [-15, 15, -45, 45], [-15, 15, -45, 45]].flatMap((list, row) => list.map((deg) => [row, deg * Math.PI / 180]));
+function docks(P, k, trio) {
   const items = [...Array(P.houses).fill('haus'), ...Array(P.works).fill('werk'), ...Array(P.labs).fill('labor'), ...Array(P.plots).fill('frei')];
-  const q = A.DIRS[k ? 1 : 4], home = Math.atan2(world({ q: q[0], r: q[1] }).x, world({ q: q[0], r: q[1] }).z);
-  const own = mat(k ? '#7c3aa8' : '#b5862f'), rock = mat('#6b4f3a', { flatShading: true });
+  const q = A.DIRS[trio ? trio[k] : k ? 1 : 4], home = Math.atan2(world({ q: q[0], r: q[1] }).x, world({ q: q[0], r: q[1] }).z);
+  const own = mat(['#b5862f', '#7c3aa8', '#4f9a3a'][k]), rock = mat('#6b4f3a', { flatShading: true });
   return build(() => items.slice(0, 9).forEach((kind, n) => {
-    const row = Math.floor(n / 3), a = home + [-1, 1, 3][n % 3] * Math.PI / 6, r = 2.3 + row * 0.62;
+    const row = trio ? DOCKS[n][0] : Math.floor(n / 3), a = home + (trio ? DOCKS[n][1] : [-1, 1, 3][n % 3] * Math.PI / 6), r = 2.3 + row * 0.62;
     const g = new T.Group(); g.position.set(Math.sin(a) * r, 0.12 - row * 0.28, Math.cos(a) * r); g.rotation.y = a; into.add(g);
     cyl(0.42, 0.14, 0.5, rock, 0, -0.29, 0, g, 6);
     cyl(0.45, 0.42, 0.08, mat('#8d8272', { flatShading: true }), 0, 0, 0, g, 6);
@@ -532,7 +534,7 @@ function place(n, p, y, alpha) {
 
 let width = 0, height = 0;
 /* G: Spielstand, cam: wie in view3d, alphaOf(o): Deckkraft, ghost: Feld des Geisterschiffs oder null */
-function render(G, cam, w, h, alphaOf, ghost, folk) {
+function render(G, cam, w, h, alphaOf, ghost, folk, me = 0) {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   if (w !== width || h !== height) { width = w; height = h; renderer.setPixelRatio(dpr); renderer.setSize(w, h, false); }
   const focal = Math.min(w, h * 1.45) * 1.18;
@@ -546,20 +548,20 @@ function render(G, cam, w, h, alphaOf, ghost, folk) {
   A.ALL.filter(A.isCity).forEach((p) => {
     const [key, make] = cityTile(G, p);
     place(node(`c${p.q},${p.r}`, key, make), p, 0, 1);
-    const pub = { [-1]: 'rat', 0: 'handel', 2: 'taverne', 5: 'denkmal' }[A.DIRS.findIndex((d) => d[0] === p.q && d[1] === p.r)];
-    if (pub && !G.built[pub]) place(node('g' + pub, 'ghost-' + pub, () => build(() => publicBuilding(pub, p, 0.36))), p, 0, 0.42);
+    const pub = A.pubAt(G, A.DIRS.findIndex((d) => d[0] === p.q && d[1] === p.r));
+    if (pub && !G.built[pub]) place(node('g' + pub, `ghost-${pub}-${p.q},${p.r}`, () => build(() => publicBuilding(pub, p, 0.36))), p, 0, 0.42);
   });
-  G.players.forEach((s, k) => { node('d' + k, `docks|${[s.houses, s.works, s.labs, s.plots].join()}`, () => docks(s, k)).position.y = -(s.rise || 0); });
+  G.players.forEach((s, k) => { node('d' + k, `docks|${G.players.length}|${[s.houses, s.works, s.labs, s.plots].join()}`, () => docks(s, k, G.players.length > 2 && A.tableOf(G).homes)).position.y = -(s.rise || 0); });
   A.DIRS.forEach((d, k) => { const n = node('p' + k, 'pier', () => pier(d)); fade(n, 1); });
   G.islands.forEach((i) => place(node('i' + i.id, `${i.type}|${i.barren}|${i.level}`, () => island(i)), i, high(i), alphaOf(i)));
   G.players.forEach((s, k) => {
     const n = node('s' + k, 'ship', () => ship(k));
-    n.scale.setScalar(SHIP); n.rotation.y = k ? Math.PI : 0;
+    n.scale.setScalar(SHIP); n.rotation.y = k * 2 * Math.PI / G.players.length;
     place(n, s, high(s) - 0.25, alphaOf(s));
     if (s.towed.length) { const at = s.towAt || s; place(node('t' + k, `tow|${s.towed.length}`, () => tow(s.towed.length)), at, high(at) - 0.25, alphaOf(s)); }
   });
   if (ghost) {
-    const n = node('ghost', 'ship', () => ship(0));
+    const n = node('ghost', 'ship' + me, () => ship(me));
     n.scale.setScalar(SHIP);
     place(n, ghost, HEIGHT[ghost.level] - 0.25, 0.45);
   }

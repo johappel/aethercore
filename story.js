@@ -117,8 +117,9 @@
     return q;
   }
 
-  function gossip(G, rival = 1) {
-    const R = G.players[rival];
+  /* rivals: Plätze der Gegner */
+  const gossip = (G, rivals) => rivals.map((i) => about(G.players[i])).join(' ');
+  function about(R) {
     return `${R.name} hat ${R.fame} Ruf, ${R.gold} Gold und im Lager ${R.stock.wood} Holz und ${R.stock.stone} Stein. ` +
       (R.cannons ? `An Bord: ${R.cannons} Kanone(n). Pass auf.` : 'Noch keine Kanonen an Bord.');
   }

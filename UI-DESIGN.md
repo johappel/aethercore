@@ -93,6 +93,12 @@ Immer dieselbe Reihenfolge: **Titel → Text → Inhalt → Fuß**.
 - Der Raum sagt immer: was zu tun ist (drei Schritte), wer schon da ist und dass man nicht warten muss.
 - Hauptaktion ist Teilen, wo das Gerät es kann, sonst Kopieren. Ein Knopf zeigt nie eine Adresse, nur kurz den Erfolg oder was von Hand zu tun ist.
 
+## 6c. Zu dritt
+- Aufzählungen beginnen immer mit „Du“, danach die Gegner in Zugreihenfolge. Jede Person hat eine eigene Spalte oder Tafel.
+- Zwei Gegnertafeln stehen untereinander (`#hud.trio`), unter 800 px Höhe je eine Zeile. Auf dem Handy zeigt die Kopfzeile nur die eigenen Punkte, Antippen zeigt alle.
+- Wer wartet, liest, auf wen. Fremde Züge haben den Knopf „Überspringen“.
+- Texte nennen den Namen, nie „der andere“ oder „beide“, wenn es drei sein können.
+
 ## 7. Zeichen
 - **Gemalt** (`icons.js`): Dinge der Spielwelt, also Rohstoffe, Gebäude, Arbeiter, Bestien, Funde.
 - **Linie** (`.glyph`, 24er-Raster, Strich 1,7, `currentColor`): Bedienung, also Menü, Ansicht, Schließen, Teilen, Kopieren, Speichern, Ton, Rückgängig, Schloss.

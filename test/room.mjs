@@ -56,4 +56,18 @@ assert(filled.all.room.started);
 assert.strictEqual((await solo.join(pick('kaelen'))).status, 409);
 assert.deepStrictEqual(await solo.message(0, { t: 'ai', seat: 1, on: false }), {}, 'von Anfang an KI bleibt KI');
 
+// Zu dritt: erst mit dem letzten Platz geht es los, die KI kann jeden freien Platz füllen
+const trio = new RoomLogic(memory(), () => 'trio' + count++);
+assert.strictEqual((await trio.create({ ...pick('rox'), size: 3 })).body.size, 3);
+assert.strictEqual((await trio.join(pick('gideon'))).body.started, false);
+assert.strictEqual((await trio.message(0, { t: 'state', n: 1, G: G(), turn: [0] })).reply.t, 'stale', 'ein Platz ist noch frei');
+assert.deepStrictEqual(await trio.message(1, { t: 'ai', seat: 2, on: true, ...pick('kaelen') }), {}, 'nur der Einlader');
+assert.deepStrictEqual(await trio.message(0, { t: 'ai', seat: 2, on: true, ...pick('gideon') }), {}, 'kein Champion doppelt');
+assert.strictEqual((await trio.message(0, { t: 'ai', seat: 2, on: true, ...pick('kaelen') })).all.room.started, true);
+assert.strictEqual((await trio.join(pick('brida'))).status, 409, 'voll');
+assert.strictEqual((await trio.message(1, { t: 'state', n: 1, G: G(), turn: [0, 1, 2], actor: 2 })).others.turn.length, 2, 'die KI schreibt nicht selbst');
+assert.strictEqual((await trio.message(0, { t: 'state', n: 2, G: G(), turn: [1], actor: 1 })).reply.t, 'ok', 'KI-Züge darf jeder Mensch schicken');
+assert.deepStrictEqual((await trio.message(0, { t: 'ai', seat: 1, on: true })).all.turn, [0]);
+assert.strictEqual((await new RoomLogic(memory()).create({ ...pick('rox'), size: 9 })).body.size, 2, 'nur 2 oder 3 Plätze');
+
 console.log('Spielraum ok');

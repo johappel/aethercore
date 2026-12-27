@@ -114,7 +114,7 @@ for (const [pay, gold, lore] of [['gold', 3, 2], ['lore', 5, 1]]) {
   assert.deepStrictEqual(points(), [6, 0]);
   other.tracks.wirtschaft = 1;
   assert.deepStrictEqual(points(), [3, 3]);
-  assert.deepStrictEqual(A.trackSwing(F, 0, 'wirtschaft'), { own: 3, rival: -3 });
+  assert.deepStrictEqual(A.trackSwing(F, 0, 'wirtschaft'), { own: 3, others: [[1, -3]] });
   me.tracks.wirtschaft = 2; me.houses = 1;
   const gold = [me.gold, other.gold], round = F.round;
   while (F.round === round && !F.over) assert(A.act(F, { type: 'pass' }));

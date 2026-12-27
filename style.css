@@ -27,6 +27,12 @@ header { position: relative; z-index: 3; display: flex; flex-wrap: wrap; align-i
 #side { display: flex; flex-direction: column; align-items: flex-end; gap: var(--s2); max-height: 100%; min-height: 0; }
 #rival { width: var(--side); flex: 0 0 auto; }
 #rival .line, #rival .depot, #rival .card > .dim { display: none; }
+#rival { display: flex; flex-direction: column; gap: var(--s2); }
+/* Zu dritt stehen zwei Gegner untereinander: Werte neben dem Namen, ohne Titel */
+.trio #rival .head .dim { display: none; }
+.trio #rival .face { width: 40px; height: 40px; }
+.trio #rival .card { padding: var(--s2) var(--s3); }
+.trio #rival .stats { margin: var(--s1) 0 0; }
 #town { width: var(--side); flex: 0 1 auto; min-height: 90px; overflow-y: auto; pointer-events: auto; }
 #book { position: absolute; top: 0; bottom: 0; right: calc(var(--side) + var(--s2)); z-index: 1; width: 290px; margin: 0; overflow-y: auto; }
 #book[data-page="quests"] > :is(h3, #log), #book[data-page="log"] > #people { display: none; }
@@ -108,6 +114,7 @@ header { position: relative; z-index: 3; display: flex; flex-wrap: wrap; align-i
   #me .line, #me .card > .dim, #rival, #town { display: none; }   /* die Stadttafel öffnet der Knopf „Ausbau“ */
   #pixel .card { max-height: 16vh; }
   #book { right: 0; max-width: 100%; }
+  .trio #score .others { display: none; }                 /* drei Zahlen passen nicht: antippen zeigt alle */
   #camera:not(.open) { display: none; }
   #camera.open { position: fixed; z-index: 3; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 220px; max-height: calc(100vh - 32px); }
   #camera > .x { align-self: flex-end; }
@@ -122,6 +129,15 @@ header { position: relative; z-index: 3; display: flex; flex-wrap: wrap; align-i
   #camera .levels { display: grid; grid-template-columns: 1fr 1fr; }
   #me .card, #rival .card, #town .card { padding: var(--s2); }
   .vouchers .choices { max-height: 22vh; }
+  /* Zwei Gegner: je eine Zeile, die Zeichen sprechen für sich */
+  .trio #rival .card { display: flex; align-items: center; gap: var(--s2); padding: var(--s1) var(--s2); }
+  .trio #rival .head { flex: 1; min-width: 0; gap: var(--s2); }
+  .trio #rival .head h3 { font-size: var(--fs-m); }
+  .trio #rival .face { width: 32px; height: 32px; }
+  .trio #rival .stats { display: flex; margin: 0; }
+  .trio #rival .stats small { display: none; }
+  .trio #rival .stat { padding: 0 2px; background: none; border: 0; column-gap: 2px; }
+  .trio #rival .stat :is(span, b) { font-size: var(--fs-s); }
   .pixel { font-size: var(--fs-s); }
   #pixel .card { padding: var(--s2) var(--s3); }
 }

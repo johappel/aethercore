@@ -6,7 +6,7 @@
   const sound = (name, delay) => window.AetherSound && window.AetherSound.play(name, delay);
   const HEIGHT = [0.35, 2.0, 3.65];                       // Flughöhe je Ebene
   const LEVEL_COLOR = ['#ff9f43', '#3fe0ff', '#ff7ad9'];  // Unten, Mitte, Oben
-  const PLAYER_COLOR = ['#e9b95b', '#c96bff'];
+  const PLAYER_COLOR = ['#e9b95b', '#c96bff', '#7fdc5f'];
 
   const PRESETS = {
     over: { yaw: 0, pitch: 0.72, dist: 27, x: 0, y: 0.8, z: 0 },
@@ -266,8 +266,8 @@
         }
         return;
       }
-      const pub = { 0: 'handel', 2: 'taverne', 5: 'denkmal' }[slot];
-      if (slot === 3) return;                                      // der alte Ratsplatz bleibt frei
+      const pub = A.pubAt(G, slot), owner = A.tableOf(G).homes.indexOf(slot);
+      if (!pub && owner < 0) return;                               // im Duell bleibt der alte Ratsplatz frei
       if (pub) {
         const built = !!G.built[pub];
         if (!built) {                                              // Name nur ohne Maus, sonst zeigt ihn das Mouseover
@@ -284,8 +284,8 @@
           box(c, top, top + 0.75, 0.62, 0.62, wall, { n: 4 });
           box(c, top + 0.75, top + 1.35, 0.75, 0, roof, { n: 4 });
         }
-      } else {                                                     // die beiden Spielerviertel
-        const i = slot === 1 ? 0 : 1, P = G.players[i];
+      } else {                                                     // die Spielerviertel
+        const i = owner, P = G.players[i];
         const list = [...Array(P.houses).fill('#f0e0c0'), ...Array(P.works).fill('#c77d3a'), ...Array(P.labs).fill('#7fd6c2')];
         const spots = [[-0.4, -0.3], [0.35, -0.3], [-0.45, 0.2], [0.4, 0.2], [0, 0.45], [0, -0.55], [0, 0]];
         list.slice(0, 7).forEach((col, k) => {
@@ -343,7 +343,7 @@
       const alphaOf = (o) => (o.level === undefined ? 1 : hidden ? 0 : close || (focus !== null && o.level !== focus) ? 0.16 : 1);
       const over = hover && marks.find((m) => m.q === hover.q && m.r === hover.r);
       if (models) models.render(G, cam, w, h, alphaOf, over && mode === 'fly' ? over : null,
-        (folk || []).map((f) => ({ ...f, ...folkAt(f.slot) })));
+        (folk || []).map((f) => ({ ...f, ...folkAt(f.slot) })), scene.me || 0);
 
       const things = [];                                     // mit Modellen bleibt hier nur die Schrift
       A.ALL.filter(A.isCity).forEach((p) => things.push({ p, y: 0.5, draw: (c) => city(G, c, p) }));
@@ -413,7 +413,7 @@
         dashed(project(world(P, HEIGHT[P.level])), project({ ...to, y: HEIGHT[over.level] }), '#ffffffcc', 2);
         poly(flat(to, HEIGHT[over.level] - 0.3, 0.95), '#9ff0ff22', '#ffffffaa', 1.5);
         ctx.globalAlpha = 0.5;
-        ship(P, 0, to, HEIGHT[over.level], true);
+        ship(P, scene.me || 0, to, HEIGHT[over.level], true);
         ctx.globalAlpha = 1;
       } else if (over) poly(flat(world(over), HEIGHT[over.level], 0.95), '#9ff0ff33', '#fff', 2.5);
       if (hover) {
