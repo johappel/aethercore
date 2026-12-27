@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Aethercore – Spielidee von Frithjof Happel</title>
 <link rel="stylesheet" href="tokens.css">
-<link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="dialogs.css">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+SC:wght@700&family=Alegreya:ital,wght@0,400;0,600;0,700;1,400&display=swap">
 <link rel="stylesheet" href="material.css">
+<link rel="stylesheet" href="dialogs.css">
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
 <main>
@@ -29,41 +29,45 @@
         </svg>
         <span class="title">Aethercore<small>Spielidee: Frithjof Happel</small></span>
       </h1>
-      <div id="round"></div>
-      <div id="wind"></div>
-      <button id="score" title="Punktestand: Du : Gegner. Anklicken für die Rechnung"></button>
-      <button id="viewbtn" aria-expanded="false" aria-controls="camera" title="Ansicht und Ebene wählen">🧭 <span class="lbl">Ansicht</span></button>
-      <button id="costs" title="Was kostet welche Stadtaktion?">📋 <span class="lbl">Kosten</span></button>
-      <button id="townbtn" title="Stadtausbau: Stadtlager, Baukosten und Lieferungen">🏛️ <span class="lbl">Ausbau</span></button>
-      <button id="errands" aria-expanded="false" aria-controls="book" title="Menschen der Stadt und ihre Anliegen">📜 <span class="lbl">Aufträge</span></button>
-      <button id="logbook" aria-expanded="false" aria-controls="book" title="Was bisher geschehen ist">📖 <span class="lbl">Logbuch</span></button>
-      <button id="report" title="Lagebericht">🗺️ <span class="lbl">Lagebericht</span></button>
-      <button id="export" title="Spielstand und Verlauf ausgeben">💾 <span class="lbl">Export</span></button>
-      <button id="help" title="Regeln">❓ <span class="lbl">Regeln</span></button>
-      <button id="mute" title="Ton ein- oder ausschalten"></button>
-      <button id="restart" title="Neue Partie">🔄 <span class="lbl">Neu</span></button>
+      <div id="round" class="pill sign"></div>
+      <div id="wind" class="pill sign"></div>
+      <button id="score" class="pill" title="Punktestand: Du : Gegner. Anklicken für die Rechnung"></button>
+      <button id="viewbtn" class="pill" aria-expanded="false" aria-controls="camera" title="Ansicht und Ebene wählen">👁️ <span class="lbl">Ansicht</span></button>
+      <button id="errands" class="pill" aria-expanded="false" aria-controls="book" title="Menschen der Stadt und ihre Anliegen">📜 <span class="lbl">Aufträge</span></button>
+      <button id="costs" class="pill" title="Was kostet welche Stadtaktion?">🪙 <span class="lbl">Kosten</span></button>
+      <button id="townbtn" class="pill" title="Stadtausbau: Stadtlager, Baukosten und Lieferungen">🏛️ <span class="lbl">Ausbau</span></button>
+      <button id="report" class="pill" title="Lagebericht">🗺️ <span class="lbl">Lagebericht</span></button>
+      <button id="menubtn" class="pill" aria-expanded="false" aria-controls="menu" title="Regeln, Logbuch, Export, Ton, neue Partie">☰ <span class="lbl">Menü</span></button>
+      <div id="menu" class="card" hidden>
+        <button id="help">❓ Regeln</button>
+        <button id="logbook" aria-expanded="false" aria-controls="book" title="Was bisher geschehen ist">📓 Logbuch</button>
+        <button id="export" title="Spielstand und Verlauf ausgeben">💾 Export</button>
+        <button id="mute" title="Ton ein- oder ausschalten"></button>
+        <hr>
+        <button id="restart">🔄 Neue Partie</button>
+      </div>
     </header>
     <div id="middle">
-      <div id="camera">
+      <div id="camera" class="card">
         <button class="x" id="viewclose" aria-label="Schließen" title="Schließen (Esc)">✕</button>
         <div class="views" role="group" aria-label="Ansicht">
-          <button data-view="over"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12q10-11 20 0-10 11-20 0z"/><circle cx="12" cy="12" r="3.5"/></svg><small>Übersicht</small></button>
-          <button data-view="top"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><circle cx="12" cy="12" r="2.5"/></svg><small>Von oben</small></button>
-          <button data-view="city"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V9h3v2h2V5l3-3 3 3v6h2V9h3v12zM10 21v-5h4v5"/></svg><small>Stadt</small></button>
-          <button data-ship="1"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="8" rx="10" ry="6"/><path d="M8 14l1 4M16 14l-1 4M8 18h8l-2 4h-4z"/></svg><small>Mein Schiff</small></button>
+          <button data-view="over"><i data-glyph="over"></i><small>Übersicht</small></button>
+          <button data-view="top"><i data-glyph="top"></i><small>Von oben</small></button>
+          <button data-view="city"><i data-glyph="city"></i><small>Stadt</small></button>
+          <button data-ship="1"><i data-glyph="ship"></i><small>Mein Schiff</small></button>
         </div>
         <div class="levels" role="group" aria-label="Ebene">
-          <button data-f="" class="on"><i></i>Alle Ebenen</button>
-          <button data-f="2" style="--level:#ff7ad9"><i></i>Oben</button>
-          <button data-f="1" style="--level:#3fe0ff"><i></i>Mitte</button>
-          <button data-f="0" style="--level:#ff9f43"><i></i>Unten</button>
+          <button data-f="" class="on" aria-pressed="true"><i></i>Alle Ebenen</button>
+          <button data-f="2" aria-pressed="false" style="--level:var(--level-2)"><i></i>Oben</button>
+          <button data-f="1" aria-pressed="false" style="--level:var(--level-1)"><i></i>Mitte</button>
+          <button data-f="0" aria-pressed="false" style="--level:var(--level-0)"><i></i>Unten</button>
         </div>
-        <button id="ground" title="Gitter, Schatten und Lote am Boden ein- oder ausblenden"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l9 5-9 5-9-5zM3 14l9 5 9-5"/></svg>Bodengitter</button>
+        <button id="ground" title="Gitter, Schatten und Lote am Boden ein- oder ausblenden"><i data-glyph="ground"></i> Bodengitter</button>
       </div>
       <div id="side">
         <div id="rival"></div>
         <div id="town"></div>
-        <aside id="book" hidden><button id="bookclose" class="x" aria-label="Schließen" title="Schließen (Esc)">✕</button><div id="people"></div><h3>Logbuch</h3><div id="log"></div></aside>
+        <aside id="book" class="card" hidden><button id="bookclose" class="x" aria-label="Schließen" title="Schließen (Esc)">✕</button><div id="people"></div><h3>Logbuch</h3><div id="log"></div></aside>
       </div>
     </div>
     <div id="dock">

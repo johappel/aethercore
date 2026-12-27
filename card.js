@@ -159,7 +159,7 @@
   const stats = (P) => `<div class="stats">${stat('⭐', P.fame, 'Ruf', 'fame')}${stat('🪙', P.gold, 'Gold', 'gold')}${stat('📘', P.lore, 'Wissen', 'lore')}</div>`;
 
   /* Lagerbestand als große Kacheln */
-  const depot = (s, label = 'Im Lager', where = 'im Lager') => `<div class="depot">${label ? `<small>${label}</small>` : ''}${[['🌲', s.wood, 'Holz'], ['⛰️', s.stone, 'Stein']].map(([icon, n, name]) => `<div title="${n} ${name} ${where}"><span>${icon}</span><b>${n}</b><em>${name}</em></div>`).join('')}</div>`;
+  const depot = (s, label = 'Im Lager', where = 'im Lager') => `<div class="depot">${label ? `<h4>${label}</h4>` : ''}${[['🌲', s.wood, 'Holz'], ['⛰️', s.stone, 'Stein']].map(([icon, n, name]) => `<div class="stat" title="${n} ${name} ${where}"><span>${icon}</span><b>${n}</b><small>${name}</small></div>`).join('')}</div>`;
 
   /* Frachtraum: beschädigte Plätze fallen von hinten weg */
   function hold(P) {
@@ -302,7 +302,6 @@
         <section><div class="quarter">${group('🏘️ Viertel', houses)}</div>${group('👥 Personal', crew)}${group('📜 Einfluss', tracks)}</section>
       </div>
       <div class="explain" role="status" hidden></div>
-      <button class="x" data-close="1" aria-label="Schließen" title="Schließen (Esc)">✕</button>
     </div>`;
 
     const explain = (n) => {

@@ -1,93 +1,184 @@
-/* Jede Art von Dialog hat ihre eigene Form */
-.face.big { width: 150px; height: 150px; flex: 0 0 auto; }
+/* Dialoge: Titel, Text, Inhalt, Fuß. Drei Breiten, dazu zwei eigene Formen (Gespräch, Ereignis) */
+dialog { width: min(720px, 94vw); max-width: 94vw; max-height: 96vh; padding: var(--s5); color: var(--text); background: var(--metal); border: 1px solid var(--brass); border-radius: var(--r-m); box-shadow: var(--sh-dialog); }
+dialog::backdrop { background: var(--veil); }
+dialog.ask, dialog.lobby { width: min(480px, 94vw); }
+dialog.wide { width: min(1000px, 96vw); max-width: 96vw; }
+dialog h2 { margin: 0 var(--s5) var(--s2) 0; }
+dialog h4 { margin: var(--s4) 0 var(--s1); }
+dialog p { margin: var(--s2) 0; }
+dialog ul { margin: var(--s1) 0; padding-left: var(--s5); }
+dialog > .x { position: absolute; top: var(--s3); right: var(--s3); }
 
-/* Gespräch: Textbox unten, die Stadt bleibt sichtbar */
-dialog.talk { width: min(820px, 96vw); max-width: 96vw; max-height: 72vh; margin: auto auto 14px; padding: 16px 22px; background: #140f2cf5; border: 2px solid var(--who, var(--gold)); border-radius: 18px; box-shadow: 0 10px 40px #000c; animation: rise .25s both; }
-dialog.talk::backdrop { background: linear-gradient(#05030f00 35%, #05030fb0); }
-.talk .stage { display: flex; gap: 20px; align-items: flex-start; }
-.talk .words { flex: 1; min-width: 0; }
-.talk h2 { margin: 0; color: var(--who, var(--gold)); }
-.talk blockquote { margin: 8px 0; font: italic 18px/1.45 Georgia, serif; }
-.talk .quest { border-left: 3px solid var(--who, var(--gold)); padding: 2px 0 2px 12px; margin: 8px 0; }
-.talk .quest h3 { margin: 0; font: 700 15px Georgia, serif; color: var(--gold); }
-.talk .quest p { margin: 4px 0; }
-.talk .replies { display: flex; flex-direction: column; align-items: stretch; gap: 5px; margin-top: 10px; }
-.talk .replies button { text-align: left; margin: 0; }
-.talk .replies button::before { content: '› '; color: var(--gold); }
-@media (max-width: 600px) { .talk .face.big { width: 76px; height: 76px; } }
+/* Fuß: links zurück, rechts Nebenaktionen, ganz rechts die Hauptaktion */
+.foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin-top: var(--s4); padding-top: var(--s3); border-top: 1px solid var(--line); }
+.foot > span { flex: 1; }
+.foot .quiet:first-child { margin-left: calc(-1 * var(--s3)); }
 
-/* Ereignis: gezogene Karten auf dem Tisch */
-dialog.event { width: min(820px, 96vw); max-width: 96vw; background: transparent; border: 0; padding: 4px; text-align: center; }
-dialog.event h2 { margin: 0 0 2px; text-shadow: 0 2px 8px #000; }
-.draw { display: flex; flex-wrap: wrap; justify-content: center; gap: 18px; margin: 14px 0; }
-.playcard { display: flex; flex-direction: column; width: 320px; max-width: 100%; padding: 10px; text-align: left; color: var(--text); border: 1px solid #9c7d46; border-radius: 12px; outline: 1px solid #9c7d4666; outline-offset: -8px; box-shadow: 0 12px 30px #000b; animation: deal .45s both; }
+/* Trennzeile zwischen zwei Wegen */
+.or { display: flex; align-items: center; gap: var(--s3); margin: var(--s4) 0 var(--s2); color: var(--dim); font-size: var(--fs-s); }
+.or::before, .or::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+
+/* Lagebericht und Regeln */
+.report .moment { font-style: italic; color: var(--ether); }
+.rules summary { font: 700 var(--fs-m) var(--caps); color: var(--gold); border-bottom: 1px solid var(--line); }
+.rules details[open] summary { color: var(--ether); }
+
+/* ---------- Gespräch: unten, die Stadt bleibt sichtbar ---------- */
+.face.big { width: 150px; height: 150px; }
+dialog.talk { max-height: 72vh; margin: auto auto var(--s4); border-top: 6px solid var(--who, var(--brass)); animation: rise .25s both; }
+dialog.talk::backdrop { background: linear-gradient(#0000 35%, #05030fb0); }
+.stage { display: flex; gap: var(--s4); align-items: flex-start; }
+.words { flex: 1; min-width: 0; }
+.talk h2 { margin-bottom: 0; color: color-mix(in srgb, var(--who, var(--gold)) 55%, var(--text)); }
+.talk blockquote { margin: var(--s2) 0; padding: var(--s2) var(--s4); background: var(--slate); border-left: 3px solid var(--who, var(--brass)); border-radius: var(--s1); font-size: var(--fs-l); font-style: italic; }
+.quest { margin: var(--s2) 0; padding-left: var(--s3); border-left: 3px solid var(--who, var(--brass)); }
+.quest h3 { margin: 0; }
+.replies { display: flex; flex-direction: column; gap: var(--s1); margin-top: var(--s3); }
+.replies button { margin: 0; text-align: left; }
+
+/* ---------- Ereignis: gezogene Karten auf dem Tisch ---------- */
+dialog.event { padding: var(--s1); background: none; border: 0; box-shadow: none; text-align: center; }
+dialog.event h2 { margin: 0 0 var(--s1); text-shadow: 0 2px 8px #000; }
+.draw { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s4); margin: var(--s3) 0; }
+.playcard { display: flex; flex-direction: column; gap: var(--s1); width: 320px; max-width: 100%; padding: var(--s3); text-align: left; background: var(--metal); border: 1px solid var(--brass); border-radius: var(--r-m); box-shadow: var(--sh-dialog); animation: deal .45s both; }
 .playcard + .playcard { animation-delay: .15s; }
-.playcard .scene { width: 100%; border-radius: 8px; background: radial-gradient(circle at 50% 30%, #4a2f8a, #1c1247); }
-.playcard h3 { margin: 8px 6px 2px; font: 700 17px Georgia, serif; color: var(--gold); text-align: center; }
-.playcard p { margin: 2px 6px 6px; font: italic 14px/1.4 Georgia, serif; text-align: center; flex: 1; }
-.playcard button.choice span { color: var(--dim); }
-.playcard button.choice:hover, .playcard button.choice:focus-visible { border-color: #8ff0f5; }
-.playcard button.choice .bad { color: #ff6b5e; }
-dialog button.choice.find { width: 320px; max-width: 100%; margin: 0 auto 10px; }
-.hold-strip { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; padding: 6px 16px; background: #140f2cf0; border: 1px solid var(--line); border-radius: 30px; }
+.playcard h3 { margin: var(--s1) 0 0; text-align: center; }
+.playcard p { flex: 1; margin: 0 0 var(--s1); font-style: italic; text-align: center; }
+.playcard .opt { margin: 0; }
+.opt.find { width: 320px; max-width: 100%; margin: 0 auto var(--s3); }
+.scene { display: block; width: 100%; border-radius: var(--r-s); background: radial-gradient(circle at 50% 30%, #4a2f8a, #1c1247); }
+.hold-strip { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--s3); padding: var(--s2) var(--s4); background: var(--plate); border: 1px solid var(--brass); border-radius: var(--r-m); }
 .hold-strip .face { width: 40px; height: 40px; }
-.hold-strip .bad { color: #ff6b5e; }
-.result .story { display: block; max-width: 560px; border-radius: 12px; font: italic 16px/1.5 Georgia, serif; }
-.result .alarm-story { border-color: #ff6b5e; }
-.result .die { width: 86px; height: 86px; animation: roll .7s cubic-bezier(.2, .8, .3, 1) both; }
-.result p { display: inline-block; margin: 10px auto; padding: 8px 18px; background: #140f2cf0; border: 1px solid var(--gold); border-radius: 20px; font-size: 16px; }
-.result .scene { display: block; width: 320px; max-width: 100%; margin: 8px auto; border-radius: 12px; border: 1px solid #9c7d46; background: radial-gradient(circle at 50% 30%, #4a2f8a, #1c1247); }
+/* Ergebnis: eine Karte mit Bild, Geschichte, Folge und einem Fuß wie überall */
+.result { width: min(480px, 100%); margin: 0 auto; padding: var(--s5); background: var(--metal); border: 1px solid var(--brass); border-radius: var(--r-m); box-shadow: var(--sh-dialog); }
+.result .story { font-size: var(--fs-l); font-style: italic; }
+.result .story.bad { color: var(--bad); }
+.result .sum { padding: var(--s2) var(--s3); background: var(--inset); border: 1px solid var(--line); border-radius: var(--r-s); }
+.result .stage { justify-content: center; }
+.result .die { width: 80px; height: 80px; margin-top: var(--s3); animation: roll .7s cubic-bezier(.2, .8, .3, 1) both; }
+.cheer h2 { font-size: var(--fs-xxl); animation: rise .5s cubic-bezier(.2, .8, .3, 1) both; }
 
-/* Lagebericht und Regeln als lange Tafel */
-dialog.report, dialog.rules { width: min(640px, 94vw); max-width: 94vw; padding: 24px 34px 20px 46px; border-radius: 10px; font-family: Georgia, serif; }
-dialog.report h2, dialog.rules h2 { color: var(--gold); border-bottom: 1px solid #9c7d46; padding-bottom: 6px; }
-dialog.report h4, dialog.rules h4 { color: var(--gold); margin: 14px 0 3px; font-size: 15px; }
-dialog.report .moment { font-style: italic; font-size: 15px; color: #8fe6ee; margin: 0 0 6px; }
-dialog.rules p { margin: 4px 0; }
-dialog.rules b[style] { background: #1c1247; padding: 0 6px; border-radius: 6px; }
-dialog.report button, dialog.rules button { margin-top: 10px; }
-
-/* Heldenwahl und Ende */
-dialog.pick, dialog.end { width: min(760px, 96vw); max-width: 96vw; text-align: center; }
-.pick .heroes section { display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 2px solid var(--who); border-radius: 10px; background: linear-gradient(170deg, color-mix(in srgb, var(--who) 30%, transparent), transparent 60%), var(--plate, var(--panel)); text-align: center; }
-.pick .heroes section p { margin: 0; font-size: 13px; }
-.pick .looks { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-.pick .heroes button { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; padding: 8px 4px; transition: transform .15s, box-shadow .15s; }
-.pick .heroes button:hover, .pick .heroes button:focus-visible { border-color: var(--who); box-shadow: 0 0 18px var(--who); transform: translateY(-4px); }
-.pick .face.big { width: 112px; height: 112px; max-width: 100%; }
-.pick .heroes b { font: 700 18px Georgia, serif; }
-.duel { display: flex; justify-content: center; align-items: center; gap: 40px; margin-bottom: 12px; }
+/* ---------- Heldenwahl und Ende ---------- */
+.pick h2, .end h2 { margin-right: 0; }
+.heroes { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--s2); }
+.heroes section { display: flex; flex-direction: column; gap: var(--s2); padding: var(--s2); background: linear-gradient(170deg, color-mix(in srgb, var(--who) 30%, transparent), transparent 60%), var(--plate); border: 1px solid var(--brass); border-top: 6px solid var(--who); border-radius: var(--r-m); text-align: center; }
+.heroes section p { margin: 0; font-size: var(--fs-s); }
+.looks { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s1); }
+.heroes button { display: flex; flex-direction: column; align-items: center; gap: var(--s1); padding: var(--s2) 2px; }
+.heroes button:not(:disabled):is(:hover, :focus-visible) { border-color: var(--who); box-shadow: 0 0 18px var(--who); }
+.heroes button:disabled { opacity: .5; }
+.heroes .face.big { width: 64px; height: 64px; }
+.heroes b { font-family: var(--caps); color: var(--who); }
+.heroes .dim { font-size: var(--fs-xs); }
+.gamerow { display: flex; align-items: center; gap: var(--s2); }
+.gamerow .opt { flex: 1; }
+.duel { display: flex; justify-content: center; gap: var(--s5); margin-bottom: var(--s3); }
 .duel div { display: flex; flex-direction: column; align-items: center; }
-.duel b { font: 700 34px Georgia, serif; }
-.duel .lost { opacity: .5; filter: grayscale(.7); }
-.end .row { max-width: 340px; margin: 0 auto; }
-@media (max-width: 640px) { .pick .heroes { grid-template-columns: 1fr; } }
+.duel b { font: 700 var(--fs-xxl) var(--caps); font-variant-numeric: tabular-nums; }
+.duel .lost { opacity: .6; filter: grayscale(.7); }
+
+/* ---------- Vorspann ---------- */
+.intro figure { margin: 0; border: 1px solid var(--brass); border-radius: var(--r-s); overflow: hidden; }
+.intro figure svg { display: block; width: 100%; height: min(315px, 44vh); animation: appear .8s both; }
+.intro h2 { margin: var(--s3) 0 var(--s1); }
+.teller { display: flex; gap: var(--s4); align-items: flex-start; min-height: 80px; }
+.teller p { margin: 0; font-size: var(--fs-l); }
+.teller span { animation: appear .9s both; }
+.dots { text-align: center; }
+.dots i { display: inline-block; width: 8px; height: 8px; margin: 0 var(--s1); border-radius: 50%; background: var(--line); }
+.dots i.on { background: var(--gold); }
 
 @keyframes rise { from { opacity: 0; transform: translateY(24px); } }
 @keyframes deal { from { opacity: 0; transform: translateY(40px) rotate(-5deg); } }
 @keyframes roll { from { transform: rotate(-540deg) scale(.4); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { dialog.talk, .playcard, .result .die { animation: none; } }
-
-/* Vorspann: Bild, Erzähler, weiter */
-dialog.intro { width: min(720px, 96vw); max-width: 96vw; padding: 14px; }
-dialog.intro figure { margin: 0; border: 1px solid #9c7d46; border-radius: 8px; overflow: hidden; }
-dialog.intro figure svg { display: block; width: 100%; height: min(315px, 44vh); animation: appear .8s both; }
-dialog.intro h2 { margin: 12px 0 6px; text-align: center; }
-dialog.intro .teller { display: flex; gap: 14px; align-items: flex-start; min-height: 80px; }
-dialog.intro .teller .face { width: 62px; height: 62px; flex: none; }
-dialog.intro .teller p { margin: 4px 0; font-size: 18px; line-height: 1.45; }
-dialog.intro .teller span { animation: appear .9s both; }
-dialog.intro .steps { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; }
-dialog.intro .dots i { display: inline-block; width: 9px; height: 9px; margin: 0 4px; border-radius: 50%; background: #ffffff33; }
-dialog.intro .dots i.on { background: #e6bd72; }
-dialog button.quiet { opacity: .7; }
-dialog.pick > button.quiet { margin-top: 10px; }
 @keyframes appear { from { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { dialog.intro * { animation: none !important; } }
-.cheer h2 { font-size: 34px; color: var(--gold); animation: rise .5s cubic-bezier(.2, .8, .3, 1) both; }
-.cheer .stage { display: flex; justify-content: center; }
-@media (prefers-reduced-motion: reduce) { .cheer h2 { animation: none; } }
 
-/* Laufende Partien auf dem Startbildschirm */
-#dlg .gamerow { display: flex; gap: 8px; align-items: stretch; }
-#dlg .gamerow .opt { flex: 1; }
+/* ---------- Charakterkarte und Stadtausbau ---------- */
+.sheet { position: relative; }
+.sheet .head .face { width: 104px; height: 104px; }
+.sheet .head > div:first-of-type { flex: 1; }
+.sheet .head .stats { width: 230px; margin-right: var(--s5); }
+.sheet .stat { padding: var(--s1); }
+.sheet .stat b { font-size: var(--fs-xl); }
+.sheet .depot { max-width: 340px; }
+.sheet h4 { display: flex; align-items: center; gap: var(--s2); }
+.sheet h4::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+.sheet h4 .dim { font-family: var(--serif); }
+.cols { display: grid; grid-template-columns: 340px 1fr; gap: 0 var(--s5); }
+.townsheet .plates-city { grid-template-columns: repeat(4, 1fr); }
+.townsheet .depot { max-width: none; }
+.townsheet .table td { min-width: 150px; }
+
+/* Plätze als eingelassene Fassungen; leere zeigen blass, was hineingehört */
+.slots { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.slot { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: 80px; height: 64px; padding: 2px; }
+.slot span { font-size: var(--fs-xl); line-height: 1.1; }
+.slot small { font-size: var(--fs-xs); line-height: 1.1; }
+.slot.full { background: var(--coin); }
+.slot:is(.open, .locked) { background: var(--inset); box-shadow: inset 0 4px 10px #000c; }
+.slot.open { border-color: var(--ether); }
+.slot.open span { opacity: .55; }
+.slot.locked { border-color: var(--line); color: var(--dim); }
+.slot.locked span { opacity: .3; filter: grayscale(1); }
+.slot.broken { border-color: var(--bad); }
+.slot.used { filter: brightness(.7) saturate(.5); }
+.slot.on { outline: 2px solid var(--ether); outline-offset: 2px; color: var(--text); font-weight: 400; }
+.personal { gap: var(--s3) var(--s2); }
+.personal .slot { width: 80px; height: 80px; border-radius: 50%; }
+.einfluss .slot { width: 96px; height: 84px; }
+.val { position: absolute; left: 50%; bottom: -8px; transform: translateX(-50%); padding: 0 var(--s2); border: 1px solid var(--brass); border-radius: var(--r-pill); background: var(--edge); font: 700 var(--fs-xs)/17px var(--serif); color: var(--gold); white-space: nowrap; }
+.pips { display: flex; justify-content: center; gap: 2px; margin-top: var(--s1); }
+.pips b { width: 9px; height: 5px; border-radius: 3px; background: var(--edge); box-shadow: inset 0 0 0 1px var(--line); }
+.pips b.on { background: var(--glow); }
+/* Erklärung als Sprechblase am Platz; die Karte selbst wird dadurch nicht länger */
+.explain { position: absolute; z-index: 3; width: min(320px, 90%); padding: var(--s3); pointer-events: none; background: var(--plate); border: 1px solid var(--ether); border-radius: var(--r-m); box-shadow: var(--sh-dialog); }
+.sheet .explain h4 { margin: 0 0 var(--s1); }
+.sheet .explain h4::after { display: none; }
+.explain p { margin: var(--s1) 0; }
+.explain ul { list-style: none; padding: 0; }
+.explain li.ok { color: var(--ok); }
+
+/* Schiff und Viertel (Illustration): Hülle, Messingreling, gewölbter Rumpf mit Planken und Bullaugen */
+.ship { text-align: center; }
+.ship > * > small, .hold > small { display: block; width: 100%; font: 700 var(--fs-xs) var(--caps); color: #ffe9c4; text-shadow: 0 1px 3px #000; }
+.balloon { display: block; position: relative; z-index: 1; width: 100%; margin-bottom: -4px; filter: drop-shadow(0 6px 8px #0008); }
+.hull { position: relative; display: flex; justify-content: center; gap: var(--s2); padding: 10px 14px 34px; border-radius: 10px 10px 46% 46% / 10px 10px 90px 90px;
+  background: radial-gradient(120% 90% at 50% 0, #0000 40%, #000a), repeating-linear-gradient(#8a5a36 0 15px, #a26c41 15px 16px, #3d2415 16px 18px);
+  box-shadow: inset 0 0 0 2px #2a170c, 0 10px 18px #0009; }
+.hull::before { content: ''; position: absolute; left: -6px; right: -6px; top: -5px; height: 9px; border-radius: 5px; background: linear-gradient(#ffe2a0, #c99a4e 40%, #6d4c1f); box-shadow: 0 3px 6px #000a; }
+.hull::after { content: ''; position: absolute; left: 30%; right: 30%; bottom: 9px; height: 14px; background: radial-gradient(circle, #9ff6ff 0 2.5px, #1c6f7d 4px, #c99a4e 5px 6.5px, #0000 7px) 0 0 / 33.33% 100%; }
+.bow { display: flex; flex-direction: column; align-items: center; gap: var(--s1); }
+.hold > div { display: grid; grid-template-columns: repeat(3, 62px); gap: var(--s1); }
+.hull .slot { width: 62px; height: 52px; }
+.hull .slot:is(.open, .locked) { background: #1d1410cc; }
+.ports { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s2); margin-top: var(--s2); }
+.ports .slot { width: 68px; height: 68px; border-radius: 50%; border-width: 3px; }
+.cannon { display: inline-block; width: 1.5em; height: 1.05em; vertical-align: middle; }
+.quarter .slot { height: 78px; border-color: transparent; background: none; box-shadow: none; color: var(--who); }
+.quarter .slot svg { display: block; width: 56px; height: 58px; }
+.quarter .slot small { color: var(--text); }
+.rim { fill: #8d8272; stroke: var(--who); stroke-width: 2; }
+.quarter .slot:is(.open, .locked) .rim { fill: transparent; stroke: var(--gold); stroke-dasharray: 4 3; }
+.quarter .slot.locked .rim { stroke: var(--line); }
+
+/* ---------- Umbrüche ---------- */
+@media (max-height: 800px) {
+  dialog { padding: var(--s4) var(--s5); }
+  .sheet .head .face { width: 68px; height: 68px; }
+  .sheet .stats { margin-block: 0; }
+  .sheet h4 { margin: var(--s2) 0 var(--s1); }
+  .balloon { width: 80%; margin-inline: auto; }
+  .hull { padding: 6px 14px 24px; }
+}
+@media (max-width: 900px) {
+  dialog { padding: var(--s4); }
+  .foot { flex-direction: column-reverse; align-items: stretch; }
+  .foot > span:empty { display: none; }
+  .foot .quiet:first-child { margin-left: 0; }
+  .heroes { grid-template-columns: repeat(2, 1fr); }
+  .cols { grid-template-columns: 1fr; }
+  .townsheet .plates-city { grid-template-columns: 1fr 1fr; }
+  .sheet .head { flex-wrap: wrap; }
+  .talk .face.big { width: 76px; height: 76px; }
+}
+@media (prefers-reduced-motion: reduce) { dialog.talk, .playcard, .die, .cheer h2, .intro * { animation: none !important; } }

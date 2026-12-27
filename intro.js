@@ -63,9 +63,9 @@
       modal(`<figure><svg viewBox="0 0 640 280" preserveAspectRatio="xMidYMid slice" role="img" aria-label="${s.title}">${s.art}</svg></figure>
         <h2>${s.title}</h2>
         <div class="teller">${face}<p aria-live="polite">${words}</p></div>
-        <div class="steps"><button data-skip class="quiet">Überspringen</button>
+        <div class="foot"><button data-skip class="quiet">Überspringen</button>
           <span class="dots" aria-label="Bild ${i + 1} von ${SCENES.length}">${SCENES.map((_, n) => `<i${n === i ? ' class="on"' : ''}></i>`).join('')}</span>
-          <button data-next>${last ? 'Champion wählen' : 'Weiter'}</button></div>`, (b) => {
+          <button data-next class="primary">${last ? 'Champion wählen' : 'Weiter'}</button></div>`, (b) => {
         if (b.hasAttribute('data-skip') || last) done();
         else { i++; show(); }
       }, 'intro');

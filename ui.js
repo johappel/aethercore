@@ -59,9 +59,9 @@
     const P = G.players[me], list = replaceOptions(), s = G.tavern[replacing.i];
     const tokens = P.sailors.map((old, j) => {
       const id = `hire:${replacing.i}:${j}`, skill = A.SKILLS[old.skill];
-      return `<button class="token on" data-out="${id}" ${list.some((o) => o.id === id) ? '' : 'disabled'} title="${skill ? `${skill.name}, ${A.skillText(old)}` : ''}"><span>⚓${skill ? skill.icon : ''}</span><small>${old.name}</small><b>${old.v}</b></button>`;
+      return `<button class="token" data-out="${id}" ${list.some((o) => o.id === id) ? '' : 'disabled'} title="${skill ? `${skill.name}, ${A.skillText(old)}` : ''}"><span>⚓${skill ? skill.icon : ''}</span><small>${old.name}</small><b>${old.v}</b></button>`;
     }).join('');
-    return `<div class="warn">Wen soll <b>${s.name}</b> ersetzen? Tippe den Matrosen an.</div><div class="bar">${tokens}<button data-cancel="1" class="round">Abbrechen</button></div>`;
+    return `<div class="note">Wen soll <b>${s.name}</b> ersetzen? Tippe den Matrosen an.</div><div class="bar">${tokens}<button data-cancel="1" class="quiet">Abbrechen</button></div>`;
   }
 
   /* Die laufende Partie überlebt das Neuladen; erst die Wahl in einer neuen Partie überschreibt sie */
@@ -116,6 +116,7 @@
   const flying = () => human() && mode === 'fly' && sel !== null && A.workersFor(G, me, 'ether').includes(sel);
   let ground = localStorage.getItem('aether.ground') !== '0';
   $('ground').classList.toggle('on', ground);
+  $('ground').setAttribute('aria-pressed', ground);
 
   function draw() {
     if (!G) return;
@@ -143,7 +144,7 @@
   function errands() {
     const P = G.players[me];
     const ready = St.PLACES.find((p) => St.status(quests, P, p) === 'ready');
-    if (ready) return `<p class="tipline">${ready.who} wartet: „${St.current(quests, ready).title}“ ist erfüllt.${A.inPort(P) ? ' Besuch die Person!' : ' Flieg in den Hafen.'}</p>`;
+    if (ready) return `<p class="note tip">${ready.who} wartet: „${St.current(quests, ready).title}“ ist erfüllt.${A.inPort(P) ? ' Besuch die Person!' : ' Flieg in den Hafen.'}</p>`;
     if (!Object.keys(quests.active).length && St.PLACES.some((p) => St.status(quests, P, p) === 'offer'))
       return `<p class="dim">In der Stadt hat jemand ein Anliegen. ${A.inPort(P) ? 'Klick im Turmviertel auf eine Person oder öffne die Aufträge.' : 'Flieg in den Hafen, um mit den Leuten zu sprechen.'}</p>`;
     return '';
@@ -160,9 +161,9 @@
       const first = G.round === 1 && G.players[me].workers.every((w) => !w.used);
       body = `<p>${first ? C.INTRO : C.place(G, G.players[me])}</p>` +
         (news.length ? `<p class="dim">Neulich: ${news.join('<br>')}</p>` : '') +
-        (warn ? `<p class="warn">${warn}</p>` : '') +
+        (warn ? `<p class="note warn">${warn}</p>` : '') +
         errands() +
-        (tipShown ? `<p class="tipline">${tipShown}</p>` : '<button data-tip="1">Was soll ich tun?</button>');
+        (tipShown ? `<p class="note tip">${tipShown}</p>` : '<button data-tip="1">Was soll ich tun?</button>');
     }
     if (pixelOpen) pixelSeen = warn;
     else if (!warn) pixelSeen = '';
@@ -213,8 +214,8 @@
     const rows = St.PLACES.map((p) => {
       const st = St.status(quests, P, p);
       const mark = { offer: '❗', active: '⏳', ready: '✔', none: '💬' }[st];
-      const info = st === 'active' || st === 'ready' ? `<br><span class="dim">${St.current(quests, p).title}: ${St.progress(quests, P, p).text}</span>` : '';
-      return `<button class="opt" data-place="${p.id}">${mark} ${p.icon} ${p.who}${info}</button>`;
+      const info = st === 'active' || st === 'ready' ? `<small>${St.current(quests, p).title}: ${St.progress(quests, P, p).text}</small>` : '';
+      return `<button class="opt" data-place="${p.id}"><b>${mark} ${p.icon} ${p.who}</b>${info}</button>`;
     }).join('');
     return `<div class="card"><h3>Aufträge <span class="dim">${Object.keys(quests.active).length}/${St.MAX_OPEN} offen</span></h3>${rows}</div>`;
   }
@@ -222,7 +223,7 @@
   /* Gespräch: Porträt links, Worte rechts, Antworten darunter; die Stadt bleibt sichtbar */
   function talk(p, words, replies, onClick) {
     const close = () => { dlg.close(); render(); };
-    modal(`<div class="stage">${Card.portrait(p.id, true)}<div class="words"><h2>${p.who}</h2><div class="dim">${p.place}</div>${words}<div class="replies">${replies}</div></div></div>`, onClick, 'talk', close);
+    modal(`<div class="stage">${Card.portrait(p.id, true)}<div class="words"><h2>${p.who}</h2><div class="dim">${p.place}</div>${words}${replies && `<div class="replies">${replies}</div>`}</div></div>`, onClick, 'talk', close);
     dlg.style.setProperty('--who', Card.ring(p.id));
     dlg.querySelector('.replies button')?.focus();
   }
@@ -233,30 +234,30 @@
     const home = A.inPort(P), mine = !G.over && !G.pending && G.current === me && !busy && !blocked();
     if (!home) {                                          // ansprechen nur im Hafen; von unterwegs bloß der Überblick
       const task = st === 'active' || st === 'ready' ? `<div class="quest"><h3>${q.title}</h3><p class="dim">Stand: ${St.progress(quests, P, p).text}</p></div>` : '';
-      return talk(p, `${task}<p class="warn">Zum Sprechen muss dein Schiff im Hafen liegen.</p>`, '<button data-q="close">Schließen</button>', () => dlg.close());
+      return talk(p, `${task}<p class="note warn">Zum Sprechen muss dein Schiff im Hafen liegen.</p>`, '', () => {});
     }
-    let words = `<blockquote>„${said || p.greet}“</blockquote>`, replies = '';
+    let drop = '', words = `<blockquote>„${said || p.greet}“</blockquote>`, replies = '';
     if (p.id === 'kai') words += `<blockquote>„${St.gossip(G, 1 - me)}“</blockquote>`;
     else if (!q) words += '<p class="dim">Hier gibt es gerade nichts mehr zu tun.</p>';
     else {
       words += `<div class="quest"><h3>${q.title}</h3><p>${q.story}</p><div class="dim">Belohnung: ${St.rewardText(q.reward)}</div>`;
       if (q.need.give?.wood || q.need.give?.stone) words += '<div class="dim">Das Material bleibt hier, es geht nicht ins Stadtlager.</div>';
       if (st === 'offer' && St.full(quests)) {
-        words += `<p class="warn">Du hast schon ${St.MAX_OPEN} offene Aufträge. Lege einen ab, sein Fortschritt verfällt dabei.</p>`;
+        words += `<p class="note warn">Du hast schon ${St.MAX_OPEN} offene Aufträge. Lege einen ab, sein Fortschritt verfällt dabei.</p>`;
         replies += St.PLACES.filter((x) => x.id in quests.active)
-          .map((x) => `<button data-q="drop" data-drop="${x.id}">Ablegen: „${St.current(quests, x).title}“ (${x.who})</button>`).join('');
-      } else if (st === 'offer') replies += '<button data-q="accept">Ich helfe.</button>';
+          .map((x) => `<button data-q="drop" data-drop="${x.id}" class="danger">Ablegen: „${St.current(quests, x).title}“ (${x.who})</button>`).join('');
+      } else if (st === 'offer') replies += '<button data-q="accept" class="primary">Ich helfe.</button>';
       else {
-        replies += `<button data-q="drop" data-drop="${p.id}" class="quiet">Auftrag ablegen</button>`;
+        drop = `<button data-q="drop" data-drop="${p.id}" class="danger">Auftrag ablegen</button>`;
         words += `<p>Stand: ${St.progress(quests, P, p).text}</p>`;
         if (st === 'ready') {
-          if (mine) replies += '<button data-q="done">Hier, ich habe es erledigt. (Abgeben)</button>';
-          else words += '<p class="warn">Bereit! Zum Abgeben musst du am Zug sein.</p>';
+          if (mine) replies += '<button data-q="done" class="primary">Hier, ich habe es erledigt. (Abgeben)</button>';
+          else words += '<p class="note warn">Bereit! Zum Abgeben musst du am Zug sein.</p>';
         }
       }
       words += '</div>';
     }
-    talk(p, words, replies + '<button data-q="close">Weiterziehen</button>', (b) => {
+    talk(p, words, replies + '<button data-q="close">Weiterziehen</button>' + drop, (b) => {
       if (b.dataset.q === 'accept') { St.accept(quests, P, p); visit(id); render(); }
       else if (b.dataset.q === 'drop') { St.drop(quests, St.byId(b.dataset.drop)); visit(id); render(); }
       else if (b.dataset.q === 'done') {
@@ -270,14 +271,14 @@
   /* Welches Stadtfeld liegt unter der Maus? slot -1 = Turm, sonst Richtung wie in A.DIRS */
   const BUILT_ACTIONS = { handel: ['request', 'cannon', 'hold', 'harpoon', 'swap', 'market', 'steal'], taverne: ['request', 'hire', 'replace', 'staff'], rat: ['request', 'track'], denkmal: ['request'] };
   const REFRESH_LABEL = { free: 'kostenlos (Forschung)', gold: '1 Gold', lore: '1 Wissen' };
-  const refreshButtons = () => A.refreshOptions(G, me).map((how) => `<button class="opt" data-new="${how}"><b>🔁 Auslage der Taverne erneuern</b><br><span class="dim">${REFRESH_LABEL[how]} · drei neue Gesichter, kostet keinen Arbeiter</span></button>`).join('');
+  const refreshButtons = () => A.refreshOptions(G, me).map((how) => `<button class="opt" data-new="${how}"><b>🔁 Auslage der Taverne erneuern</b><small>${REFRESH_LABEL[how]} · drei neue Gesichter, kostet keinen Arbeiter</small></button>`).join('');
   /* Gutscheine gelten jederzeit im eigenen Zug und brauchen keinen Arbeiter */
   function voucherPanel() {
     const list = A.voucherOptions(G, me);
     if (!list.length) return '';
     const P = G.players[me];
     const have = Object.entries(A.VOUCHERS).filter(([id]) => P.vouchers[id]).map(([id, v]) => `${v.name}${P.vouchers[id] > 1 ? ` ×${P.vouchers[id]}` : ''}`).join(', ');
-    const button = (o) => `<button class="opt" data-v="${o.id}" ${o.ok ? '' : 'disabled'}><b>${o.label}</b><br><span class="dim">${o.detail}</span>${lacking(o)}</button>`;
+    const button = (o) => `<button class="opt" data-v="${o.id}" ${o.ok ? '' : 'disabled'}><b>${o.label}</b><small>${o.detail}</small>${lacking(o)}</button>`;
     return `<details class="vouchers"><summary>🎟️ Gutschein einlösen: ${have}</summary><div class="choices">${byFace(list).map(button).join('')}</div></details>`;
   }
   const PUB_SLOT = { [-1]: 'rat', 0: 'handel', 2: 'taverne', 5: 'denkmal' };
@@ -321,7 +322,7 @@
     const worker = able.includes(sel) ? sel : able[0];
     const list = worker === undefined ? [] : A.cityOptions(G, me, P.workers[worker].city)
       .filter((o) => { const [kind, arg] = o.id.split(':'); return BUILT_ACTIONS[spot.pub].includes(kind) && (kind !== 'request' || arg === spot.pub); });
-    const body = byFace(list).map((o) => `<button class="opt" data-c="${o.id}" ${o.ok ? '' : 'disabled'}><b>${o.label}</b><br><span class="dim">${o.detail}</span>${lacking(o)}</button>`).join('') ||
+    const body = byFace(list).map((o) => `<button class="opt" data-c="${o.id}" ${o.ok ? '' : 'disabled'}><b>${o.label}</b><small>${o.detail}</small>${lacking(o)}</button>`).join('') ||
       `<p class="dim">${worker === undefined ? 'Dafür brauchst du gerade einen freien Arbeiter für die Stadt.' : 'Hier gibt es gerade nichts zu tun. Ein neuer Auftrag hängt in der nächsten Runde aus.'}</p>`;
     const person = spot.place ? `<button data-visit="${spot.place.id}">${spot.place.who} ansprechen</button>` : '';
     const act = (btn) => {
@@ -332,7 +333,7 @@
       else if (btn.dataset.visit) visit(btn.dataset.visit);
     };
     const fresh = spot.pub === 'taverne' && human() ? refreshButtons() : '';
-    const replies = `${body}${fresh}${person}<button data-x="1">Schließen</button>`;
+    const replies = `${body}${fresh}${person}`;
     if (spot.place) talk({ ...spot.place, who: b.name, place: b.text }, '', replies, act);
     else modal(`<h2>${b.name}</h2><p class="dim">${b.text}</p><div class="replies">${replies}</div>`, act, 'talk', shut);
   }
@@ -344,7 +345,7 @@
   /* Ernten, Entern und Kämpfen auch als Knopf, nicht nur per Klick auf die Karte */
   function targetButtons(P) {
     const list = marks();
-    if (!list.length) return `<div class="warn">${{
+    if (!list.length) return `<div class="note">${{
       harvest: A.cargoFree(P) ? 'Keine bewachsene Insel direkt neben dir auf deiner Ebene. Erst hinfliegen.' : 'Der Frachtraum ist voll. Flieg in den Hafen.',
       board: 'Hier gibt es nichts zu entern: kahle Insel nebenan, freie Harpune und genug Stärke nötig.',
       fight: 'Kein Gegner direkt neben dir.',
@@ -360,15 +361,17 @@
       let odds = '';
       if (mode === 'fight') {
         const p = C.preview(G, t, A.fightValue(P.workers[sel]));
-        odds = `<div class="odds ${p.chance >= 66 ? 'good' : p.chance >= 40 ? 'even' : 'poor'}"><b>${p.chance} %</b> <span>${p.strength}</span>
+        odds = `<div class="note odds ${p.chance >= 66 ? 'ok' : p.chance >= 40 ? 'warn' : 'bad'}"><b>${p.chance} %</b> <span>${p.strength}</span>
           <span>Sieg: ${p.win}</span><span>Niederlage: ${p.lose}</span></div>`;
       }
-      return `<button class="opt on" data-t="${t.q},${t.r}">▶ ${what} (${where})</button>${odds}`;
+      return `<button class="opt${list.length === 1 ? ' primary' : ''}" data-t="${t.q},${t.r}"><b>▶ ${what} (${where})</b></button>${odds}`;
     }).join('');
   }
 
   const SWAP_HINT = 'Mit Tausch im Handelshaus bezahlbar';
-  const lacking = (o) => (o.ok ? '' : `<br><span class="bad">Dir fehlt: ${o.missing.join(', ')}</span>${o.swap ? `<br><span class="dim">⚖️ ${SWAP_HINT}</span>` : ''}`);
+  /* Überall derselbe Wortlaut: „Fehlt: …“, oder warum es gar nicht geht */
+  const lack = (o) => (o.missing[0].startsWith('nicht möglich') ? '' : 'Fehlt: ') + o.missing.join(', ').replace(/nicht möglich: /g, (m, at) => (at ? '' : 'Nicht möglich: '));
+  const lacking = (o) => (o.ok ? '' : `<small class="bad">${lack(o)}</small>${o.swap ? `<small>⚖️ ${SWAP_HINT}</small>` : ''}`);
 
   /* Bester freier Stadtwert, sonst der beste überhaupt */
   function cityValue(i) {
@@ -388,25 +391,25 @@
       const built = G.built[id], broken = G.broken[id], o = !built && need(me, 'public:' + id);
       const short = { wood: Math.max(0, b.wood - G.warehouse.wood), stone: Math.max(0, b.stone - G.warehouse.stone) };
       const locked = id === 'denkmal' && A.monumentNeeds(G).length;
-      const state = broken ? '⚠️ beschädigt' : built ? '✅ steht' : locked ? '🔒 erst die anderen 3' : o.ok ? '<span class="ok-text">🔨 jetzt baubar!</span>' : `fehlt ${price(short)}`;
+      const state = broken ? '⚠️ beschädigt' : built ? '✅ steht' : locked ? '🔒 erst die anderen 3' : o.ok ? '<span class="ok-text">🔨 jetzt baubar!</span>' : `Fehlt: ${price(short)}`;
       return `<div class="plate ${broken ? 'broken' : built ? 'built' : o.ok ? 'ready' : ''}" title="${b.text}${locked ? `. Erst müssen stehen: ${A.monumentNeeds(G).join(', ')}` : ''}"><b>${b.name}</b><span class="price">${price(b)}</span>${state}</div>`;
     }).join('');
     const foe = 1 - me;
     const can = (i, id) => {
       const o = need(i, 'build:' + id);
-      return o.ok ? '<span class="ok-text">✓ kann bauen</span>' : `fehlt ${o.missing.join(', ').replace('nicht möglich: ', '')}`;
+      return o.ok ? '<span class="ok-text">✓ kann bauen</span>' : lack(o);
     };
     const rows = Object.entries(A.BUILDINGS).map(([id, b]) => `<tr title="${b.text}"><th scope="row">${b.name}<br><span class="price">${price(A.buildCost(G.players[me], id, cityValue(me)))}</span><div class="dim effect">${b.text}</div></th>
       <td>Du: ${can(me, id)}<br><span class="dim">${rival}: ${can(foe, id)}</span></td></tr>`).join('');
     const orders = G.orders.map((o, n) => `<tr><th scope="row"><span class="price">${price(o)}</span><br>${o.name}</th>
-      <td>+${o.fame} ⭐ +${o.gold} 🪙 +1 🚩<br>Du: ${need(me, 'order:' + n).ok ? '<span class="ok-text">✓ kann liefern</span>' : `fehlt ${need(me, 'order:' + n).missing.join(', ')}`}</td></tr>`).join('');
+      <td>+${o.fame} ⭐ +${o.gold} 🪙 +1 🚩<br>Du: ${need(me, 'order:' + n).ok ? '<span class="ok-text">✓ kann liefern</span>' : lack(need(me, 'order:' + n))}</td></tr>`).join('');
     const store = `<div class="plates-city">${plates}</div>${Card.depot(G.warehouse, 'Im Stadtlager', 'im Stadtlager')}`;
     return {
       small: `<div class="card town" data-town="1" role="button" tabindex="0" title="Anklicken: große Ansicht"><h3>Stadtausbau</h3>${store}</div>`,
       sheet: `<div class="sheet townsheet"><h2>Stadtausbau</h2>${store}<div class="cols">
         <div><h4>Ins Stadtlager liefern</h4><div class="dim">Stadtaktion, Reiter „Arbeit“. Nur diese Lieferungen füllen das Stadtlager. Tagwerk geht in dein eigenes Lager, was du für Aufträge von Personen und Gebäuden abgibst, ist verbraucht. Fähnchen: du ${G.flags[me]}, ${rival} ${G.flags[1 - me]}. Jedes bringt beim nächsten öffentlichen Bau den Lohn noch einmal.</div>
-        <table class="private"><tbody>${orders}</tbody></table></div>
-        <div><h4>Dein Viertel (dein Preis)</h4><table class="private"><tbody>${rows}</tbody></table></div></div></div>` };
+        <table class="table"><tbody>${orders}</tbody></table></div>
+        <div><h4>Dein Viertel (dein Preis)</h4><table class="table"><tbody>${rows}</tbody></table></div></div></div>` };
   }
 
   /* Wie die Charakterkarte: klein am Rand, ein Klick öffnet die große Ansicht */
@@ -422,9 +425,9 @@
   function showCosts() {
     const P = G.players[me];
     const value = cityValue(me);
-    const rows = byFace(A.cityOptions(G, me, value)).map((o) => `<tr class="${o.ok ? 'ok' : ''}"><th scope="row">${o.label}</th><td>${o.cost}</td><td>${o.ok ? '✅ bezahlbar' : `fehlt: ${o.missing.join(', ')}${o.swap ? `<br>⚖️ ${SWAP_HINT}` : ''}`}</td></tr>`).join('');
+    const rows = byFace(A.cityOptions(G, me, value)).map((o) => `<tr class="${o.ok ? 'ok' : ''}"><th scope="row">${o.label}</th><td>${o.cost}</td><td>${o.ok ? '✅ bezahlbar' : `${lack(o)}${o.swap ? `<br>⚖️ ${SWAP_HINT}` : ''}`}</td></tr>`).join('');
     modal(`<h2>Kostenübersicht</h2><p class="dim">Lager: 🌲${P.stock.wood} ⛰️${P.stock.stone} · 🪙${P.gold} · 📘${P.lore} · Stadtlager: 🌲${G.warehouse.wood} ⛰️${G.warehouse.stone}<br>Gerechnet mit Stadtwert ${value} (ab 3 spart er beim Bauen 1 Material).</p>
-      <table class="sums"><thead><tr><th>Aktion</th><th>Kosten</th><th>Stand</th></tr></thead><tbody>${rows}</tbody></table><button>Schließen</button>`, shut, 'report', shut);
+      <table class="table"><thead><tr><th>Aktion</th><th>Kosten</th><th>Stand</th></tr></thead><tbody>${rows}</tbody></table>`, shut, 'report', shut);
   }
 
   /* Spielstand samt Verlauf als Text, zum Weitergeben an eine KI (auch am Tablet ohne Entwicklertools) */
@@ -443,10 +446,9 @@
     const file = new File([text], name, { type: 'text/plain' });
     const share = navigator.canShare?.({ files: [file] });
     modal(`<h2>Export</h2><p class="dim">Spielstand und ganzer Verlauf. Kopiere den Text oder speichere die Datei und gib sie einer KI.</p>
-      <textarea readonly rows="10" style="width:100%">${text.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</textarea>
-      <p><button data-x="copy">📋 Kopieren</button> <button data-x="save">💾 Datei speichern</button>${share ? ' <button data-x="share">📤 Teilen</button>' : ''} <button data-x="close">Schließen</button></p>`, async (b) => {
+      <label class="field">Spielstand<textarea readonly rows="10">${text.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</textarea></label>
+      ${foot({ more: `<button data-x="save">💾 Datei speichern</button>${share ? '<button data-x="share">📤 Teilen</button>' : ''}`, main: '<button data-x="copy" class="primary">📋 Kopieren</button>' })}`, async (b) => {
       const how = b.dataset.x;
-      if (how === 'close') return back();
       if (how === 'share') return navigator.share({ files: [file] }).catch(() => {});
       if (how === 'save') {
         const a = document.createElement('a');
@@ -468,7 +470,7 @@
     const all = G.players.map((_, i) => A.score(G, i)), s = [all[me], all[1 - me]], name = A.heroOf(G.players[1 - me]).name;
     const rows = Object.keys(s[0].parts).map((k) => `<tr><th scope="row">${k}</th>${s.map((x) => `<td><b>${x.parts[k]}</b><br><span class="dim">${x.how[k]}</span></td>`).join('')}</tr>`).join('');
     modal(`<h2>Punktestand</h2><p>Gewonnen hat, wer am Ende die meisten Punkte hat.</p>
-      <table class="sums"><thead><tr><th></th><th>Du</th><th>${name}</th></tr></thead><tbody>${rows}<tr><th scope="row">Gesamt</th>${s.map((x) => `<td><b>${x.total}</b></td>`).join('')}</tr></tbody></table><button>Schließen</button>`, shut, 'report', shut);
+      <table class="table"><thead><tr><th></th><th>Du</th><th>${name}</th></tr></thead><tbody>${rows}<tr><th scope="row">Gesamt</th>${s.map((x) => `<td><b>${x.total}</b></td>`).join('')}</tr></tbody></table>`, shut, 'report', shut);
   }
 
   const TABS = [['bauen', 'Bauen', ['build', 'repair', 'public']], ['liefern', 'Arbeit', ['work', 'order', 'request']],
@@ -479,10 +481,10 @@
     const box = $('actions'), P = G.players[me];
     if (G.over) { box.innerHTML = '<div class="card"><b>Partie beendet.</b></div>'; return; }
     if (online && !online.link.ready()) { box.innerHTML = '<div class="card">Keine Verbindung zum Spielraum, sie wird neu aufgebaut …</div>'; return; }
-    if (placing()) { box.innerHTML = '<div class="card"><b>Wähle deinen Startpunkt</b><p class="dim">Die Hafenfelder sind markiert. Du kannst auch bleiben, wo du bist.</p><div class="bar"><button data-go="1" class="round on">Hier starten</button></div></div>'; return; }
+    if (placing()) { box.innerHTML = '<div class="card"><h3>Wähle deinen Startpunkt</h3><p class="dim">Die Hafenfelder sind markiert. Du kannst auch bleiben, wo du bist.</p><div class="bar"><button data-go="1" class="pill primary">Hier starten</button></div></div>'; return; }
     if (online && !isAI(1 - me) && !online.turn.includes(me)) {
       const name = A.heroOf(G.players[1 - me]).name;
-      box.innerHTML = `<div class="card">${name} ist am Zug …<div class="bar"><button data-nudge="1" class="round">📤 Bescheid geben</button>${online.room.seats[me].host ? '<button data-yield="1" class="round">🤖 KI übernimmt</button>' : ''}</div></div>`;
+      box.innerHTML = `<div class="card">${name} ist am Zug …<div class="bar"><button data-nudge="1" class="pill">📤 Bescheid geben</button>${online.room.seats[me].host ? '<button data-yield="1" class="pill">🤖 KI übernimmt</button>' : ''}</div></div>`;
       return;
     }
     if (!human() && !acting && !G.pending && G.current === me) { box.innerHTML = '<div class="card">…</div>'; return; }
@@ -494,19 +496,19 @@
     const city = sel !== null && A.workersFor(G, me, 'city').includes(sel);
     if (replacing && replaceOptions().length) { box.innerHTML = replacePanel(); return; }
     replacing = null;
-    let html = voucherPanel();
-    if (ether && A.canRide(G, me)) html += '<button class="opt" data-ride="1">🐉 <b>Letzte Fahrt</b><br><span class="dim">Einmal je Partie: alles auf einen Wurf</span></button>';
+    let html = voucherPanel(), aimed = false;               // aimed: ein einzelnes Ziel ist schon die Hauptaktion
+    if (ether && A.canRide(G, me)) html += '<button class="opt" data-ride="1">🐉 <b>Letzte Fahrt</b><small>Einmal je Partie: alles auf einen Wurf</small></button>';
     if (ether) {
       const counts = { harvest: A.cargoFree(P) ? A.harvestable(G, me).length : 0, board: A.boardable(G, me, sel).length, fight: A.targets(G, me).length, intercept: A.interceptable(G, me, sel).length };
-      if (mode !== 'fly') html += targetButtons(P);
+      if (mode !== 'fly') { html += targetButtons(P); aimed = marks().length === 1; }
       /* nur zeigen, was gerade geht (und was gewählt ist) */
       html += '<div class="bar">' + [['fly', '✈ Fliegen'], ['harvest', '🌿 Ernten'], ['board', '🪝 Entern'], ['fight', '⚔ Kämpfen'], ['intercept', '🛡 Abfangen']]
         .filter(([m]) => m === 'fly' || m === mode || counts[m])
-        .map(([m, t]) => `<button data-m="${m}" class="round ${mode === m ? 'on' : ''}">${t}${counts[m] > 1 ? ` (${counts[m]})` : ''}</button>`).join('') + '</div>';
+        .map(([m, t]) => `<button data-m="${m}" class="pill ${mode === m ? 'on' : ''}" aria-pressed="${mode === m}">${t}${counts[m] > 1 ? ` (${counts[m]})` : ''}</button>`).join('') + '</div>';
     }
     if (city) {
       const opts = byFace(A.cityOptions(G, me, P.workers[sel].city, P.workers[sel].kind));
-      const button = (o) => `<button class="opt" data-c="${o.id}" ${o.ok ? '' : 'disabled'}><b>${o.label}</b><br><span class="dim">${o.detail}</span>${lacking(o)}</button>`;
+      const button = (o) => `<button class="opt" data-c="${o.id}" ${o.ok ? '' : 'disabled'}><b>${o.label}</b><small>${o.detail}</small>${lacking(o)}</button>`;
       /* je ein Reiter; die Zahl sagt, wie viel dort gerade geht */
       const groups = TABS.map(([id, name, kinds]) => ({ id, name, list: opts.filter((o) => kinds.includes(o.id.split(':')[0])) }))
         .filter((g) => g.list.length);
@@ -514,26 +516,26 @@
       const yes = open.list.filter((o) => o.ok), no = open.list.filter((o) => !o.ok);
       html += '<div class="tabs" role="tablist">' + groups.map((g) => {
         const n = g.list.filter((o) => o.ok).length;
-        return `<button role="tab" data-tab="${g.id}" aria-selected="${g === open}" class="${g === open ? 'on' : ''}">${g.name}${n ? ` <b>${n}</b>` : ''}</button>`;
+        return `<button role="tab" data-tab="${g.id}" aria-selected="${g === open}" class="pill ${g === open ? 'on' : ''}">${g.name}${n ? ` <b>${n}</b>` : ''}</button>`;
       }).join('') + '</div>' +
-        `<div class="choices">${yes.map(button).join('') || '<p class="none">Hier geht gerade nichts.</p>'}${open.id === 'leute' ? refreshButtons() : ''}</div>` +
+        `<div class="choices">${yes.map(button).join('') || '<p class="note none">Hier geht gerade nichts.</p>'}${open.id === 'leute' ? refreshButtons() : ''}</div>` +
         (no.length ? `<details><summary>Noch nicht möglich (${no.length})</summary><div class="choices">${no.map(button).join('')}</div></details>` : '');
     }
-    if (G.done.ether && G.done.city) html += '<div class="warn">Beide Einsätze sind gemacht. Beende den Zug.</div>';
-    else if (G.done.ether) html += '<div class="warn">Im Äther warst du in diesem Zug. Jetzt noch ein Einsatz in der Stadt, oder beende den Zug.</div>';
-    else if (G.done.city) html += '<div class="warn">In der Stadt warst du in diesem Zug. Jetzt noch ein Einsatz im Äther, oder beende den Zug.</div>';
+    if (G.done.ether && G.done.city) html += '<div class="note">Beide Einsätze sind gemacht. Beende den Zug.</div>';
+    else if (G.done.ether) html += '<div class="note">Im Äther warst du in diesem Zug. Jetzt noch ein Einsatz in der Stadt, oder beende den Zug.</div>';
+    else if (G.done.city) html += '<div class="note">In der Stadt warst du in diesem Zug. Jetzt noch ein Einsatz im Äther, oder beende den Zug.</div>';
     else if (!A.workersFor(G, me, 'ether').length && usable.size)
-      html += '<div class="warn">Kein Arbeiter mehr für den Äther frei: Fliegen, Ernten, Entern und Kämpfen wieder nächste Runde.</div>';
+      html += '<div class="note">Kein Arbeiter mehr für den Äther frei: Fliegen, Ernten, Entern und Kämpfen wieder nächste Runde.</div>';
     html += '<div class="bar">';
     P.workers.forEach((w, i) => {
       const val = w.kind === 'hero' ? `Äther ${w.ether}<br>Stadt ${w.city}` : (w.ether ?? w.city);
       const [icon, name] = names[w.kind];
       const skill = A.SKILLS[w.skill];
-      html += `<button data-w="${i}" class="token ${i === sel ? 'on' : ''}${w.used && !usable.has(i) ? ' used' : ''}" title="${w.name || name}${skill ? `: ${skill.name}, ${A.skillText(w)}` : ''}" ${usable.has(i) ? '' : 'disabled'}><span>${icon}${skill ? skill.icon : ''}</span><small>${w.name || name}</small><b>${val}</b>${w.used ? `<em class="did">${A.again(P, w) ? '↻ noch 1×' : '✓ ' + w.did}</em>` : ''}</button>`;
+      html += `<button data-w="${i}" aria-pressed="${i === sel}" class="token ${i === sel ? 'on' : ''}${w.used && !usable.has(i) ? ' used' : ''}" title="${w.name || name}${skill ? `: ${skill.name}, ${A.skillText(w)}` : ''}" ${usable.has(i) ? '' : 'disabled'}><span>${icon}${skill ? skill.icon : ''}</span><small>${w.name || name}</small><b>${val}</b>${w.used ? `<em class="did">${A.again(P, w) ? '↻ noch 1×' : '✓ ' + w.did}</em>` : ''}</button>`;
     });
-    if (G.done.ether || G.done.city) html += '<button data-end="1" class="round on">Zug beenden</button>';
-    if (past.length) html += '<button data-undo="1" class="round">↶ Rückgängig</button>';
-    html += '<button data-pass="1" class="round">Runde passen</button></div>';
+    if (G.done.ether || G.done.city) html += `<button data-end="1" class="pill${aimed ? '' : ' primary'}">Zug beenden</button>`;
+    if (past.length) html += '<button data-undo="1" class="pill">↶ Rückgängig</button>';
+    html += '<button data-pass="1" class="pill">Runde passen</button></div>';
     box.innerHTML = html;
   }
 
@@ -680,6 +682,12 @@
     draw();
   }
 
+  /* Der Fuß aller Dialoge: links zurück, rechts Nebenaktionen, ganz rechts die eine Hauptaktion */
+  const foot = ({ back = '', more = '', main = '' }) => `<div class="foot">${back}<span></span>${more}${main}</div>`;
+  /* Ergebnis und Meldung: Bild, Geschichte, Folge */
+  const result = (title, body, buttons, kind = '') => `<div class="result ${kind}"><h2>${title}</h2>${body}${foot(buttons)}</div>`;
+  const next = (text = 'Weiter') => ({ main: `<button class="primary">${text}</button>` });
+
   /* close: nur bei Dialogen, die man wegklicken darf. Sie haben alle dasselbe ✕ oben rechts und hören auf Esc.
      Wo eine Entscheidung ansteht (Ereignis, Heldenwahl, Meldungen), fehlt close. */
   let dismiss = null;
@@ -724,11 +732,11 @@
     if (fx.next) parts.push('✨ die Geschichte geht weiter');
     return parts.join(', ') || 'nichts gewonnen, nichts verloren';
   }
+  const REROLL = { back: '<button data-r="keep" class="quiet">Wurf annehmen</button>', main: '<button data-r="reroll" class="primary">🎲 Neu werfen</button>' };
   /* Forschung 3: ein misslungenes Wagnis darf einmal je Runde neu gewürfelt werden */
   function askReroll() {
     const pd = G.pending, i = pd.choice, drawn = pd.events[i], ev = A.EVENTS[drawn], Art = window.AetherArt;
-    modal(`<div class="result"><h2>${ev.name}</h2>${Art.scene(ev.art ?? drawn)}${Art.die(pd.roll)}<div><p>Fehlschlag: Du brauchst ${pd.need}–6. Deine Forschung erlaubt einen neuen Wurf.</p></div>
-      <button data-r="reroll">🎲 Neu werfen</button> <button data-r="keep" class="quiet">Wurf annehmen</button></div>`, (b) => settle(i, b.dataset.r), 'event');
+    modal(result(ev.name, `${Art.scene(ev.art ?? drawn)}${Art.die(pd.roll)}<p class="sum">Fehlschlag: Du brauchst ${pd.need}–6. Deine Forschung erlaubt einen neuen Wurf.</p>`, REROLL), (b) => settle(i, b.dataset.r), 'event');
   }
 
   function settle(i, choice) {
@@ -738,32 +746,31 @@
     send();
     if (G.pending?.roll) return askReroll();
     const scene = G.scene;
-    const beast = scene && scene.beast ? `<p class="story alarm-story">🐙 Ein Schrei über euch! Der Lärm hat etwas geweckt: <b>${scene.beast.name}</b> (Stärke ${scene.beast.power}) schiebt sich aus den Wolken.</p>` : '';
+    const beast = scene && scene.beast ? `<p class="story bad">🐙 Ein Schrei über euch! Der Lärm hat etwas geweckt: <b>${scene.beast.name}</b> (Stärke ${scene.beast.power}) schiebt sich aus den Wolken.</p>` : '';
     const crash = scene && scene.crashed ? '<p class="story">Das Schiff sackt ab. Ein Schlepper bringt euch mit letzter Kraft in den Hafen.</p>' : '';
     const shield = scene && scene.shielded ? '<p class="story">🔮 Der Ätherschild flammt auf und fängt den Schlag ab.</p>' : '';
-    modal(`<div class="result"><h2>${ev.name}</h2>${Art.scene(ev.art ?? drawn)}${scene && scene.roll ? Art.die(scene.roll) : ''}${scene ? `<p class="story">${tale[scene.ending]}</p>` : ''}${shield}${beast}${crash}<div><p>${text}</p></div><button>${G.pending ? 'Wie geht es weiter?' : 'Weiter'}</button></div>`,
+    modal(result(ev.name, `${Art.scene(ev.art ?? drawn)}${scene && scene.roll ? Art.die(scene.roll) : ''}${scene ? `<p class="story">${tale[scene.ending]}</p>` : ''}${shield}${beast}${crash}<p class="sum">${text}</p>`, next(G.pending ? 'Wie geht es weiter?' : 'Weiter')),
       () => { if (G.pending) return showEvent(); dlg.close(); run(() => advance(true)); }, 'event');
   }
 
   /* Letzte Fahrt: vorher nachfragen, danach den Würfel zeigen */
   function askRide() {
     const P = G.players[me], bonus = A.dieBonus(P), need = A.RIDE_NEED - bonus;
-    modal(`<div class="result"><h2>🐉 Letzte Fahrt</h2><p class="story">Mitten ins Nest des Schlundwyrms. Wer heil zurückkommt, von dem spricht die ganze Stadt.</p>
-      <div><p>Würfel ${need}–6${bonus ? ' (mit +1 aus der Forschung)' : ''}: <b>+${A.RIDE_FAME} Ruf</b><br>Sonst: die Fracht ist weg und ${A.RIDE_DMG} Schaden. Nur einmal je Partie.</p></div>
-      <button data-r="go">🎲 Wagen</button> <button data-r="no" class="quiet">Doch nicht</button></div>`, (b) => {
+    modal(result('🐉 Letzte Fahrt', `<p class="story">Mitten ins Nest des Schlundwyrms. Wer heil zurückkommt, von dem spricht die ganze Stadt.</p>
+      <p class="sum">Würfel ${need}–6${bonus ? ' (mit +1 aus der Forschung)' : ''}: <b>+${A.RIDE_FAME} Ruf</b><br>Sonst: die Fracht ist weg und ${A.RIDE_DMG} Schaden. Nur einmal je Partie.</p>`,
+    { back: '<button data-r="no" class="quiet">Doch nicht</button>', main: '<button data-r="go" class="primary">🎲 Wagen</button>' }), (b) => {
       dlg.close();
       if (b.dataset.r === 'go') doAct({ type: 'ride', worker: sel });
     }, 'event', shut);
   }
   function showRide() {
     const { roll, won, summary } = G.scene;
-    modal(`<div class="result"><h2>${won ? '🎉 Die Fahrt ist geglückt!' : '💥 Die Fahrt ist gescheitert'}</h2>${window.AetherArt.die(roll)}<div><p>${summary}</p></div><button>Weiter</button></div>`,
+    modal(result(won ? '🎉 Die Fahrt ist geglückt!' : '💥 Die Fahrt ist gescheitert', `${window.AetherArt.die(roll)}<p class="sum">${summary}</p>`, next()),
       () => { dlg.close(); run(() => advance(true)); }, 'event');
   }
   function rerollRide() {
     const pd = G.pending;
-    modal(`<div class="result"><h2>🐉 Letzte Fahrt</h2>${window.AetherArt.die(pd.roll)}<div><p>Fehlschlag: Du brauchst ${pd.need}–6. Deine Forschung erlaubt einen neuen Wurf.</p></div>
-      <button data-r="reroll">🎲 Neu werfen</button> <button data-r="keep" class="quiet">Wurf annehmen</button></div>`, (b) => {
+    modal(result('🐉 Letzte Fahrt', `${window.AetherArt.die(pd.roll)}<p class="sum">Fehlschlag: Du brauchst ${pd.need}–6. Deine Forschung erlaubt einen neuen Wurf.</p>`, REROLL), (b) => {
       if (A.resolve(G, 0, b.dataset.r) === null) return;
       send();
       showRide();
@@ -778,13 +785,13 @@
       const ev = A.EVENTS[e];
       const tale = window.AetherTales[ev.name];
       return `<article class="playcard">${Art.scene(ev.art ?? e)}<h3>${ev.name}</h3><p>${tale ? tale.intro : ev.text}</p>
-        <button class="choice" data-e="${i}" data-r="0"><b>Sicher: ${ev.safe[0]}</b><span>${outcome(pd, ev.safe[1])}</span></button>
-        <button class="choice" data-e="${i}" data-r="1"><b>🎲 Riskant: ${ev.risk[0]}</b><span>Würfel ${Math.max(1, pd.need)}–6: ${outcome(pd, ev.risk[1])}</span>${pd.need > 1 ? `<span>Würfel 1–${pd.need - 1}: ${outcome(pd, ev.risk[2])}${ev.sequel ? '' : ', Lärm lockt oft Bestien an'}</span>` : ''}</button></article>`;
+        <button class="opt" data-e="${i}" data-r="0"><b>Sicher: ${ev.safe[0]}</b><small>${outcome(pd, ev.safe[1])}</small></button>
+        <button class="opt" data-e="${i}" data-r="1"><b>🎲 Riskant: ${ev.risk[0]}</b><small>Würfel ${Math.max(1, pd.need)}–6: ${outcome(pd, ev.risk[1])}</small>${pd.need > 1 ? `<small>Würfel 1–${pd.need - 1}: ${outcome(pd, ev.risk[2])}${ev.sequel ? '' : ', Lärm lockt oft Bestien an'}</small>` : ''}</button></article>`;
     }).join('');
     const lead = A.EVENTS[pd.events[0]].sequel ? '<b>Die Geschichte geht weiter …</b>' : two ? '<b>Wähle eine einzige Möglichkeit.</b> Kaelen sieht zwei Ereignisse, das andere verfällt.' : '<b>Wähle eine Möglichkeit.</b>';
     const P = G.players[pd.player];
     const f = A.FINDS[pd.find];
-    const find = f ? `<button class="choice find" data-e="0" data-r="find"><b>${f.icon} Fund bergen statt ernten: ${f.name}</b><span>${f.text}. Keine Ressourcen, kein Risiko.</span></button>` : '';
+    const find = f ? `<button class="opt find" data-e="0" data-r="find"><b>${f.icon} Fund bergen statt ernten: ${f.name}</b><small>${f.text}. Keine Ressourcen, kein Risiko.</small></button>` : '';
     const state = `<div class="hold-strip">${Card.portrait(A.faceOf(P))}<span>Frachtraum: <b>${A.cargoFree(P)}</b> Plätze frei</span><span>Schaden: <b class="${P.damage ? 'bad' : ''}">${P.damage}</b> (Absturz ab ${A.HULL - 1})</span>${pd.base ? `<span>Dein Arbeiter (Wert ${pd.value}) bringt <b>${pd.base}</b>, Wagnis gelingt ab <b>${Math.max(1, pd.need)}</b>${pd.bonus ? ' (mit +1 aus der Forschung)' : ''}</span>` : ''}</div>`;
     modal(`<h2>Ereignis</h2><div>${lead}</div><div class="draw">${cards}</div>${find}${state}`, (b) => {
       settle(+b.dataset.e, b.dataset.r === 'find' ? 'find' : b.dataset.r === '1');
@@ -793,10 +800,10 @@
 
   function showEnd() {
     const all = G.players.map((_, i) => A.score(G, i)), s = [all[me], all[1 - me]];
-    const rows = Object.keys(s[0].parts).map((k) => `<div class="row"><span>${k}</span><span>${s[0].parts[k]} : ${s[1].parts[k]}</span></div>`).join('');
+    const rows = Object.keys(s[0].parts).map((k) => `<tr><th scope="row">${k}</th><td>${s[0].parts[k]} : ${s[1].parts[k]}</td></tr>`).join('');
     const title = s[0].total > s[1].total ? 'Du führst den Stadtrat!' : s[0].total < s[1].total ? `${A.heroOf(G.players[1 - me]).name} übernimmt den Vorsitz` : 'Unentschieden';
     const duel = [G.players[me], G.players[1 - me]].map((P, i) => `<div class="${s[i].total < s[1 - i].total ? 'lost' : ''}">${Card.portrait(A.faceOf(P), true)}<span>${i ? A.heroOf(P).name : 'Du'}</span><b>${s[i].total}</b></div>`).join('');
-    modal(`<h2>${title}</h2><div class="duel">${duel}</div>${rows}<p><button>Neue Partie</button> <button data-x="export">💾 Export</button></p>`,
+    modal(`<h2>${title}</h2><div class="duel">${duel}</div><table class="table"><tbody>${rows}</tbody></table>${foot({ more: '<button data-x="export">💾 Export</button>', main: '<button class="primary">Neue Partie</button>' })}`,
       (b) => (b.dataset.x === 'export' ? showExport(showEnd) : start()), 'end');
   }
 
@@ -812,7 +819,7 @@
       <h4>Worum es geht</h4>${list(r.goal)}<h4>Zeit</h4><p>${r.time}</p>
       <h4>Deine Optionen jetzt</h4>${r.options.length ? list(r.options) : '<p>Diese Runde ist nichts mehr zu tun.</p>'}
       <h4>Worauf du achten solltest</h4>${list(r.watch)}
-      <button data-r="go">Schließen</button> <button data-r="auto">${autoReport ? 'Nicht mehr jede Runde zeigen' : 'Jede Runde zeigen'}</button>`, (b) => {
+      ${foot({ back: `<button data-r="auto" class="quiet">${autoReport ? 'Nicht mehr jede Runde zeigen' : 'Jede Runde zeigen'}</button>`, main: '<button data-r="go" class="primary">Weiterspielen</button>' })}`, (b) => {
       if (b.dataset.r === 'auto') {
         autoReport = !autoReport;
         localStorage.setItem('aether.report', autoReport ? '1' : '0');
@@ -833,7 +840,7 @@
     if (!range) return true;
     const [min, max, n] = range;
     const choices = Array.from({ length: max - min + 1 }, (_, k) => min + k)
-      .map((w) => `<button class="opt" data-wood="${w}">Über Bord: ${[w && `🌲 ${w} Holz`, n - w && `⛰️ ${n - w} Stein`].filter(Boolean).join(' und ')}</button>`).join('');
+      .map((w) => `<button class="opt" data-wood="${w}"><b>Über Bord:</b> ${[w && `🌲 ${w} Holz`, n - w && `⛰️ ${n - w} Stein`].filter(Boolean).join(' und ')}</button>`).join('');
     await new Promise((done) => modal(`<div class="result"><h2>🌊 Fracht geht verloren</h2><p class="story">Der beschädigte Frachtraum fasst nicht mehr alles. ${n} ${n > 1 ? 'Plätze sind' : 'Platz ist'} zu viel. Was fliegt raus?</p><div class="replies">${choices}</div></div>`,
       (b) => { if (A.jettison(game, me, +b.dataset.wood)) { dlg.close(); done(); } }, 'event'));
     if (game !== G) return false;
@@ -901,7 +908,7 @@
     for (const t of mine) {
       heard = Math.max(heard, t.n || 0);
       if (t.sound) Snd.play(t.sound);
-      await new Promise((done) => modal(`<div class="result"><h2>${t.icon} ${t.title}</h2><p class="story">${t.text}</p><div><p>${t.summary}</p></div><button>Weiter</button></div>`,
+      await new Promise((done) => modal(result(`${t.icon} ${t.title}`, `<p class="story">${t.text}</p><p class="sum">${t.summary}</p>`, next()),
         () => { dlg.close(); done(); }, 'event'));
       if (game !== G) return true;
     }
@@ -940,20 +947,17 @@
   async function cheer({ beast: b, loot }) {
     const won = !G.beasts.includes(b);
     Snd.play('victory');
-    await new Promise((done) => modal(`<div class="result cheer"><h2>${won ? '🎉 Yeah, du hast gewonnen!' : '💥 Yeah, Volltreffer!'}</h2>
-      <div class="stage">${Card.portrait(A.faceOf(G.players[me]), true)}</div>
+    await new Promise((done) => modal(result(won ? '🎉 Yeah, du hast gewonnen!' : '💥 Yeah, Volltreffer!', `<div class="stage">${Card.portrait(A.faceOf(G.players[me]), true)}</div>
       <p class="story">${won ? `${b.name} ist besiegt. Die ganze Mannschaft jubelt!` : `${b.name} taumelt. Noch ${b.hp} Treffer, dann ist es geschafft!`}</p>
-      <div><p>Beute: ${loot}</p></div>
-      <button>${won ? 'Juhu! Weiter' : 'Weiter so!'}</button></div>`, () => { dlg.close(); done(); }, 'event'));
+      <p class="sum">Beute: ${loot}</p>`, next(won ? 'Juhu! Weiter' : 'Weiter so!'), 'cheer'), () => { dlg.close(); done(); }, 'event'));
   }
 
   /* Baut der Gegner ein öffentliches Gebäude, bleibt die Meldung stehen, bis man sie bestätigt */
   async function announce({ id, shares }) {
     const b = A.PUBLIC[id];
     const mine = shares ? `Deine Fähnchen bringen dir +${b.fame * shares} ⭐ Ruf${b.gold ? ` und +${b.gold * shares} 🪙 Gold` : ''}.` : 'Du hattest kein Fähnchen und gehst leer aus.';
-    await new Promise((done) => modal(`<div class="result"><h2>🏛️ ${A.heroOf(G.players[1 - me]).name} hat gebaut: ${b.name}</h2>
-      <p class="story">${b.text}. Das Gebäude steht jetzt auch dir offen.${id === 'denkmal' && G.finale > G.round ? ' Nach dieser Runde folgen noch genau 3 Runden.' : ''}</p>
-      <div><p>Aus dem Stadtlager: ${price(b)}<br>${mine}</p></div><button>Verstanden</button></div>`, () => { dlg.close(); done(); }, 'event'));
+    await new Promise((done) => modal(result(`🏛️ ${A.heroOf(G.players[1 - me]).name} hat gebaut: ${b.name}`, `<p class="story">${b.text}. Das Gebäude steht jetzt auch dir offen.${id === 'denkmal' && G.finale > G.round ? ' Nach dieser Runde folgen noch genau 3 Runden.' : ''}</p>
+      <p class="sum">Aus dem Stadtlager: ${price(b)}<br>${mine}</p>`, next('Verstanden')), () => { dlg.close(); done(); }, 'event'));
   }
 
   $('actions').addEventListener('click', (e) => {
@@ -1101,6 +1105,7 @@
   cv.addEventListener('mouseleave', () => { lastMove = null; hideTip(); draw(); });
   /* T wechselt die Zielebene: automatisch → Oben → Mitte → Unten */
   window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !dlg.open && !$('menu').hidden) { openMenu(false); $('menubtn').focus(); return; }
     if (e.key === 'Escape' && !dlg.open && !$('book').hidden) openBook(false);
     if (e.key === 'Escape' && !dlg.open) openViews(false);
     if (e.key.toLowerCase() !== 't' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || dlg.open || !G || !flying()) return;
@@ -1166,6 +1171,7 @@
     if (!b) return;
     openViews(false);
     if (b.id === 'ground') {
+      b.setAttribute('aria-pressed', !ground);
       ground = !ground;
       localStorage.setItem('aether.ground', ground ? '1' : '0');
       b.classList.toggle('on', ground);
@@ -1174,10 +1180,16 @@
     else if (b.dataset.ship) { view.focusOn(G.players[me]); draw(); }
     else if (b.dataset.f !== undefined) {
       focus = b.dataset.f === '' ? null : +b.dataset.f;
-      $('camera').querySelectorAll('[data-f]').forEach((x) => x.classList.toggle('on', x === b));
+      $('camera').querySelectorAll('[data-f]').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); });
       draw();
     }
   });
+
+  /* Menü für alles, was nicht zum Zug gehört. Eine Wahl schließt es, nur der Ton lässt es offen */
+  const openMenu = (on) => { $('menu').hidden = !on; $('menubtn').setAttribute('aria-expanded', on); };
+  $('menubtn').onclick = () => { openMenu($('menu').hidden); if (!$('menu').hidden) $('menu').querySelector('button').focus(); };
+  document.addEventListener('pointerdown', (e) => { if (!e.target.closest('#menu, #menubtn')) openMenu(false); });
+  $('menu').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && b.id !== 'mute') openMenu(false); });
 
   $('pixel').addEventListener('click', (e) => {
     if (e.target.closest('[data-peek]')) {
@@ -1217,7 +1229,7 @@
     <p><b>Inselfunde:</b> Manchmal liegt beim Ernten etwas zwischen den Wurzeln. Du nimmst es <b>statt</b> der Ressourcen mit. ${Object.values(A.FINDS).map((f) => `${f.icon} ${f.name}: ${f.text}.`).join(' ')}</p>
     <p><b>Gebäudeaufträge:</b> Jedes öffentliche Gebäude, das steht, hängt einen Auftrag aus. Erfüllen ist eine Stadtaktion, offen für beide, und bringt Ruf, meist auch eine Stufe Einfluss. Ein neuer folgt in der nächsten Runde. Das abgegebene Material geht <b>nicht</b> ins Stadtlager.</p></details>
     <details name="rules"><summary>Kamera und Stadt</summary>
-    <p><b>Kamera mit Maus:</b> rechte Taste ziehen dreht, Umschalt + Ziehen verschiebt, das Mausrad zoomt. <b>Am Touchscreen:</b> ein Finger dreht und neigt, zwei Finger spreizen oder zusammenziehen zoomt, zwei Finger gemeinsam ziehen verschiebt. Die Ebenen haben Farben: <b style="color:#ff9f43">Unten</b>, <b style="color:#3fe0ff">Mitte</b>, <b style="color:#ff7ad9">Oben</b>.</p>
+    <p><b>Kamera mit Maus:</b> rechte Taste ziehen dreht, Umschalt + Ziehen verschiebt, das Mausrad zoomt. <b>Am Touchscreen:</b> ein Finger dreht und neigt, zwei Finger spreizen oder zusammenziehen zoomt, zwei Finger gemeinsam ziehen verschiebt. Die Ebenen haben Farben: <b style="color:var(--level-0)">Unten</b>, <b style="color:var(--level-1)">Mitte</b>, <b style="color:var(--level-2)">Oben</b>.</p>
     <p><b>Stadt:</b> Klick auf den Turm oder die Felder darum. Die Bewohner stehen vor ihren Gebäuden und haben Geschichten und Aufgaben (angenommene Aufgaben – goldener Ring: läuft, grüner Ring: bereit zum Abgeben). Ansprechen kannst du sie, wenn dein Schiff im Hafen liegt; höchstens 3 Aufträge sind gleichzeitig offen. Dein Rivale erledigt dieselben Aufträge für sich, nach denselben Regeln. Die Ansicht „Stadt“ blendet den Ätherraum aus, „Übersicht“ zeigt wieder alles. Annehmen und Zuhören kostet keinen Arbeiter. Was du den Leuten bringst, geht <b>nicht</b> ins Stadtlager.</p></details>
     <details name="rules"><summary>Wind und Einschläge</summary>
     <p>Die Pfeile zeigen, wohin der Wind die Inseln am Rundenende treibt. Rammen sie dein Schiff, gibt es Schaden. In Runde 7 erwacht der Schlundwyrm.</p>
@@ -1274,12 +1286,12 @@
     const heroes = Object.entries(A.HEROES).map(([id, h]) => {
       const faces = ['f', 'm'].map((look) => {
         const v = A.heroOf({ hero: id, look });
-        return `<button data-h="${id}" data-look="${look}" ${taken.includes(id) ? 'disabled' : ''} aria-label="${v.name}, ${v.title}, ${look === 'f' ? 'weiblich' : 'männlich'}">${Card.portrait(`${id}-${look}`, true)}<b style="color:${h.color}">${v.name}</b><span class="dim">${taken.includes(id) ? 'vergeben' : v.title}</span></button>`;
+        return `<button data-h="${id}" data-look="${look}" ${taken.includes(id) ? 'disabled' : ''} aria-label="${v.name}, ${v.title}, ${look === 'f' ? 'weiblich' : 'männlich'}">${Card.portrait(`${id}-${look}`, true)}<b>${v.name}</b><span class="dim">${taken.includes(id) ? 'vergeben' : v.title}</span></button>`;
       }).join('');
       return `<section style="--who:${h.color}"><div class="looks">${faces}</div><p>Äther ${h.ether} · Stadt ${h.city}<br>${h.text}</p></section>`;
     }).join('');
     const again = () => picker(head, onPick, { taken, extra, onExtra });
-    modal(`${head}<p class="dim legend"><b>Äther:</b> Flugweite, Entern und Kampf draußen · <b>Stadt:</b> Geschick beim Anheuern und Bauen</p><div class="heroes">${heroes}</div>${extra}`, (b) => {
+    modal(`${head}<p class="dim"><b>Äther:</b> Flugweite, Entern und Kampf draußen · <b>Stadt:</b> Geschick beim Anheuern und Bauen</p><div class="heroes">${heroes}</div>${extra}`, (b) => {
       if (!b.dataset.h) return onExtra(b);
       const hero = b.dataset.h, look = b.dataset.look;
       if (hero === 'brida') return pickTracks((picks) => onPick({ hero, look, picks }), again);
@@ -1288,18 +1300,20 @@
   }
 
   function pickTracks(done, back) {
-    const buttons = Object.entries(A.TRACKS).map(([id, name]) => `<button class="opt" data-p="${id}"><b>${name}</b><br><span class="dim">${A.LEVEL_TEXT[id][0]}</span></button>`).join('');
-    modal(`<h2>Baupläne</h2><p>Auf welcher Einflussleiste beginnst du mit Stufe 1?</p>${buttons}<button data-back="1" class="quiet">Zurück</button>`, (b) => (b.dataset.back ? back() : done([b.dataset.p])), 'pick');
+    const buttons = Object.entries(A.TRACKS).map(([id, name]) => `<button class="opt" data-p="${id}"><b>${name}</b><small>${A.LEVEL_TEXT[id][0]}</small></button>`).join('');
+    modal(`<h2>Baupläne</h2><p>Auf welcher Einflussleiste beginnst du mit Stufe 1?</p>${buttons}${foot({ back: '<button data-back="1" class="quiet">Zurück</button>' })}`, (b) => (b.dataset.back ? back() : done([b.dataset.p])), 'ask');
   }
 
   /* Startbildschirm: neue Partie, laufende Partien, Einladung per Code */
   function start() {
     leave();
     const solo = store(SAVE, null), list = Object.entries(rooms()).sort((a, b) => b[1].at - a[1].at);
-    const games = (solo?.v === 2 && !solo.G.over ? `<button class="opt" data-solo="1">▶ Weiter gegen die KI <span class="dim">Runde ${solo.G.round}</span></button>` : '') +
-      list.map(([code]) => `<div class="gamerow"><button class="opt" data-room="${code}">▶ Online-Partie ${code} <span class="dim" data-status="${code}">…</span></button><button class="quiet" data-forget="${code}" title="Aus der Liste nehmen">✕</button></div>`).join('');
+    const games = (solo?.v === 2 && !solo.G.over ? `<button class="opt" data-solo="1"><b>▶ Weiter gegen die KI</b><small>Runde ${solo.G.round}</small></button>` : '') +
+      list.map(([code]) => `<div class="gamerow"><button class="opt" data-room="${code}"><b>▶ Online-Partie ${code}</b><small data-status="${code}">…</small></button><button class="x" data-forget="${code}" aria-label="Aus der Liste nehmen" title="Aus der Liste nehmen">✕</button></div>`).join('');
     picker('<h2>Aethercore</h2><p>Die Welt ist zerbrochen. Wer führt künftig den Rat der Turmstadt? Wähle deinen Champion.</p>', seats, {
-      extra: `${games}<div class="bar"><input id="code" maxlength="6" placeholder="Code" aria-label="Einladungscode" autocomplete="off"><button data-code="1">Mit Code beitreten</button></div><button data-story="1" class="quiet">📜 Vorgeschichte ansehen</button>`,
+      extra: `${games && `<div class="or">oder weiterspielen</div>${games}`}<div class="or">oder einer Einladung folgen</div>
+        <div class="inline"><label class="field">Einladungscode<input id="code" maxlength="6" placeholder="6 Zeichen" autocomplete="off"></label><button data-code="1">Mit Code beitreten</button></div>
+        ${foot({ back: '<button data-story="1" class="quiet">Vorgeschichte ansehen</button>' })}`,
       onExtra: (b) => {
         const d = b.dataset;
         if (d.story) return intro();
@@ -1324,16 +1338,17 @@
     const others = Object.keys(A.HEROES).filter((h) => h !== mine.hero);
     const choose = others.map((h) => `<option value="${h}">${heroName({ hero: h })}</option>`).join('');
     modal(`<h2>Zweiter Platz</h2><p>Du spielst <b>${heroName(mine)}</b>. Gegen wen?</p>
-      <div class="bar"><label>Champion der KI <select id="rival"><option value="">zufällig</option>${choose}</select></label><button data-x="ai">🤖 Gegen die KI spielen</button></div>
-      <div class="bar"><button data-x="invite">🔗 Mitspieler einladen</button></div>${note ? `<p class="warn">${note}</p>` : ''}<button data-x="back" class="quiet">Zurück</button>`, (b) => {
+      <div class="inline"><label class="field">Champion der KI<select id="foe"><option value="">zufällig</option>${choose}</select></label><button data-x="ai">🤖 Gegen die KI spielen</button></div>
+      <div class="or">oder gegen einen Menschen</div><button data-x="invite" class="opt"><b>🔗 Mitspieler einladen</b><small>Du bekommst einen Link zum Weiterschicken.</small></button>
+      ${note ? `<p class="note warn">${note}</p>` : ''}${foot({ back: '<button data-x="back" class="quiet">Zurück</button>' })}`, (b) => {
       if (b.dataset.x === 'back') return start();
-      if (b.dataset.x === 'ai') return launch(mine, dlg.querySelector('#rival').value);
+      if (b.dataset.x === 'ai') return launch(mine, dlg.querySelector('#foe').value);
       b.disabled = true;
       Net.create(mine).then((r) => {
         remember(r.code, { token: r.token, seat: r.seat, at: Date.now() });
         enterRoom(r.code);
       }).catch((e) => seats(mine, e.message));
-    }, 'pick');
+    }, 'ask');
   }
 
   const chance = (list) => list[Math.floor(Math.random() * list.length)];
@@ -1371,16 +1386,16 @@
   function openLink(code, note = '') {
     if (rooms()[code]) return enterRoom(code);
     leave();
-    const lost = (text) => modal(`<h2>Einladung ${code}</h2><p class="warn">${text}</p><button>Zum Startbildschirm</button>`, start, 'pick');
+    const lost = (text) => modal(`<h2>Einladung ${code}</h2><p class="note warn">${text}</p>${foot({ main: '<button class="primary">Zum Startbildschirm</button>' })}`, start, 'ask');
     Net.info(code).then((r) => {
       if (r.started) return lost('Alle Plätze sind schon besetzt.');
       const taken = r.seats.filter(Boolean).map((s) => s.hero);
-      picker(`<h2>Einladung von ${heroName(r.seats[0])}</h2><p>Wähle deinen Champion.</p>${note ? `<p class="warn">${note}</p>` : ''}`, (mine) => {
+      picker(`<h2>Einladung von ${heroName(r.seats[0])}</h2><p>Wähle deinen Champion.</p>${note ? `<p class="note warn">${note}</p>` : ''}`, (mine) => {
         Net.join(code, mine).then((j) => {
           remember(code, { token: j.token, seat: j.seat, at: Date.now() });
           enterRoom(code);
         }).catch((e) => openLink(code, e.message));
-      }, { taken, extra: '<button data-x="1" class="quiet">Ablehnen</button>', onExtra: start });
+      }, { taken, extra: foot({ back: '<button data-x="1" class="quiet">Ablehnen</button>' }), onExtra: start });
     }).catch((e) => lost(e.message));
   }
 
@@ -1397,7 +1412,7 @@
     localStorage.setItem('aether.last', code);
     const room = { code, n: 0, turn: [], room: null, saved: s, unsent: null };
     online = room;
-    modal('<h2>Spielraum</h2><p>Verbinde …</p><button class="quiet">Zum Startbildschirm</button>', start, 'lobby');
+    modal(`<h2>Spielraum</h2><p>Verbinde …</p>${foot({ back: '<button class="quiet">Zum Startbildschirm</button>' })}`, start, 'lobby');
     room.link = Net.connect(code, mine.token,
       (msg) => {
         if (online !== room) return;
@@ -1458,15 +1473,14 @@
   function waiting() {
     const code = online.code, url = linkOf(code), mine = online.room.seats[me];
     const others = Object.keys(A.HEROES).filter((h) => h !== mine.hero);
-    modal(`<h2>Spielraum ${code}</h2><p>Du spielst <b>${heroName(mine)}</b>. Schick den Link weiter. Das Spiel beginnt, sobald der zweite Platz besetzt ist.</p>
-      <p><input readonly value="${url}" style="width:100%" aria-label="Einladungslink"></p>
-      <div class="bar"><button data-x="share">🔗 Link teilen</button></div>
-      ${mine.host ? `<div class="bar"><label>Doch die KI: <select id="rival">${others.map((h) => `<option value="${h}">${heroName({ hero: h })}</option>`).join('')}</select></label><button data-x="ai">🤖 KI übernimmt</button></div>` : ''}
-      <button data-x="menu" class="quiet">Zum Startbildschirm</button>`, (b) => {
+    modal(`<h2>Spielraum ${code}</h2><p>Du spielst <b>${heroName(mine)}</b>. Das Spiel beginnt, sobald der zweite Platz besetzt ist.</p>
+      <label class="field">Einladungslink<input readonly value="${url}"></label>
+      ${mine.host ? `<div class="or">oder gegen die KI</div><div class="inline"><label class="field">Champion<select id="foe">${others.map((h) => `<option value="${h}">${heroName({ hero: h })}</option>`).join('')}</select></label><button data-x="ai">🤖 KI übernimmt</button></div>` : ''}
+      ${foot({ back: '<button data-x="menu" class="quiet">Zum Startbildschirm</button>', main: '<button data-x="share" class="primary">🔗 Link teilen</button>' })}`, (b) => {
       const x = b.dataset.x;
       if (x === 'menu') return start();
       if (x === 'share') return share('Spielst du Aethercore mit mir?', url, b);
-      if (x === 'ai') online.link.send({ t: 'ai', seat: 1 - me, on: true, hero: dlg.querySelector('#rival').value, look: chance(['f', 'm']), picks: [] });
+      if (x === 'ai') online.link.send({ t: 'ai', seat: 1 - me, on: true, hero: dlg.querySelector('#foe').value, look: chance(['f', 'm']), picks: [] });
     }, 'lobby');
   }
 
@@ -1511,8 +1525,8 @@
     window.AetherIntro.play(modal, Card.portrait('denkmal'), () => { localStorage.setItem('aether.intro', '1'); start(); });
   }
 
-  $('help').onclick = () => { if (!dlg.open) modal(RULES + '<button>Schließen</button>', shut, 'rules', shut); };
-  const speaker = () => { $('mute').innerHTML = Snd.muted() ? '🔇 <span class="lbl">Ton aus</span>' : '🔊 <span class="lbl">Ton an</span>'; };
+  $('help').onclick = () => { if (!dlg.open) modal(RULES, () => {}, 'rules', shut); };
+  const speaker = () => { $('mute').innerHTML = Snd.muted() ? '🔇 Ton ist aus' : '🔊 Ton ist an'; };
   $('mute').onclick = () => { Snd.setMuted(!Snd.muted()); speaker(); Snd.play('turn'); };
   speaker();
   $('costs').onclick = () => { if (!dlg.open && G && !G.over) showCosts(); };
