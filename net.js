@@ -1,7 +1,7 @@
 /* Verbindung zum Spielraum: Räume anlegen und beitreten, dann ein WebSocket, der sich selbst wieder verbindet */
 (function (root) {
   'use strict';
-  const RULES = 1;                                        // bei jeder Regeländerung erhöhen: alte Geräte bleiben draußen
+  const RULES = 2;                                        // bei jeder Regeländerung erhöhen: alte Geräte bleiben draußen
 
   async function call(path, body) {
     let res, data;

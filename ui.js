@@ -280,7 +280,7 @@
     const button = (o) => `<button class="opt" data-v="${o.id}" ${o.ok ? '' : 'disabled'}><b>${o.label}</b><br><span class="dim">${o.detail}</span>${lacking(o)}</button>`;
     return `<details class="vouchers"><summary>🎟️ Gutschein einlösen: ${have}</summary><div class="choices">${byFace(list).map(button).join('')}</div></details>`;
   }
-  const PUB_SLOT = { 0: 'handel', 2: 'taverne', 3: 'rat', 5: 'denkmal' };
+  const PUB_SLOT = { [-1]: 'rat', 0: 'handel', 2: 'taverne', 5: 'denkmal' };
   function cityAt(e) {
     const m = mouse(e);
     for (const x of St.PLACES) {                                    // die Figur selbst: direkt ansprechen
@@ -291,7 +291,9 @@
       const slot = A.DIRS.findIndex((d) => d[0] === p.q && d[1] === p.r);
       for (const y of slot < 0 ? [1, 2.5, 3.6] : [0.36, 1.1]) {
         const d = near(m, view.point(p, y));
-        if (d < bd) { bd = d; found = { slot, pub: PUB_SLOT[slot], place: St.PLACES.find((x) => slotOf(x) === slot) }; }
+        /* im Turm wohnt die Archivarin, bis der Regierungssitz steht; der Platz ohne Haus und Bewohner reagiert nicht */
+        const place = slot === -1 && G.built.rat ? St.byId('rat') : St.PLACES.find((x) => slotOf(x) === slot);
+        if (d < bd && (PUB_SLOT[slot] || place)) { bd = d; found = { slot, pub: PUB_SLOT[slot], place }; }
       }
     }
     return found;
@@ -1228,7 +1230,7 @@
     <p><b>Kampf und Abfangen:</b> Werkstätten zählen hier nicht mit. Mehr Stärke bringen Kanonen.</p>
     <p><b>Luftkampf:</b> Der Sieger erbeutet Fracht (sonst 1 Gold) und eine Kanone und bekommt 1 Ruf. Ranghöher ist, wer mindestens 3 Ruf mehr hat. Wer einen Ranghöheren besiegt, bekommt 3 Ruf, der Verlierer verliert 2. Wer als Ranghöherer angreift, wird geächtet: 2 Ruf weg, auch bei einem Sieg. Schicksalsmarken verbessert die Militärleiste.</p>
     <p><b>Schiff reparieren</b> geschieht im Hafen von selbst und kostet 1 Material je Schaden; jede heile Werkstatt macht einen kostenlos. Ohne Material bleiben höchstens 2 Schäden.</p>
-    <p><b>Ätherschild:</b> Mit einem heilen Labor fängt er 1 Schaden am Schiff oder 1 Wucht gegen dein Viertel ab. <b>Stadtgeschütz:</b> Steht der Regierungssitz und hast du eine heile Werkstatt, senkt es die Wucht gegen dein Viertel oder die öffentlichen Gebäude (1 ab Militär 1, 2 ab Militär 3). Beide laden sich mit jedem Wind neu. Beschädigte Gebäude geben keinen Bonus, bis sie repariert sind.</p></details>
+    <p><b>Ätherschild:</b> Mit einem heilen Labor fängt er 1 Schaden am Schiff oder 1 Wucht gegen dein Viertel ab. <b>Stadtgeschütz:</b> Steht der Regierungssitz und hast du eine heile Werkstatt, senkt es die Wucht gegen dein Viertel oder die öffentlichen Gebäude (1 ab Militär 1, 2 ab Militär 3). Beide laden sich mit jedem Wind neu. Beschädigte Gebäude geben keinen Bonus, bis sie repariert sind. Der <b>Regierungssitz</b> wird im Turm wieder aufgebaut, ihn erreicht kein Einschlag.</p></details>
     <details name="rules"><summary>Einfluss</summary>
     <p>Drei Leisten mit je ${A.MAX_LEVEL} Stufen. Jede Stufe wirkt sofort und dauerhaft.</p>
     ${Object.entries(A.TRACKS).map(([id, name]) => `<p><b>${name}:</b> ${A.LEVEL_TEXT[id].map((t, i) => `${i + 1}. ${t}`).join(' · ')}</p>`).join('')}</details>

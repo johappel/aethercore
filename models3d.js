@@ -347,44 +347,84 @@ function publicBuilding(pub, p, top) {
     ball(0.17, mat('#ffd15c', { metalness: 0.9, roughness: 0.25, emissive: '#6a4a00' }), 0, top + 1.8, 0);
     return;
   }
-  const wall = { handel: '#d8a657', taverne: '#b9744a', rat: '#d6d2e4' }[pub];
-  const roof = { handel: '#2f7d6d', taverne: '#8c2f2f', rat: '#3d55a5' }[pub];
+  if (pub === 'rat') return councilHall(top);
+  const wall = { handel: '#d8a657', taverne: '#b9744a' }[pub];
+  const roof = { handel: '#2f7d6d', taverne: '#8c2f2f' }[pub];
   const turn = Math.atan2(world(p).x, world(p).z);                  // Tür nach außen
   house(0, top, 0, 0.8, 0.62, 0.7, wall, roof, turn);
   house(Math.cos(turn) * 0.5, top, -Math.sin(turn) * 0.5, 0.34, 0.4, 0.42, wall, roof, turn);
-  if (pub === 'rat') { cyl(0.13, 0.13, 0.6, mat(wall), 0, top + 1.1, 0); add(new T.ConeGeometry(0.2, 0.4, 8), mat(roof), 0, top + 1.6, 0); ball(0.06, brass, 0, top + 1.84, 0); }
+}
+/* Ratssaal am Fuß des Turms: Säulenvorbau mit blauem Giebel, schräg vorn links */
+function councilHall(top) {
+  const wall = mat('#d6d2e4'), roof = mat('#3d55a5', { flatShading: true });
+  const g = new T.Group(); g.rotation.y = -0.45; g.scale.set(1.15, 1.2, 1.05); g.position.y = -top * 0.2; into.add(g);
+  box(0.56, 0.38, 0.26, wall, 0, top + 0.19, 0.7, g);
+  const gable = add(new T.ConeGeometry(0.42, 0.24, 4), roof, 0, top + 0.5, 0.72, g);
+  gable.rotation.y = Math.PI / 4; gable.scale.z = 0.6;
+  [-0.22, -0.08, 0.08, 0.22].forEach((x) => cyl(0.025, 0.03, 0.34, wall, x, top + 0.17, 0.87, g, 8));
+  box(0.1, 0.2, 0.02, glow, 0, top + 0.11, 0.84, g);
+  box(0.6, 0.04, 0.12, mat('#aaa6b8'), 0, top + 0.02, 0.89, g);
+}
+/* Der Turm: als Ruine das Einzige, was den Krieg überstanden hat; mit dem Regierungssitz wiederhergestellt */
+function tower(top, whole) {
+  const stone = mat(whole ? '#cbb893' : '#9c9078', { flatShading: true });
+  cyl(0.6, 0.75, 1.5, stone, 0, top + 0.75, 0, into, 8);
+  torus(0.62, 0.05, whole ? brass : iron, 0, top + 1.5, 0, into, 8).rotation.x = Math.PI / 2;
+  const windows = whole ? [[0.66, 0.55], [0.63, 1.05], [0.47, 2.05]] : [[0.66, 0.55], [0.63, 1.05]];
+  for (let k = 0; k < 8; k++) {
+    const a = k * Math.PI / 4 + Math.PI / 8;
+    windows.forEach(([r, y], n) => {
+      const lit = whole || (k + n * 3) % 5 === 0;                    // in der Ruine brennt nur vereinzelt Licht
+      box(0.1, 0.2, 0.04, lit ? glow : iron, Math.sin(a) * r, top + y, Math.cos(a) * r).rotation.y = a;
+    });
+  }
+  if (!whole) {                                                      // abgebrochenes Obergeschoss und Schutt
+    const dark = mat('#8d826c', { flatShading: true });
+    [1.0, 0.75, 0.35, 0.55, 0.15, 0, 0.3, 0.8].forEach((h, k) => {
+      const a = k * Math.PI / 4;
+      if (h) box(0.34, h, 0.14, dark, Math.sin(a) * 0.45, top + 1.5 + h / 2, Math.cos(a) * 0.45).rotation.y = a;
+    });
+    [[0.72, 0.35, 0.16], [0.55, -0.62, 0.2], [-0.75, -0.25, 0.14], [-0.2, 0.82, 0.11], [0.1, -0.84, 0.13]].forEach(([x, z, s], k) => {
+      const rock = box(s, s * 0.7, s, dark, x, top + s * 0.3, z); rock.rotation.set(k * 0.4, k, k * 0.3);
+    });
+    return;
+  }
+  cyl(0.42, 0.55, 1.2, mat('#d9c9a0', { flatShading: true }), 0, top + 2.1, 0, into, 8);
+  torus(0.44, 0.05, brass, 0, top + 2.7, 0, into, 8).rotation.x = Math.PI / 2;
+  add(new T.ConeGeometry(0.55, 0.9, 8), mat('#b5542f', { flatShading: true }), 0, top + 3.15, 0);
+  ball(0.09, brass, 0, top + 3.65, 0);
+  for (let k = 0; k < 4; k++) {                                      // Turmuhr und Banner
+    const g = new T.Group(); g.rotation.y = k * Math.PI / 2; into.add(g);
+    cyl(0.2, 0.2, 0.05, mat('#f4ead0'), 0, top + 2.38, 0.49, g).rotation.x = Math.PI / 2;
+    torus(0.21, 0.035, brass, 0, top + 2.38, 0.52, g);
+    box(0.025, 0.14, 0.01, iron, 0, top + 2.44, 0.53, g);
+    box(0.3, 0.03, 0.03, brass, 0, top + 1.42, 0.69, g);
+    box(0.24, 0.58, 0.02, mat('#3d55a5'), 0, top + 1.11, 0.7, g);
+    ball(0.055, brass, 0, top + 1.16, 0.71, g);
+  }
+}
+/* Wo früher der Regierungssitz stand: ein kleiner Platz mit Brunnen und Bäumen */
+function square(top) {
+  cyl(0.19, 0.21, 0.14, mat('#aaa6b8'), 0, top + 0.07, 0, into, 10);
+  cyl(0.15, 0.15, 0.02, mat('#4fe3d0', { emissive: '#157a70' }), 0, top + 0.145, 0, into, 10);
+  [[-0.42, -0.2], [0.38, 0.3], [0.3, -0.42]].forEach(([x, z]) => {
+    cyl(0.025, 0.035, 0.18, mat('#4a3020'), x, top + 0.09, z, into, 6);
+    ball(0.13, mat('#5d8f3a', { flatShading: true }), x, top + 0.28, z);
+  });
 }
 function cityTile(G, p) {
   const slot = A.DIRS.findIndex((d) => d[0] === p.q && d[1] === p.r);
-  const pub = { 0: 'handel', 2: 'taverne', 3: 'rat', 5: 'denkmal' }[slot];
+  const pub = { [-1]: 'rat', 0: 'handel', 2: 'taverne', 5: 'denkmal' }[slot];
   const key = `city|${slot}|${pub ? !!G.built[pub] : ''}`;
   return [key, () => build(() => {
     cyl(0.98, 0.55, 1.25, mat('#6f5a44', { flatShading: true }), 0, -0.3, 0, into, 6);
     cyl(0.95, 0.97, 0.08, mat('#8d8272', { flatShading: true }), 0, 0.33, 0, into, 6);
     torus(0.98, 0.035, brass, 0, 0.33, 0, into, 6).rotation.set(Math.PI / 2, 0, Math.PI / 6);
     const top = 0.36;
-    if (slot < 0) {                                                 // der Turm
-      const stone = mat('#cbb893', { flatShading: true });
-      cyl(0.6, 0.75, 1.5, stone, 0, top + 0.75, 0, into, 8);
-      cyl(0.42, 0.55, 1.2, mat('#d9c9a0', { flatShading: true }), 0, top + 2.1, 0, into, 8);
-      [[0.62, 1.5], [0.44, 2.7]].forEach(([r, y]) => { torus(r, 0.05, brass, 0, top + y, 0, into, 8).rotation.x = Math.PI / 2; });
-      add(new T.ConeGeometry(0.55, 0.9, 8), mat('#b5542f', { flatShading: true }), 0, top + 3.15, 0);
-      ball(0.09, brass, 0, top + 3.65, 0);
-      for (let k = 0; k < 8; k++) {
-        const a = k * Math.PI / 4 + Math.PI / 8;
-        [[0.66, 0.55], [0.63, 1.05], [0.47, 2.05]].forEach(([r, y]) => { box(0.1, 0.2, 0.04, glow, Math.sin(a) * r, top + y, Math.cos(a) * r).rotation.y = a; });
-      }
-      for (let k = 0; k < 4; k++) {                                 // Turmuhr
-        const g = new T.Group(); g.rotation.y = k * Math.PI / 2; into.add(g);
-        cyl(0.2, 0.2, 0.05, mat('#f4ead0'), 0, top + 2.38, 0.49, g).rotation.x = Math.PI / 2;
-        torus(0.21, 0.035, brass, 0, top + 2.38, 0.52, g);
-        box(0.025, 0.14, 0.01, iron, 0, top + 2.44, 0.53, g);
-      }
-      return;
-    }
-    if (pub) {
-      if (G.built[pub]) publicBuilding(pub, p, top);
-    }                                        // Spielerviertel: die Bauten stehen auf den Plattformen (docks)
+    if (slot < 0) tower(top, !!G.built.rat);
+    if (slot === 3) square(top);
+    if (pub && G.built[pub]) publicBuilding(pub, p, top);
+                                             // Spielerviertel: die Bauten stehen auf den Plattformen (docks)
   })];
 }
 
@@ -506,7 +546,7 @@ function render(G, cam, w, h, alphaOf, ghost, folk) {
   A.ALL.filter(A.isCity).forEach((p) => {
     const [key, make] = cityTile(G, p);
     place(node(`c${p.q},${p.r}`, key, make), p, 0, 1);
-    const pub = { 0: 'handel', 2: 'taverne', 3: 'rat', 5: 'denkmal' }[A.DIRS.findIndex((d) => d[0] === p.q && d[1] === p.r)];
+    const pub = { [-1]: 'rat', 0: 'handel', 2: 'taverne', 5: 'denkmal' }[A.DIRS.findIndex((d) => d[0] === p.q && d[1] === p.r)];
     if (pub && !G.built[pub]) place(node('g' + pub, 'ghost-' + pub, () => build(() => publicBuilding(pub, p, 0.36))), p, 0, 0.42);
   });
   G.players.forEach((s, k) => { node('d' + k, `docks|${[s.houses, s.works, s.labs, s.plots].join()}`, () => docks(s, k)).position.y = -(s.rise || 0); });

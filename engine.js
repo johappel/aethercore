@@ -151,7 +151,7 @@
   const PUBLIC = {
     handel: { name: 'Handelshaus', wood: 3, stone: 3, fame: 2, gold: 2, text: 'Ermöglicht Handel, Kanonen und eine zweite Harpune' },
     taverne: { name: 'Taverne', wood: 4, stone: 2, fame: 2, gold: 2, text: 'Ermöglicht das Anheuern' },
-    rat: { name: 'Regierungssitz', wood: 2, stone: 4, fame: 3, gold: 1, text: 'Ermöglicht Einfluss für die Endwertung' },
+    rat: { name: 'Regierungssitz', wood: 2, stone: 4, fame: 3, gold: 1, text: 'Im Turm, kein Einschlag erreicht ihn. Ermöglicht Einfluss für die Endwertung' },
     denkmal: { name: 'Kriegsdenkmal', wood: 5, stone: 5, fame: 5, gold: 0, text: 'Leitet das Spielende ein' },
   };
   /* Erst die Stadt, dann das Gedenken: ohne diese drei Gebäude kein Denkmal */
@@ -358,7 +358,7 @@
   function wyrmAim(G, last) {
     const order = [null, 0, 1];
     let n = last === undefined ? 0 : (order.indexOf(last) + 1) % order.length;
-    if (order[n] === null && !CIVIC.some((id) => G.built[id])) n++;
+    if (order[n] === null && !EXPOSED.some((id) => G.built[id])) n++;
     return order[n];
   }
 
@@ -405,6 +405,7 @@
   const KINDS = ['haus', 'labor', 'werk'];                  // in dieser Reihenfolge trifft es
   const COUNT = { haus: 'houses', labor: 'labs', werk: 'works' };
   const CIVIC = ['handel', 'taverne', 'rat', 'denkmal'];
+  const EXPOSED = CIVIC.filter((id) => id !== 'rat');       // der Regierungssitz sitzt im Turm, Einschläge erreichen ihn nicht
   const SIDES = [0, 0, null, 1, 1, null];                   // welche Turmseite wem gehört (null: öffentliche Gebäude)
   const intact = (P, kind) => P[COUNT[kind]] - P.broken[kind];
   const works = (G, id) => !!G.built[id] && !G.broken[id];
@@ -436,7 +437,7 @@
   /* Ein Einschlag beschädigt bis zu "force" Gebäude. Zerstört wird nur, wenn schon alles beschädigt war. */
   function strike(G, owner, force) {
     if (owner === null) {
-      const whole = CIVIC.filter((id) => works(G, id));
+      const whole = EXPOSED.filter((id) => works(G, id));
       if (whole.length) {
         for (const id of whole.slice(0, force)) { G.broken[id] = true; log(G, `🏚️ ${PUBLIC[id].name} ist beschädigt und fällt aus.`); }
         return;

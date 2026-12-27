@@ -1,5 +1,5 @@
 /* Orte der Turmstadt: Bewohner, Geschichten und persönliche Aufgaben.
-   slot = Richtung vom Turm aus (A.DIRS), -1 = der Turm selbst. */
+   slot = Richtung vom Turm aus (A.DIRS), -1 = der Turm selbst, -2 = Ratssaal an seinem Fuß. */
 (function (root) {
   'use strict';
 
@@ -44,7 +44,7 @@
           need: { deed: 'boards', n: 2 }, reward: { gold: 4, fame: 1 },
           done: 'Du hast ein Talent dafür, Dinge mitzunehmen, die niemandem gehören.' },
       ] },
-    { id: 'rat', slot: 3, place: 'Regierungssitz', who: 'Schreiber Quill', icon: '🪶',
+    { id: 'rat', slot: -2, place: 'Regierungssitz', who: 'Schreiber Quill', icon: '🪶',
       greet: 'Der Rat tagt nicht. Der Rat hat kein Dach. Ich führe trotzdem Protokoll.',
       quests: [
         { title: 'Beweisstück', story: 'Für einen Antrag an den künftigen Rat brauche ich Altes Wissen. Eines genügt.',

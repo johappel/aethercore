@@ -18,6 +18,7 @@
 
   /* Standplatz der Bewohner: vor ihrem Gebäude am äußeren Rand des Feldes */
   function folkAt(slot) {
+    if (slot === -2) return { x: -0.8, y: 0.37, z: 0.42, turn: -0.8 };     // Schreiber vor dem Ratssaal
     if (slot < 0) return { x: 0.42, y: 0.37, z: 0.72, turn: 0.4 };
     const c = world({ q: A.DIRS[slot][0], r: A.DIRS[slot][1] }), len = Math.hypot(c.x, c.z);
     const ux = c.x / len, uz = c.z / len;
@@ -249,13 +250,24 @@
       const box = models ? () => {} : prism;              // die Gebäude kommen aus models3d.js
       box(c, -0.9, 0.35, 0.55, 0.98, '#8a7052', { stroke: '#e9b95b88' });
       const top = 0.35;
-      if (slot < 0) {                                              // der Turm
-        box(c, top, top + 1.5, 0.75, 0.55, '#cbb893', { n: 8 });
-        box(c, top + 1.5, top + 2.7, 0.55, 0.35, '#d9c9a0', { n: 8 });
-        box(c, top + 2.7, top + 3.6, 0.5, 0, '#b5542f', { n: 8 });
+      if (slot < 0) {                                              // der Turm: Ruine, bis der Regierungssitz steht
+        const whole = !!G.built.rat;
+        box(c, top, top + 1.5, 0.75, 0.55, whole ? '#cbb893' : '#9c9078', { n: 8 });
+        if (whole) {
+          box(c, top + 1.5, top + 2.7, 0.55, 0.35, '#d9c9a0', { n: 8 });
+          box(c, top + 2.7, top + 3.6, 0.5, 0, '#b5542f', { n: 8 });
+          [-0.55, 0.55].forEach((dx) => box({ x: c.x + dx, z: c.z + 0.5 }, top + 0.5, top + 1.3, 0.09, 0.09, '#3d55a5', { n: 4 }));
+          box({ x: c.x - 0.45, z: c.z + 0.55 }, top, top + 0.4, 0.26, 0.26, '#d6d2e4', { n: 4 });   // Ratssaal
+          box({ x: c.x - 0.45, z: c.z + 0.55 }, top + 0.4, top + 0.65, 0.3, 0, '#3d55a5', { n: 4 });
+        } else {
+          [[-0.25, -0.1, 0.9], [0.2, -0.2, 0.55], [0.1, 0.22, 0.3]].forEach(([dx, dz, hh]) =>
+            box({ x: c.x + dx, z: c.z + dz }, top + 1.5, top + 1.5 + hh, 0.17, 0.08, '#8d826c', { n: 4 }));
+          if (window.matchMedia('(hover: none)').matches) text(A.PUBLIC.rat.name, { ...c, y: 1.2 }, '#fff', 0.26, 11, 16);
+        }
         return;
       }
-      const pub = { 0: 'handel', 2: 'taverne', 3: 'rat', 5: 'denkmal' }[slot];
+      const pub = { 0: 'handel', 2: 'taverne', 5: 'denkmal' }[slot];
+      if (slot === 3) return;                                      // der alte Ratsplatz bleibt frei
       if (pub) {
         const built = !!G.built[pub];
         if (!built) {                                              // Name nur ohne Maus, sonst zeigt ihn das Mouseover
@@ -267,8 +279,8 @@
           box(c, top + 0.3, top + 1.7, 0.22, 0.12, '#e9e4f5', { n: 4 });
           box(c, top + 1.7, top + 2.0, 0.18, 0, '#ffd15c', { n: 4 });
         } else {
-          const wall = { handel: '#d8a657', taverne: '#b9744a', rat: '#d6d2e4' }[pub];
-          const roof = { handel: '#2f7d6d', taverne: '#8c2f2f', rat: '#3d55a5' }[pub];
+          const wall = { handel: '#d8a657', taverne: '#b9744a' }[pub];
+          const roof = { handel: '#2f7d6d', taverne: '#8c2f2f' }[pub];
           box(c, top, top + 0.75, 0.62, 0.62, wall, { n: 4 });
           box(c, top + 0.75, top + 1.35, 0.75, 0, roof, { n: 4 });
         }
@@ -386,7 +398,7 @@
       }
       for (const s of models ? [] : signs || []) {          // ohne Modelle: Zeichen statt Figuren
         const at = s.slot < 0 ? { q: 0, r: 0 } : { q: A.DIRS[s.slot][0], r: A.DIRS[s.slot][1] };
-        text(s.mark, world(at, s.slot < 0 ? 4.5 : 1.9), s.mark === '✔' ? '#7dff9a' : '#ffe95c', 0.55, 15);
+        text(s.mark, s.slot === -2 ? { ...folkAt(-2), y: 1.3 } : world(at, s.slot < 0 ? 4.5 : 1.9), s.mark === '✔' ? '#7dff9a' : '#ffe95c', 0.55, 15);
       }
       if (scene.citySlot !== null && scene.citySlot >= 0) {  // Stadtfeld unter der Maus
         const d = A.DIRS[scene.citySlot];

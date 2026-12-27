@@ -1,6 +1,6 @@
 # Aethercore: Plan für 2 oder 3 Spieler, online
 
-Stand 27.12.2026. Schritt 1 und 2 (Duell online) sind gebaut und lokal geprüft, bei Cloudflare noch nicht veröffentlicht. Alles zu dritt ist weiter nur Planung. Alle Zahlen für drei Spieler sind **Startwerte**, die die Simulation bestätigen oder widerlegen muss.
+Stand 27.12.2026. Schritt 1 und 2 (Duell online) sind gebaut und bei Cloudflare veröffentlicht. Vorgezogen ist der Regierungssitz im Turm (auch im Duell, Platz 3 bleibt dort frei, die Taverne zieht erst zu dritt um). Alles Übrige zu dritt ist weiter nur Planung. Alle Zahlen für drei Spieler sind **Startwerte**, die die Simulation bestätigen oder widerlegen muss.
 
 ## Grundsatz
 Beim Start wählt man **2 oder 3 Plätze**, und jeder Platz ist **Mensch oder KI** (mindestens ein Mensch). Mehrere Menschen spielen **online von verschiedenen Orten** über einen Spielraum mit WebSocket, **gleichzeitig oder zeitversetzt**. Spielen am selben Gerät kommt später. Das Duell bleibt regelgleich wie heute, die KI-Spieler verbünden sich nicht. Ein vierter Champion ist ein eigenes, späteres Vorhaben.
