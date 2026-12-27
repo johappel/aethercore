@@ -382,7 +382,7 @@
       '', '## Spielstand (JSON)', JSON.stringify({ spiel: state, auftraege: quests }),
     ].join('\n');
   }
-  function showExport() {
+  function showExport(back = shut) {
     const text = exportText(), name = `aethercore-runde-${G.round}.txt`;
     const file = new File([text], name, { type: 'text/plain' });
     const share = navigator.canShare?.({ files: [file] });
@@ -390,7 +390,7 @@
       <textarea readonly rows="10" style="width:100%">${text.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</textarea>
       <p><button data-x="copy">📋 Kopieren</button> <button data-x="save">💾 Datei speichern</button>${share ? ' <button data-x="share">📤 Teilen</button>' : ''} <button data-x="close">Schließen</button></p>`, async (b) => {
       const how = b.dataset.x;
-      if (how === 'close') return dlg.close();
+      if (how === 'close') return back();
       if (how === 'share') return navigator.share({ files: [file] }).catch(() => {});
       if (how === 'save') {
         const a = document.createElement('a');
@@ -404,7 +404,7 @@
       const box = dlg.querySelector('textarea');
       try { await navigator.clipboard.writeText(text); } catch { box.select(); if (!document.execCommand('copy')) return; }
       b.textContent = '✅ Kopiert';
-    }, 'report', shut);
+    }, 'report', back);
   }
 
   /* Endwertung, wie sie jetzt ausfiele, für beide Seiten mit Rechenweg */
@@ -704,7 +704,8 @@
     const rows = Object.keys(s[0].parts).map((k) => `<div class="row"><span>${k}</span><span>${s[0].parts[k]} : ${s[1].parts[k]}</span></div>`).join('');
     const title = s[0].total > s[1].total ? 'Du führst den Stadtrat!' : s[0].total < s[1].total ? `${A.heroOf(G.players[1]).name} übernimmt den Vorsitz` : 'Unentschieden';
     const duel = G.players.map((P, i) => `<div class="${s[i].total < s[1 - i].total ? 'lost' : ''}">${Card.portrait(A.faceOf(P), true)}<span>${i ? A.heroOf(P).name : 'Du'}</span><b>${s[i].total}</b></div>`).join('');
-    modal(`<h2>${title}</h2><div class="duel">${duel}</div>${rows}<p><button>Neue Partie</button></p>`, start, 'end');
+    modal(`<h2>${title}</h2><div class="duel">${duel}</div>${rows}<p><button>Neue Partie</button> <button data-x="export">💾 Export</button></p>`,
+      (b) => (b.dataset.x === 'export' ? showExport(showEnd) : start()), 'end');
   }
 
   /* Lagebericht: einmal je Runde vor dem ersten eigenen Zug, dazu auf Knopfdruck */
