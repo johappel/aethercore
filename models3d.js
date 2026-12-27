@@ -365,29 +365,82 @@ function councilHall(top) {
   box(0.1, 0.2, 0.02, glow, 0, top + 0.11, 0.84, g);
   box(0.6, 0.04, 0.12, mat('#aaa6b8'), 0, top + 0.02, 0.89, g);
 }
-/* Der Turm: als Ruine das Einzige, was den Krieg überstanden hat; mit dem Regierungssitz wiederhergestellt */
+/* Der Turm als Ruine: Stein für Stein gemauert, zur Kamera hin aufgerissen. Hinten links steht die Wand noch fast in
+   alter Höhe, vorn rechts ist sie bis zum Boden weggebrochen; davor liegen Schutt und das abgestürzte Dach. */
+function ruin(top) {
+  const rnd = (n) => { const v = Math.sin(n * 127.1 + 11.7) * 43758.5453; return v - Math.floor(v); };   // jedes Mal dieselbe Ruine
+  const stones = ['#a3967c', '#94886f', '#b0a285', '#857a66'].map((c) => mat(c, { flatShading: true, roughness: 0.95 }));
+  const soot = ['#4b443c', '#5d5548'].map((c) => mat(c, { flatShading: true, roughness: 1 }));
+  const char = mat('#2a1d15', { roughness: 1 }), tile = mat('#94472b', { flatShading: true, roughness: 0.9 });
+  const moss = mat('#5f7a3a', { flatShading: true, roughness: 1 });
+  const GAP = 0.55, COURSE = 0.13, N = 18;                           // Richtung der Bresche, Steinhöhe, Steine je Lage
+  const radius = (y) => (y < 1.5 ? 0.72 - y * 0.09 : 0.54 - (y - 1.5) * 0.09);
+  const away = (a) => Math.abs(Math.atan2(Math.sin(a - GAP), Math.cos(a - GAP))) / Math.PI;   // 0 = Bresche, 1 = gegenüber
+  const height = (a) => {                                            // Bruchkante: steil, zackig, mit stehen gebliebenen Zähnen
+    const d = away(a), k = Math.round(((a + Math.PI * 4) % (Math.PI * 2)) / (Math.PI * 2) * N) % N;
+    const base = d < 0.17 ? 0.12 : d < 0.42 ? 0.35 + (d - 0.17) * 4.4 : 1.45 + (d - 0.42) * 2.1;
+    return base + (rnd(k + 3) - 0.5) * (d < 0.17 ? 0.16 : 0.62);
+  };
+  for (let n = 0; n * COURSE < 2.8; n++) {
+    const y = (n + 0.5) * COURSE, r = radius(y), w = Math.PI * 2 * r / N;
+    for (let k = 0; k < N; k++) {
+      const a = (k + (n % 2) / 2) * Math.PI * 2 / N, h = height(a), id = n * 31 + k, left = h - y;
+      if (left < 0) continue;
+      const pane = k % 3 === 1 && ((y > 0.5 && y < 0.78) || (y > 1.05 && y < 1.33) || (y > 1.85 && y < 2.12));
+      if (pane || (left > 0.3 && rnd(id) < 0.025)) continue;         // Fensterhöhlen und herausgefallene Steine
+      const loose = left < 0.16 ? 1 : 0.2;                           // an der Bruchkante sitzt nichts mehr gerade
+      const m = left < 0.12 + rnd(id + 7) * 0.3 ? soot[id % 2] : stones[Math.floor(rnd(id + 1) * 4)];
+      const b = box(w * (1.04 - loose * rnd(id + 2) * 0.25), COURSE * 1.02, 0.15 + rnd(id + 4) * 0.04, m, Math.sin(a) * r, top + y, Math.cos(a) * r);
+      b.rotation.set((rnd(id + 5) - 0.5) * 0.3 * loose, a + (rnd(id + 6) - 0.5) * 0.35 * loose, (rnd(id + 8) - 0.5) * 0.4 * loose);
+    }
+  }
+  cyl(0.62, 0.64, 0.03, mat('#4a4238', { roughness: 1 }), 0, top + 0.01, 0, into, 12);
+  /* Zwischendecken: verkohlte Balken stecken noch in der Rückwand, einer ist heruntergebrochen */
+  const back = GAP + Math.PI, at = (a, r, y) => V(Math.sin(a) * r, top + y, Math.cos(a) * r);
+  [[-0.75, 0.86, 0.1], [-0.3, 0.86, -0.22], [0.15, 0.84, -0.08], [0.62, 0.86, 0.2], [-0.45, 1.62, 0.12], [0.1, 1.6, -0.05], [0.5, 1.62, 0.22]]
+    .forEach(([da, y, end]) => strut(at(back + da, 0.6, y), at(back + da * 0.6, end, y - 0.05), 0.032, char));
+  [[-0.35, 0.89], [0.3, 0.88]].forEach(([da, y], k) => { const f = box(0.3, 0.025, 0.24, char, 0, 0, 0); f.position.copy(at(back + da, 0.36, y)); f.rotation.set(0.05, back + k * 0.2, 0.06); });
+  strut(at(back + 0.9, 0.5, 0.95), at(GAP - 0.25, 0.5, 0.08), 0.036, char);
+  strut(at(back - 1.0, 0.42, 0.75), at(GAP + 0.5, 0.72, 0.1), 0.03, char);
+  box(0.09, 0.12, 0.09, glow, Math.sin(back) * 0.36, top + 0.97, Math.cos(back) * 0.36);   // die Lampe der Archivarin
+  /* Schutthang: unter der Bresche hoch und dicht, nach außen flacher und kleiner */
+  for (let k = 0; k < 64; k++) {
+    const far = rnd(k + 200), a = GAP + (rnd(k + 300) - 0.5) * (1.1 + far * 0.7), r = 0.3 + far * 0.55, s = (0.17 - far * 0.09) * (0.6 + rnd(k + 400) * 0.7);
+    if (Math.hypot(Math.sin(a) * r - 0.42, Math.cos(a) * r - 0.72) < 0.2) continue;   // hier steht die Archivarin (folkAt)
+    const o = box(s * 1.4, s * 0.85, s, k % 6 ? stones[k % 4] : soot[k % 2], Math.sin(a) * r, top + Math.max(0.02, (0.3 - Math.abs(r - 0.42) * 0.75) * rnd(k + 500)), Math.cos(a) * r);
+    o.rotation.set(rnd(k + 600) * 3, rnd(k + 700) * 3, rnd(k + 800) * 3);
+  }
+  for (let k = 0; k < 16; k++) {                                     // einzelne Brocken rundum
+    const a = k * 2.4, r = 0.76 + rnd(k + 900) * 0.1, s = 0.04 + rnd(k + 950) * 0.06;
+    box(s * 1.3, s, s, stones[k % 4], Math.sin(a) * r, top + s * 0.4, Math.cos(a) * r).rotation.set(k, k * 2, k * 3);
+  }
+  /* Das Dach liegt als geborstene Haube rechts am Fuß; vorn links bleibt frei, dort erscheint der Ratssaal als Geist */
+  const cap = new T.Group(); cap.position.set(0.8, top + 0.17, 0.08); cap.rotation.set(0.35, 0.2, -1.2); into.add(cap);
+  add(new T.CylinderGeometry(0.05, 0.27, 0.42, 8, 1, true, 0, Math.PI * 1.45), mat('#94472b', { flatShading: true, roughness: 0.9, side: T.DoubleSide }), 0, 0, 0, cap);
+  [0.4, 1.5, 2.7, 4.0].forEach((a) => strut(V(Math.sin(a) * 0.25, -0.24, Math.cos(a) * 0.25), V(0, 0.24, 0), 0.014, char, cap));
+  strut(V(0, 0.15, 0), V(0, 0.36, 0), 0.014, iron, cap);
+  for (let k = 0; k < 12; k++) {
+    const a = 0.95 + rnd(k + 40) * 1.2, r = 0.72 + rnd(k + 60) * 0.18;
+    box(0.09, 0.02, 0.07, tile, Math.sin(a) * r, top + 0.05, Math.cos(a) * r).rotation.set(rnd(k) - 0.5, k, rnd(k + 9) - 0.5);
+  }
+  /* verbogener Rest des Eisenrings und Moos auf der Wetterseite */
+  const ring = add(new T.TorusGeometry(0.68, 0.028, 6, 14, Math.PI * 0.95), iron, 0, top + 1.45, 0);
+  ring.rotation.set(Math.PI / 2, 0.06, Math.PI / 2 - back - Math.PI * 0.475);
+  for (let k = 0; k < 22; k++) {
+    const a = back + 0.5 + rnd(k + 70) * 1.5, y = rnd(k + 80) * rnd(k + 90) * 1.3;
+    if (y < height(a)) ball(0.05 + rnd(k + 20) * 0.05, moss, Math.sin(a) * (radius(y) + 0.07), top + y, Math.cos(a) * (radius(y) + 0.07)).scale.set(1, 0.8, 0.6);
+  }
+}
+/* Der Turm: das Einzige, was den Krieg überstanden hat; mit dem Regierungssitz wiederhergestellt */
 function tower(top, whole) {
-  const stone = mat(whole ? '#cbb893' : '#9c9078', { flatShading: true });
+  if (!whole) return ruin(top);
+  const stone = mat('#cbb893', { flatShading: true });
   cyl(0.6, 0.75, 1.5, stone, 0, top + 0.75, 0, into, 8);
-  torus(0.62, 0.05, whole ? brass : iron, 0, top + 1.5, 0, into, 8).rotation.x = Math.PI / 2;
-  const windows = whole ? [[0.66, 0.55], [0.63, 1.05], [0.47, 2.05]] : [[0.66, 0.55], [0.63, 1.05]];
+  torus(0.62, 0.05, brass, 0, top + 1.5, 0, into, 8).rotation.x = Math.PI / 2;
+  const windows = [[0.66, 0.55], [0.63, 1.05], [0.47, 2.05]];
   for (let k = 0; k < 8; k++) {
     const a = k * Math.PI / 4 + Math.PI / 8;
-    windows.forEach(([r, y], n) => {
-      const lit = whole || (k + n * 3) % 5 === 0;                    // in der Ruine brennt nur vereinzelt Licht
-      box(0.1, 0.2, 0.04, lit ? glow : iron, Math.sin(a) * r, top + y, Math.cos(a) * r).rotation.y = a;
-    });
-  }
-  if (!whole) {                                                      // abgebrochenes Obergeschoss und Schutt
-    const dark = mat('#8d826c', { flatShading: true });
-    [1.0, 0.75, 0.35, 0.55, 0.15, 0, 0.3, 0.8].forEach((h, k) => {
-      const a = k * Math.PI / 4;
-      if (h) box(0.34, h, 0.14, dark, Math.sin(a) * 0.45, top + 1.5 + h / 2, Math.cos(a) * 0.45).rotation.y = a;
-    });
-    [[0.72, 0.35, 0.16], [0.55, -0.62, 0.2], [-0.75, -0.25, 0.14], [-0.2, 0.82, 0.11], [0.1, -0.84, 0.13]].forEach(([x, z, s], k) => {
-      const rock = box(s, s * 0.7, s, dark, x, top + s * 0.3, z); rock.rotation.set(k * 0.4, k, k * 0.3);
-    });
-    return;
+    windows.forEach(([r, y]) => { box(0.1, 0.2, 0.04, glow, Math.sin(a) * r, top + y, Math.cos(a) * r).rotation.y = a; });
   }
   cyl(0.42, 0.55, 1.2, mat('#d9c9a0', { flatShading: true }), 0, top + 2.1, 0, into, 8);
   torus(0.44, 0.05, brass, 0, top + 2.7, 0, into, 8).rotation.x = Math.PI / 2;
