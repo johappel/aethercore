@@ -61,7 +61,8 @@ header { position: relative; z-index: 3; display: flex; flex-wrap: wrap; align-i
 
 /* Kopfzeile nur mit Zeichen. Die Beschriftung bleibt für Vorleseprogramme erhalten. */
 @media (max-width: 1500px) {
-  header > button { position: relative; }
+  header > button { position: relative; min-width: 44px; }
+  header > .pill { padding-inline: var(--s2); }
   header > button .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   #round .goal { display: none; }                         /* steht auch im Lagebericht */
   h1 { font-size: var(--fs-xl); }
@@ -73,6 +74,13 @@ header { position: relative; z-index: 3; display: flex; flex-wrap: wrap; align-i
 @media (max-width: 900px) {
   #hud { padding: var(--s2); }
   header { gap: var(--s1); }
+  header > button { min-width: 40px; padding-inline: var(--s1); }
+  #actions { max-height: 58vh; }
+  #me .card { padding: var(--s2); }
+  #me .head { gap: var(--s2); }
+  #me .head .dim { display: none; }
+  #me .face { width: 40px; height: 40px; }
+  .tabs .pill { padding-inline: var(--s3); }
   h1 .title { display: none; }
   .emblem { width: 40px; height: 40px; }
   #dock { flex-wrap: wrap; justify-content: center; }
@@ -102,6 +110,9 @@ header { position: relative; z-index: 3; display: flex; flex-wrap: wrap; align-i
   .token { width: 56px; height: 56px; }
   .token small { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   #middle { min-height: 142px; }
+  #town { display: none; }                                /* wie auf dem Handy: Knopf „Ausbau“ */
+  #actions .pill { padding-inline: var(--s3); }
+  #actions .bar { gap: var(--s1); }
   #turn { align-self: stretch; justify-content: flex-end; min-height: 0; }
   #actions { flex: 0 1 auto; min-height: 0; }
   #actions > .choices, #actions > details { min-height: 40px; }

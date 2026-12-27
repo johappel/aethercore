@@ -391,7 +391,7 @@
       const built = G.built[id], broken = G.broken[id], o = !built && need(me, 'public:' + id);
       const short = { wood: Math.max(0, b.wood - G.warehouse.wood), stone: Math.max(0, b.stone - G.warehouse.stone) };
       const locked = id === 'denkmal' && A.monumentNeeds(G).length;
-      const state = broken ? '⚠️ beschädigt' : built ? '✅ steht' : locked ? '🔒 erst die anderen 3' : o.ok ? '<span class="ok-text">🔨 jetzt baubar!</span>' : `Fehlt: ${price(short)}`;
+      const state = broken ? '⚠️ beschädigt' : built ? '✅ steht' : locked ? '🔒 als Letztes' : o.ok ? '<span class="ok-text">🔨 jetzt baubar!</span>' : `Fehlt: ${price(short)}`;
       return `<div class="plate ${broken ? 'broken' : built ? 'built' : o.ok ? 'ready' : ''}" title="${b.text}${locked ? `. Erst müssen stehen: ${A.monumentNeeds(G).join(', ')}` : ''}"><b>${b.name}</b><span class="price">${price(b)}</span>${state}</div>`;
     }).join('');
     const foe = 1 - me;
@@ -1536,6 +1536,8 @@
   $('restart').onclick = () => { if (!dlg.open) start(); };
   // Escape darf keine Entscheidung überspringen
   dlg.addEventListener('cancel', (e) => { e.preventDefault(); if (dismiss) dismiss(); });
+  // Ohne vorherigen Klick (etwa nach dem Neuladen) schließt der Browser trotzdem: die Taste selbst abfangen
+  dlg.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); if (dismiss) dismiss(); } });
   window.addEventListener('resize', draw);
   window.AetherUI_view = view;
   window.AetherUI = { state: () => G };
