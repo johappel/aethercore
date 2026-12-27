@@ -85,8 +85,8 @@ Immer dieselbe Reihenfolge: **Titel → Text → Inhalt → Fuß**.
 - Eigene Form behalten nur **Gespräch** (unten, Stadt sichtbar) und **Ereignis** (gezogene Karten). Knöpfe, Felder und Schrift sind auch dort gleich.
 
 ## 6a. Freie Karte auf dem Handy
-- Bis 900 px Breite oder 600 px Höhe (Handy quer) verschwindet die Bedienung, sobald ein Finger die Welt berührt (`#hud.free`). Unten bleiben nur Hinweis, Aktionsart, Bestätigung und „Bedienung zeigen“.
-- Ziele werden erst gewählt, dann bestätigt: nochmal antippen oder die goldene Hauptaktion.
+- Bis 900 px Breite oder 600 px Höhe (Handy quer) verschwindet die Bedienung, sobald ein Finger die Welt berührt (`#hud.free`). Unten bleiben nur Hinweis, Aktionsart und „Bedienung zeigen“.
+- Ziele werden erst gewählt, dann bestätigt. Der goldene Knopf steht direkt am Ziel (`#aim`), ist 52 px hoch und wandert mit der Kamera. Nochmal antippen geht auch, darf aber nie der einzige Weg sein.
 - Jede Aktion und jeder Dialog holt die Bedienung zurück. Neue HUD-Teile sind in der freien Karte ausgeblendet.
 
 ## 6b. Mitspieler einladen

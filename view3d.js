@@ -6,7 +6,7 @@
   const sound = (name, delay) => window.AetherSound && window.AetherSound.play(name, delay);
   const HEIGHT = [0.35, 2.0, 3.65];                       // Flughöhe je Ebene
   const LEVEL_COLOR = ['#ff9f43', '#3fe0ff', '#ff7ad9'];  // Unten, Mitte, Oben
-  const PLAYER_COLOR = ['#e9b95b', '#c96bff', '#7fdc5f'];
+  const PLAYER_COLOR = ['#e9b95b', '#c96bff', '#6fb1ff'];
 
   const PRESETS = {
     over: { yaw: 0, pitch: 0.72, dist: 27, x: 0, y: 0.8, z: 0 },
@@ -538,6 +538,7 @@
       preset: (name) => { inTown = name === 'city'; fly(PRESETS[name]); },
       town,
       focusOn: (p) => (inTown = false) || fly({ x: world(p).x, z: world(p).z, y: (HEIGHT[p.level] || 0) + 0.3, dist: 8 }),
+      glide: (to) => fly(to), world,
       screen, cam,
       point: (p, y) => project(world(p, y)),
       folk: (slot) => { const f = folkAt(slot); return project({ x: f.x, y: f.y + 0.24, z: f.z }); },

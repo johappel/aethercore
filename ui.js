@@ -1155,19 +1155,45 @@
   /* Freie Karte: Auf dem Handy macht die Bedienung Platz, sobald ein Finger die Welt berührt.
      Unten bleiben Hinweis, Aktionsart und Bestätigung. Eine Aktion, ein Dialog oder der Knopf holt den Rest zurück. */
   function freeMap(on) { $('hud').classList.toggle('free', on); }
-  /* Vorgemerktes Ziel am Touchscreen: nochmal antippen oder den Knopf drücken */
+  /* Vorgemerktes Ziel am Touchscreen: Der Knopf dafür hängt am Ziel und wandert mit der Kamera; nochmal antippen geht auch */
   let touch = false, armed = null, aim = null;
   const DO = { fly: 'Hierher fliegen', harvest: 'Hier ernten', board: 'Hier entern', fight: 'Angreifen', intercept: 'Abfangen' };
   function arm(key, act) {
     armed = key; aim = act || null;
-    $('confirm').hidden = !aim;
-    if (aim) $('confirm').textContent = DO[aim.type];
+    $('aim').hidden = !aim;
+    if (!aim) return;
+    const tip = $('tip');
+    $('confirm').textContent = DO[aim.type];
+    $('aim').firstElementChild.textContent = tip.style.display === 'block' ? tip.textContent : '';
+    tip.style.display = 'none';
+    placeAim();
   }
-  $('confirm').onclick = () => { const act = aim; if (!act) return; arm(null); hideTip(); doAct(act); };
-  $('unfree').onclick = () => { arm(null); hideTip(); draw(); freeMap(false); };
+  /* über dem Ziel, bei Platzmangel darunter, nie unter der Leiste am unteren Rand */
+  function placeAim() {
+    if (!aim || !G) return;
+    const el = $('aim'), at = view.screen(aim, mode === 'fly' ? G.players[me].level : aim.level), gap = Math.max(34, at.s * 1.1);
+    const floor = Math.max(120, $('dock').getBoundingClientRect().top - cv.getBoundingClientRect().top - 8);
+    const above = at.y - gap - el.offsetHeight, y = above >= 8 ? above : at.y + gap;
+    el.style.left = Math.max(8, Math.min(at.x - el.offsetWidth / 2, cv.clientWidth - el.offsetWidth - 8)) + 'px';
+    el.style.top = Math.max(8, Math.min(y, floor - el.offsetHeight)) + 'px';
+  }
+  view.onFrame = placeAim;
+  /* Kleiner Bildschirm: Die Felder sind schmaler als ein Finger. Nach dem ersten Tipp fährt die Kamera ans Ziel,
+     damit sich ein Fehlgriff leicht korrigieren lässt; nach der Aktion geht es zurück. */
+  const small = () => matchMedia('(max-width: 900px), (max-height: 600px)').matches;
+  let before = null;
+  function closer(p) {
+    if (!small() || view.cam.dist < 14) return;
+    before = { ...view.cam };
+    const at = view.world(p);
+    view.glide({ x: at.x, z: at.z, y: 1.6, dist: 12 });
+  }
+  function back() { if (before) view.glide(before); before = null; }
+  $('confirm').onclick = () => { const act = aim; if (!act) return; arm(null); hideTip(); back(); doAct(act); };
+  $('unfree').onclick = () => { arm(null); hideTip(); back(); draw(); freeMap(false); };
   cv.addEventListener('pointerdown', (e) => {
     touch = e.pointerType === 'touch';
-    if (touch && G && !G.over && matchMedia('(max-width: 900px), (max-height: 600px)').matches) freeMap(true);
+    if (touch && G && !G.over && small()) freeMap(true);
   });
   cv.addEventListener('click', (e) => {
     if (view.wasDrag() || !G) return;
@@ -1183,17 +1209,14 @@
     /* Am Touchscreen erst wählen, dann bestätigen: ein Fehlgriff kostet sonst den Zug */
     const key = p && `${mode},${sel},${p.q},${p.r}`, confirmed = !touch || key === armed;
     const act = p && { type: mode, worker: sel, q: p.q, r: p.r, level: p.level };
-    arm(key, act);
     if (p && !confirmed) {
       hover = p; draw();
-      const tip = $('tip');
-      if (tip.style.display !== 'block') { tip.style.display = 'block'; tip.textContent = ''; tip.style.left = `${e.offsetX + 14}px`; tip.style.top = `${e.offsetY + 14}px`; }
-      tip.textContent = `${tip.textContent.split('\n👆')[0]}\n👆 Nochmal antippen zum Bestätigen`;
-      tip.style.left = Math.max(0, Math.min(parseFloat(tip.style.left), cv.clientWidth - tip.offsetWidth - 8)) + 'px';
+      arm(key, act);
+      closer(p);
       return;
     }
     arm(null);
-    if (p) { hideTip(); doAct(act); }
+    if (p) { hideTip(); back(); doAct(act); }
   });
 
   const panels = ['me', 'rival', 'book'].map($);

@@ -67,7 +67,7 @@ button.x { display: grid; place-items: center; width: var(--ctl-x); height: var(
 #log div { padding: 2px 0; }
 #log div:first-child { color: var(--text); }
 #hint { font-size: var(--fs-s); text-align: center; text-shadow: var(--sh-text); }
-#tip, #news > div:not(.tally) { padding: var(--s2) var(--s4); background: var(--metal); border: 1px solid var(--brass); border-radius: var(--r-m); box-shadow: var(--sh-panel); }
+#tip, #aim > div, #news > div:not(.tally) { padding: var(--s2) var(--s4); background: var(--metal); border: 1px solid var(--brass); border-radius: var(--r-m); box-shadow: var(--sh-panel); }
 #news > div:not(.tally) { max-width: 80%; white-space: pre-line; text-align: center; font-size: var(--fs-l); font-weight: 600; animation: news-in .5s both; transition: opacity .6s; }
 #news > div.out, .tally.out { opacity: 0; }
 @keyframes news-in { from { opacity: 0; transform: translateY(-8px); } }

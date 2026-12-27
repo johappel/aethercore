@@ -60,10 +60,16 @@ header { position: relative; z-index: 3; display: flex; flex-wrap: wrap; align-i
 
 /* Einblendungen über dem Spielfeld */
 #tip { position: absolute; z-index: 2; display: none; margin: 0; pointer-events: none; white-space: pre; }
+/* Ziel am Touchscreen: Auskunft und Bestätigung direkt am Ziel, nur der Knopf fängt den Finger */
+#aim { position: absolute; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: var(--s1); max-width: min(280px, calc(100% - 16px)); pointer-events: none; }
+#aim[hidden] { display: none; }
+#aim > div { white-space: pre-line; }
+#aim > div:empty { display: none; }
+#aim > button { min-height: 52px; padding: 0 var(--s5); pointer-events: auto; }
 #news { position: absolute; z-index: 2; top: 72px; left: var(--s2); right: var(--s2); display: flex; flex-direction: column; align-items: center; gap: var(--s1); pointer-events: none; }
 #news > div { pointer-events: auto; cursor: pointer; }
 
-/* Freie Karte (Handy): nur Hinweis, Aktionsart, Bestätigung und der Weg zurück */
+/* Freie Karte (Handy): nur Hinweis, Aktionsart und der Weg zurück */
 #freebar { display: none; }
 #hud.free > :is(header, #middle), #hud.free :is(#me, #pixel), #hud.free #actions > :not(.modes, .card) { display: none; }
 #hud.free #dock { margin-top: auto; }

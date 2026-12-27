@@ -1,6 +1,6 @@
 # Aethercore: Plan für 2 oder 3 Spieler, online
 
-Stand 27.12.2026. **Alle fünf Schritte sind gebaut.** Das Duell online läuft unter [play.aethercore.win](https://play.aethercore.win) (immer https). Das Spiel zu dritt ist auf dem Zweig `multiplayer` fertig und getestet, aber noch nicht veröffentlicht. Es fehlt ein Testspiel mit drei echten Menschen.
+Stand 27.12.2026. **Alle fünf Schritte sind gebaut.** Duell und Spiel zu dritt laufen online unter [play.aethercore.win](https://play.aethercore.win) (immer https). Es fehlt ein Testspiel mit drei echten Menschen.
 
 | Schritt | Stand |
 |---|---|

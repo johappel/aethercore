@@ -72,7 +72,7 @@ const glow = mat('#ffd98a', { emissive: '#b97a1c' });
 const hole = mat('#120c08', { roughness: 1 });
 const tan = tex('#a97f55', (g) => speckle(g, 900), 3, 2, { metalness: 0.2 });
 const deckWood = tex('#9a6b3f', planks, 0.45, 0.45, { roughness: 0.7, side: T.DoubleSide });
-const LIVERY = ['#a8262a', '#6d2f9e', '#3f7d34'].map((c) => ({
+const LIVERY = ['#a8262a', '#6d2f9e', '#1f5fc0'].map((c) => ({
   cloth: tex(c, (g) => speckle(g, 900), 3, 2, { metalness: 0.15 }),
   wood: tex(c, planks, 0.5, 1, { side: T.DoubleSide }),
 }));
@@ -488,7 +488,7 @@ const DOCKS = [[-30, 30], [-15, 15, -45, 45], [-15, 15, -45, 45]].flatMap((list,
 function docks(P, k, trio) {
   const items = [...Array(P.houses).fill('haus'), ...Array(P.works).fill('werk'), ...Array(P.labs).fill('labor'), ...Array(P.plots).fill('frei')];
   const q = A.DIRS[trio ? trio[k] : k ? 1 : 4], home = Math.atan2(world({ q: q[0], r: q[1] }).x, world({ q: q[0], r: q[1] }).z);
-  const own = mat(['#b5862f', '#7c3aa8', '#4f9a3a'][k]), rock = mat('#6b4f3a', { flatShading: true });
+  const own = mat(['#b5862f', '#7c3aa8', '#2f6fc8'][k]), rock = mat('#6b4f3a', { flatShading: true });
   return build(() => items.slice(0, 9).forEach((kind, n) => {
     const row = trio ? DOCKS[n][0] : Math.floor(n / 3), a = home + (trio ? DOCKS[n][1] : [-1, 1, 3][n % 3] * Math.PI / 6), r = 2.3 + row * 0.62;
     const g = new T.Group(); g.position.set(Math.sin(a) * r, 0.12 - row * 0.28, Math.cos(a) * r); g.rotation.y = a; into.add(g);

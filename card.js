@@ -295,7 +295,7 @@
       <div class="cols">
         <section><h4>🎈 Luftschiff <span class="dim">${A.cargoFree(P)} Frachtplätze frei</span></h4>
           <p class="dim">🪝 Harpune: kahle Insel abschleppen. 💥 Absturz ab ${A.HULL - 1} Schaden (jetzt ${P.damage}).</p>
-          <div class="ship" style="--cloth:${['#a8262a', '#6d2f9e', '#3f7d34'][i]}">${balloon}
+          <div class="ship" style="--cloth:${['#a8262a', '#6d2f9e', '#1f5fc0'][i]}">${balloon}
             <div class="hull"><div class="bow"><small>Bug</small>${hooks.join('')}</div><div class="hold"><small>Frachtraum</small><div>${cargo.join('')}</div></div></div>
             <div class="ports"><small>Geschütze</small>${guns.join('')}</div>
           </div></section>
