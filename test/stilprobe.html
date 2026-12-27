@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stilprobe Aethercore</title>
+<!-- Alle Bausteine aus UI-DESIGN.md auf einer Seite. Aufruf: python -m http.server, dann /test/stilprobe.html -->
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+SC:wght@700&family=Alegreya:ital,wght@0,400;0,600;0,700;1,400&display=swap">
+<link rel="stylesheet" href="../style.css">
+<link rel="stylesheet" href="../material.css">
+<link rel="stylesheet" href="../dialogs.css">
+<style>
+  html, body { height: auto; } body { display: block; padding: 24px; }
+  section { max-width: 760px; margin: 0 0 32px; } section > h2 { color: var(--gold); margin: 0 0 8px; }
+  .set { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 12px; }
+  dialog.probe { position: static; margin: 0; }
+</style>
+</head>
+<body>
+<section><h2>Knöpfe</h2>
+  <div class="set"><button>Normal</button><button class="primary">Hauptaktion</button><button class="quiet">Leise</button><button class="danger">Löschend</button><button class="on" aria-pressed="true">Ausgewählt</button><button class="x" aria-label="Schließen">✕</button></div>
+  <div class="set"><button disabled>Normal</button><button class="primary" disabled>Hauptaktion</button><button class="quiet" disabled>Leise</button><button class="danger" disabled>Löschend</button></div>
+  <div class="set"><button class="pill">📤 Pille</button><button class="pill on">🌿 Gewählt</button><button class="pill primary">🎲 Zug beenden</button><span class="pill sign">Nur Anzeige</span></div></section>
+<section><h2>Auswahlzeilen</h2>
+  <button class="opt"><b>Wohnhaus bauen</b><small>2 Holz, 1 Stein · +2 Ruf</small></button>
+  <button class="opt on"><b>Gewählt</b><small>Nebentext auf leuchtendem Grund</small></button>
+  <button class="opt" disabled><b>Labor bauen</b><small>1 Holz, 2 Stein, 1 Wissen</small><small class="bad">Fehlt: 1 Wissen</small></button></section>
+<section><h2>Arbeitermarken</h2><div class="bar">
+  <button class="token"><span>⚓</span><small>Piet</small><b>2</b></button><button class="token on"><span>★</span><small>Anführer</small><b>Äther 2<br>Stadt 2</b></button><button class="token" disabled><span>🏛</span><small>Angestellter</small><b>2</b></button><button class="token used" disabled><span>⚓</span><small>Ysa</small><b>3</b><em class="did">✓ geerntet</em></button></div></section>
+<section><h2>Tafel und Werte</h2><div class="card" style="width:250px"><h3>Tafel</h3>
+  <div class="stats"><div class="stat"><span>⭐</span><b>3</b><small>Ruf</small></div><div class="stat"><span>🪙</span><b>12</b><small>Gold</small></div><div class="stat"><span>📘</span><b>0</b><small>Wissen</small></div></div>
+  <div class="depot"><h4>Im Lager</h4><div class="stat"><span>🌲</span><b>2</b><small>Holz</small></div><div class="stat"><span>⛰️</span><b>1</b><small>Stein</small></div></div></div></section>
+<section><h2>Felder</h2>
+  <label class="field">Einladungslink<input readonly value="https://example.org/?raum=ABC234"></label>
+  <label class="field">Champion<select><option>Gideon</option></select></label>
+  <label class="field">Text<textarea rows="3">Spielstand</textarea></label></section>
+<section><h2>Hinweise</h2><p class="note">Neutral: Beide Einsätze sind gemacht.</p><p class="note tip">Tipp von Pixel</p><p class="note ok">Erfüllt</p><p class="note warn">Achtung, noch abwendbar</p><p class="note bad">Verloren</p></section>
+<section><h2>Tabelle</h2><table class="table"><thead><tr><th>Aktion</th><th>Kosten</th><th>Stand</th></tr></thead><tbody><tr class="ok"><th>Wohnhaus</th><td>2 Holz</td><td>✅ bezahlbar</td></tr><tr><th>Labor</th><td>1 Wissen</td><td>Fehlt: 1 Wissen</td></tr></tbody></table></section>
+<section><h2>Dialog</h2><dialog open class="ask probe"><h2>Titel</h2><p>Text der Frage.</p><label class="field">Champion<select><option>zufällig</option></select></label><div class="foot"><button class="quiet">Zurück</button><span></span><button>Nebenaktion</button><button class="primary">Hauptaktion</button></div></dialog></section>
+<script src="../icons.js"></script>
+</body>
+</html>
