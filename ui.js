@@ -532,7 +532,7 @@
     const box = $('actions'), P = G.players[me];
     if (G.over) { box.innerHTML = '<div class="card"><b>Partie beendet.</b></div>'; return; }
     if (online && !online.link.ready()) { box.innerHTML = '<div class="card">Keine Verbindung zum Spielraum, sie wird neu aufgebaut …</div>'; return; }
-    if (placing()) { box.innerHTML = `<div class="card"><h3>Wähle deinen Startpunkt</h3><p class="dim">Die Hafenfelder sind markiert. Du kannst auch bleiben, wo du bist.</p>${levelBar('Startebene', P.level)}<div class="bar"><button data-go="1" class="pill primary">Hier starten</button></div></div>`; return; }
+    if (placing()) { box.innerHTML = `<div class="card start"><h3>Wähle deinen Startpunkt</h3><p class="dim">Tippe ein markiertes Hafenfeld an oder bleib, wo du bist.</p>${levelBar('Startebene', P.level)}<div class="bar"><button data-go="1" class="pill primary">Hier starten</button></div></div>`; return; }
     const waitFor = online && !online.turn.includes(me) ? online.turn.filter((i) => !isAI(i)) : [];
     if (waitFor.length && !busy) {
       const [i] = waitFor;
@@ -591,7 +591,7 @@
   }
 
   function hint() {
-    if (placing()) return 'Startpunkt: Tippe ein markiertes Hafenfeld an, dann „Hier starten“.';
+    if (placing()) return '';                              // steht schon in der Tafel
     if (!human() || sel === null) return '';
     if (!A.workersFor(G, me, 'ether').includes(sel)) return 'Wähle unten eine Stadtaktion.';
     const both = A.workersFor(G, me, 'city').includes(sel) ? 'Im Hafen hat dein Anführer die Wahl: Äther oder Stadtaktion. ' : '';

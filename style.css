@@ -201,3 +201,13 @@ header { position: relative; z-index: 3; display: flex; flex-wrap: wrap; align-i
 
 .pennant { display: inline-block; width: 12px; height: 14px; margin-right: 3px; vertical-align: middle; background: var(--pennant); clip-path: polygon(0 0, 100% 30%, 0 60%, 0 0, 14% 0, 14% 100%, 0 100%); }
 .modes.levels { align-items: center; }
+/* Startpunkt: Die Ebene ist Nebensache, also ein flacher Umschalter statt drei großer Knöpfe */
+.start { padding: var(--s4) var(--s5); }
+.start p { margin: 0; }
+#actions .start .levels { flex-wrap: nowrap; gap: 0; margin: var(--s3) 0 var(--s4); font-size: var(--fs-s); }
+.start .levels .dim { margin-right: var(--s2); }
+#actions .start .levels .pill { position: relative; min-height: 28px; height: 28px; padding: 0 var(--s3); border-radius: 0; box-shadow: none; font-size: var(--fs-s); }
+#actions .start .levels .pill::after { content: ''; position: absolute; inset: -8px 0; }   /* Fingerfläche 44 px, sichtbar bleibt er flach */
+.start .levels .pill + .pill { margin-left: -1px; }
+#actions .start .levels .dim + .pill { border-radius: var(--r-s) 0 0 var(--r-s); }
+#actions .start .levels .pill:last-child { border-radius: 0 var(--r-s) var(--r-s) 0; }
