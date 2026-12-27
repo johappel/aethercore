@@ -494,11 +494,19 @@
     return `<button role="tab" data-tab="${g.id}" aria-selected="${g === open}" class="pill ${g === open ? 'on' : ''}">${g.name}${n ? ` <b>${n}</b>` : ''}</button>`;
   }).join('')}</div>`;
 
+  /* Ebene als Knöpfe, für Finger und Maus. Beim Fliegen auch „Auto“, am Start liegt das Schiff auf einer festen */
+  const levelBar = (label, on, auto) => `<div class="bar modes levels"><span class="dim">${label}</span>${[...(auto ? [null] : []), 2, 1, 0]
+    .map((l) => `<button data-lv="${l === null ? 'auto' : l}" class="pill ${on === l ? 'on' : ''}" aria-pressed="${on === l}">${l === null ? 'Auto' : A.LEVELS[l]}</button>`).join('')}</div>`;
+  function setLevel(level) {
+    if (placing()) { const P = G.players[me]; A.place(G, me, P.q, P.r, level); return render(); }
+    forced = level; arm(null); hideTip(); render();
+  }
+
   function renderActions() {
     const box = $('actions'), P = G.players[me];
     if (G.over) { box.innerHTML = '<div class="card"><b>Partie beendet.</b></div>'; return; }
     if (online && !online.link.ready()) { box.innerHTML = '<div class="card">Keine Verbindung zum Spielraum, sie wird neu aufgebaut …</div>'; return; }
-    if (placing()) { box.innerHTML = '<div class="card"><h3>Wähle deinen Startpunkt</h3><p class="dim">Die Hafenfelder sind markiert. Du kannst auch bleiben, wo du bist.</p><div class="bar"><button data-go="1" class="pill primary">Hier starten</button></div></div>'; return; }
+    if (placing()) { box.innerHTML = '<div class="card"><h3>Wähle deinen Startpunkt</h3><p class="dim">Die Hafenfelder sind markiert. Du kannst auch bleiben, wo du bist.</p>${levelBar('Startebene', P.level)}<div class="bar"><button data-go="1" class="pill primary">Hier starten</button></div></div>'; return; }
     const waitFor = online && !online.turn.includes(me) ? online.turn.filter((i) => !isAI(i)) : [];
     if (waitFor.length && !busy) {
       const [i] = waitFor;
@@ -522,6 +530,7 @@
     if (ether) {
       const counts = { harvest: A.cargoFree(P) ? A.harvestable(G, me).length : 0, board: A.boardable(G, me, sel).length, fight: A.targets(G, me).length, intercept: A.interceptable(G, me, sel).length };
       if (mode !== 'fly') { html += targetButtons(P); aimed = marks().length === 1; }
+      else html += levelBar('Zielebene', forced, true);
       /* nur zeigen, was gerade geht (und was gewählt ist) */
       html += '<div class="bar modes">' + [['fly', '✈ Fliegen'], ['harvest', '🌿 Ernten'], ['board', '🪝 Entern'], ['fight', '⚔ Kämpfen'], ['intercept', '🛡 Abfangen']]
         .filter(([m]) => m === 'fly' || m === mode || counts[m])
@@ -560,7 +569,7 @@
     if (!human() || sel === null) return '';
     if (!A.workersFor(G, me, 'ether').includes(sel)) return 'Wähle unten eine Stadtaktion.';
     const both = A.workersFor(G, me, 'city').includes(sel) ? 'Im Hafen hat dein Anführer die Wahl: Äther oder Stadtaktion. ' : '';
-    return both + { fly: `Zielebene: ${forced === null ? 'automatisch' : A.LEVELS[forced]}${matchMedia('(pointer: coarse)').matches ? '. Tippe auf' : ' (Taste T). Klick auf'} Feld, Insel oder Bestie.`,
+    return both + { fly: `Zielebene: ${forced === null ? 'automatisch' : A.LEVELS[forced]}${matchMedia('(pointer: coarse)').matches ? '. Tippe auf' : ' (Knöpfe oder Taste T). Klick auf'} Feld, Insel oder Bestie.`,
       harvest: 'Ernten: bewachsene Insel direkt neben dir auf derselben Ebene.',
       board: 'Entern: kahle Insel neben dir, Arbeiterwert mindestens so hoch wie ihr Widerstand ⬡ (Enterspezialist +2).',
       fight: 'Kämpfen: Bestie oder Rivalenschiff auf einem Nachbarfeld.',
@@ -682,8 +691,13 @@
     return say(`🧭 Nächster Wind: ${G.wind.name} nach ${A.DIR_NAMES[G.wind.dir]}`, () => { calmWind = false; draw(); }, 2000);
   }
 
+  /* Die Anliegen der Bewohner hängen an der Partie. Stände mit schon begonnenen Aufträgen behalten die alten */
+  function seedQuests() {
+    if (quests.seed === undefined && !Object.keys(quests.step).length && !Object.keys(quests.active).length) quests.seed = G.game;
+  }
   function render() {
     if (!G) return;
+    seedQuests();
     save();
     arm(null);
     $('round').innerHTML = `Runde <b>${G.round}</b>/${A.lastRound(G)}<span class="goal"> · ${A.inFinale(G) ? '🔔 Finale' : G.finale ? `Finale ab Runde ${G.finale}` : 'Ende: 3 Runden nach dem Denkmal'}</span>`;
@@ -862,15 +876,20 @@
 
   /* Nach Schaden entscheidet man selbst, was über Bord gegangen ist; false = Partie wurde neu begonnen */
   async function askSpill() {
-    const game = G, range = A.spillRange(G.players[me]);
-    if (!range) return true;
-    const [min, max, n] = range;
-    const choices = Array.from({ length: max - min + 1 }, (_, k) => min + k)
-      .map((w) => `<button class="opt" data-wood="${w}"><b>Über Bord:</b> ${[w && `🌲 ${w} Holz`, n - w && `⛰️ ${n - w} Stein`].filter(Boolean).join(' und ')}</button>`).join('');
-    await new Promise((done) => modal(`<div class="result"><h2>🌊 Fracht geht verloren</h2><p class="story">Der beschädigte Frachtraum fasst nicht mehr alles. ${n} ${n > 1 ? 'Plätze sind' : 'Platz ist'} zu viel. Was fliegt raus?</p><div class="replies">${choices}</div></div>`,
-      (b) => { if (A.jettison(game, me, +b.dataset.wood)) { dlg.close(); done(); } }, 'event'));
-    if (game !== G) return false;
-    send(); render();
+    const game = G;
+    let range;
+    while ((range = A.spillRange(G.players[me]))) {          // Frachtverlust und Reparatur können beide anstehen
+      const [min, max, n] = range, P = G.players[me];
+      const mend = !(P.spill && P.mend === undefined) && !P.spill;
+      const choices = Array.from({ length: max - min + 1 }, (_, k) => min + k)
+        .map((w) => `<button class="opt" data-wood="${w}"><b>${mend ? 'Zahlen' : 'Über Bord'}:</b> ${[w && `−${w} 🌲 Holz`, n - w && `−${n - w} ⛰️ Stein`].filter(Boolean).join(' und ')}</button>`).join('');
+      const title = mend ? '🔧 Reparatur bezahlen' : '🌊 Fracht geht verloren';
+      const story = mend ? `Die Werft will ${n} Material. Womit zahlst du?` : `Der beschädigte Frachtraum fasst nicht mehr alles. ${n} ${n > 1 ? 'Plätze sind' : 'Platz ist'} zu viel. Was fliegt raus?`;
+      await new Promise((done) => modal(`<div class="result"><h2>${title}</h2><p class="story">${story}</p><div class="replies">${choices}</div></div>`,
+        (b) => { if (A.jettison(game, me, +b.dataset.wood)) { dlg.close(); done(); } }, 'event'));
+      if (game !== G) return false;
+      send(); render();
+    }
     return true;
   }
 
@@ -955,8 +974,25 @@
     return false;
   }
 
+  /* Holz oder Stein nach Wahl: ein Knopf je Ressource, bis die Summe stimmt */
+  function askPay(a) {
+    const [, , n] = A.payRange(G, me, a.id), take = a.id === 'steal';
+    const from = take ? G.warehouse : G.players[me].stock, got = { wood: 0, stone: 0 };
+    const page = () => {
+      const left = n - got.wood - got.stone;
+      const button = (k, icon, name) => `<button class="opt" data-k="${k}" ${got[k] >= from[k] ? 'disabled' : ''}><b>${take ? '+1' : '−1'} ${icon} ${name}</b><small>${take ? 'im Stadtlager' : 'im Lager'}: ${from[k] - got[k]}</small></button>`;
+      modal(`<h2>${take ? 'Was nimmst du?' : 'Was gibst du ab?'}</h2><p class="dim">Noch ${left} von ${n}.</p><div class="replies">${button('wood', '🌲', 'Holz')}${button('stone', '⛰️', 'Stein')}</div>`, (b) => {
+        got[b.dataset.k]++;
+        if (got.wood + got.stone < n) return page();
+        dlg.close(); doAct({ ...a, give: got.wood });
+      }, 'talk', shut);
+    };
+    page();
+  }
+
   function doAct(a) {
     if (!human()) return;
+    if ((a.type === 'city' || a.type === 'voucher') && a.give === undefined && A.payRange(G, me, a.id)) return askPay(a);
     const last = G.log[G.log.length - 1];
     const beast = a.type === 'fight' && G.beasts.find((b) => b.q === a.q && b.r === a.r), hp = beast && beast.hp;
     const loot = beast && A.rewardText(A.reward(beast));
@@ -1006,6 +1042,7 @@
     if (!b) return;
     const d = b.dataset;
     if (d.go) return begin();
+    if (d.lv) return setLevel(d.lv === 'auto' ? null : +d.lv);
     if (d.nudge) return share('Du bist dran bei Aethercore:', linkOf(online.code), b);
     if (d.yield) return online.link.send({ t: 'ai', seat: +d.yield, on: true });
     if (d.fast) { fast = true; b.disabled = true; return skip(); }
@@ -1151,9 +1188,10 @@
     if (e.key === 'Escape' && !dlg.open && !$('menu').hidden) { openMenu(false); $('menubtn').focus(); return; }
     if (e.key === 'Escape' && !dlg.open && !$('book').hidden) openBook(false);
     if (e.key === 'Escape' && !dlg.open) openViews(false);
-    if (e.key.toLowerCase() !== 't' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || dlg.open || !G || !flying()) return;
+    if (e.key.toLowerCase() !== 't' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || dlg.open || !G || !(flying() || placing())) return;
+    if (placing()) return setLevel((G.players[me].level + 2) % 3);
     forced = forced === null ? 2 : forced === 0 ? null : forced - 1;
-    $('hint').textContent = hint();
+    render();
     if (lastMove) cv.dispatchEvent(new MouseEvent('mousemove', lastMove));
     else draw();
   });
@@ -1649,7 +1687,7 @@
   function seatsChanged() {
     G.humans = humans();
     if (Array.isArray(G.placing)) G.placing = G.placing.filter((i) => !isAI(i));
-    G.players.forEach((P, i) => { if (isAI(i)) delete P.spill; });
+    G.players.forEach((P, i) => { if (isAI(i)) { delete P.spill; delete P.mend; } });
   }
 
   /* Ein Stand aus dem Raum gilt. 'live': gerade gezogen, wird vorgeführt. 'welcome': beim Verbinden. */

@@ -221,7 +221,7 @@ assert.strictEqual(A.newGame({ seed: 1 }).beasts.length, 0, 'erste Runde friedli
   assert(!city('hire:1'), 'ein Wohnhaus bringt noch keinen Matrosenplatz');
   me.houses = 2;
   assert(city('hire:1') && me.sailors.length === 3, 'anheuern');
-  assert.strictEqual(F.tavern.length, 3);
+  assert.strictEqual(F.tavern.length, 5);
   assert.strictEqual(A.fightValue({ ether: 3, skill: 'kampf' }), 4);
   const before = A.buildCost(me, 'haus', 2);
   assert(city('staff:schreiner') && !city('staff:schreiner'), 'Schreiner nur einmal');

@@ -490,11 +490,25 @@ function cityTile(G, p) {
    Im Duell je drei Buchten pro Spieler; was nicht passt, kommt in eine zweite, tiefere Reihe.
    Zu dritt hat jeder ein Drittel vor seinem Viertel: zwei Buchten, dahinter Reihen zu vier. Der Weg zum Steg bleibt frei. */
 const DOCKS = [[-30, 30], [-15, 15, -45, 45], [-15, 15, -45, 45]].flatMap((list, row) => list.map((deg) => [row, deg * Math.PI / 180]));
-function docks(P, k, trio) {
+function docks(P, k, trio, flags) {
   const items = [...Array(P.houses).fill('haus'), ...Array(P.works).fill('werk'), ...Array(P.labs).fill('labor'), ...Array(P.plots).fill('frei')];
   const q = A.DIRS[trio ? trio[k] : k ? 1 : 4], home = Math.atan2(world({ q: q[0], r: q[1] }).x, world({ q: q[0], r: q[1] }).z);
   const own = mat(['#b5862f', '#7c3aa8', '#2f6fc8'][k]), rock = mat('#6b4f3a', { flatShading: true });
-  return build(() => items.slice(0, 9).forEach((kind, n) => {
+  /* Wimpelkette zwischen zwei Masten vor dem Viertel: je Fähnchen ein Wimpel */
+  const garland = () => {
+    const at = (a, y) => V(Math.sin(a) * 1.75, y, Math.cos(a) * 1.75), wood = mat('#4a3020');
+    const ends = [home - 0.42, home + 0.42];
+    ends.forEach((a) => { const p = at(a, 0.6); cyl(0.022, 0.03, 0.9, wood, p.x, p.y, p.z, into, 6); });
+    const rope = (t) => at(ends[0] + (ends[1] - ends[0]) * t, 1.03 - 0.16 * 4 * t * (1 - t));
+    for (let n = 0; n < 8; n++) strut(rope(n / 8), rope((n + 1) / 8), 0.006, wood);
+    const count = Math.min(flags, 14);
+    for (let n = 0; n < count; n++) {
+      const p = rope((n + 1) / (count + 1));
+      const tip = add(new T.ConeGeometry(0.065, 0.17, 3), own, p.x, p.y - 0.085, p.z);
+      tip.rotation.set(Math.PI, home, 0);
+    }
+  };
+  return build(() => { garland(); items.slice(0, 9).forEach((kind, n) => {
     const row = trio ? DOCKS[n][0] : Math.floor(n / 3), a = home + (trio ? DOCKS[n][1] : [-1, 1, 3][n % 3] * Math.PI / 6), r = 2.3 + row * 0.62;
     const g = new T.Group(); g.position.set(Math.sin(a) * r, 0.12 - row * 0.28, Math.cos(a) * r); g.rotation.y = a; into.add(g);
     cyl(0.42, 0.14, 0.5, rock, 0, -0.29, 0, g, 6);
@@ -511,7 +525,7 @@ function docks(P, k, trio) {
     else if (kind === 'werk') workshop();
     else laboratory();
     into = outer;
-  }));
+  }); });
 }
 /* Werkstatt: flacher Backsteinschuppen, hoher Schlot, großes Zahnrad vorn */
 function workshop() {
@@ -609,7 +623,7 @@ function render(G, cam, w, h, alphaOf, ghost, folk, me = 0) {
     const pub = A.pubAt(G, A.DIRS.findIndex((d) => d[0] === p.q && d[1] === p.r));
     if (pub && !G.built[pub]) place(node('g' + pub, `ghost-${pub}-${p.q},${p.r}`, () => build(() => publicBuilding(pub, p, 0.36))), p, 0, 0.42);
   });
-  G.players.forEach((s, k) => { node('d' + k, `docks|${G.players.length}|${[s.houses, s.works, s.labs, s.plots].join()}`, () => docks(s, k, G.players.length > 2 && A.tableOf(G).homes)).position.y = -(s.rise || 0); });
+  G.players.forEach((s, k) => { node('d' + k, `docks|${G.players.length}|${[s.houses, s.works, s.labs, s.plots, G.flags[k]].join()}`, () => docks(s, k, G.players.length > 2 && A.tableOf(G).homes, G.flags[k])).position.y = -(s.rise || 0); });
   A.DIRS.forEach((d, k) => { const n = node('p' + k, 'pier', () => pier(d)); fade(n, 1); });
   G.islands.forEach((i) => place(node('i' + i.id, `${i.type}|${i.barren}|${i.level}`, () => island(i)), i, high(i), alphaOf(i)));
   G.players.forEach((s, k) => {

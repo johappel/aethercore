@@ -46,7 +46,7 @@
       const theirs = G.flags.reduce((s, f, i) => s + (i === pi ? 0 : f), 0);
       return 20 + mine * 8 - theirs * 4;
     }
-    if (kind === 'order') return 14 + G.orders[+arg].fame * 4;
+    if (kind === 'order') return 14 + G.orders[+arg].fame * 4 + (A.inFinale(G) ? 10 : 0);      // am Ende zählt jedes Fähnchen
     if (kind === 'build') return arg === 'haus' ? 24 : arg === 'werk' ? 26 : 22;
     if (kind === 'request') {
       const r = A.REQUESTS[arg][G.requests[arg]];
@@ -184,7 +184,7 @@
   function errands(G, pi) {
     const P = G.players[pi];
     if (G.over || !A.inPort(P)) return;
-    const S = P.quests || (P.quests = St.log());
+    const S = P.quests || (P.quests = St.log(G.game));
     for (let again = true; again;) {
       again = false;
       for (const place of St.PLACES) {

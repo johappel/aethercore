@@ -168,6 +168,10 @@
     return Array.from({ length: size }, (_, k) => (k >= size - P.damage ? '💥' : list[k] || ''));
   }
 
+  /* je Fähnchen ein Wimpel, ab 7 als Zahl */
+  const pennants = (n, color) => (n > 6 ? `<i class="pennant" style="--pennant:${color}"></i> ×${n}` : `<i class="pennant" style="--pennant:${color}"></i>`.repeat(n));
+  const flagLine = (G, i, color) => `<div class="line" title="Jedes Fähnchen: Lohn beim nächsten öffentlichen Bau, am Ende ${A.FLAG_FAME} Punkte"><span>Fähnchen</span><span>${G.flags[i] ? pennants(G.flags[i], color) : '–'}</span></div>`;
+
   /* seen: angezeigte Wertung, solange noch gezählt wird */
   let me = 0;                                              // der eigene Platz
   const seat = (n) => { me = n; };
@@ -182,6 +186,7 @@
       ${stats(seen || P)}
       <div class="line"><span>Schiff</span><span class="mini${A.hull(P) > A.HULL ? ' long' : ''}">${hold({ cargo, damage: P.damage, holds: P.holds }).map((x) => `<i class="${x ? 'full' : ''}">${x}</i>`).join('')}</span></div>
       ${depot(stock)}
+      ${flagLine(G, i, h.color)}
       <div class="line"><span>Viertel</span><span class="plates">${[...Array(P.houses).fill('haus'), ...Array(P.works).fill('werk'), ...Array(P.labs).fill('labor'), ...Array(P.plots).fill('frei')].map(plate).join('')}${Object.values(P.broken).some(Boolean) ? ` <span title="beschädigte Gebäude">⚠️ ${Object.values(P.broken).reduce((a, b) => a + b, 0)} beschädigt</span>` : ''}${A.shieldLeft(P) ? ` <span title="Ätherschild">🔮 ${A.shieldLeft(P)}</span>` : ''}${A.gunLeft(G, P) ? ` <span title="Stadtgeschütz">💥 ${A.gunLeft(G, P)}</span>` : ''}</span></div>
       ${P.finds.length ? `<div class="line"><span>Funde</span><span>${P.finds.map((id) => `<span title="${A.FINDS[id].name}: ${A.FINDS[id].text}">${A.FINDS[id].icon} ${A.FINDS[id].name}</span>`).join(' ')}</span></div>` : ''}
       ${P.vouchers.hire || P.vouchers.trade ? `<div class="line"><span>Gutscheine</span><span>${Object.entries(A.VOUCHERS).filter(([id]) => P.vouchers[id]).map(([id, v]) => `🎟️ ${v.name}${P.vouchers[id] > 1 ? ` ×${P.vouchers[id]}` : ''}`).join(' ')}</span></div>` : ''}
@@ -291,6 +296,7 @@
     const html = `<div class="sheet" style="--who:${h.color}">
       <div class="head">${portrait(A.faceOf(P))}<div><h2>${own ? 'Du · ' : ''}${h.name}</h2><div class="dim">${h.title}</div><p>${h.text}</p></div>${stats(P)}</div>
       ${depot(P.stock)}
+      ${flagLine(G, i, h.color)}
       ${P.finds.length ? `<p>${P.finds.map((id) => `${A.FINDS[id].icon} <b>${A.FINDS[id].name}</b>: ${A.FINDS[id].text}.`).join(' ')}</p>` : ''}
       <div class="cols">
         <section><h4>🎈 Luftschiff <span class="dim">${A.cargoFree(P)} Frachtplätze frei</span></h4>

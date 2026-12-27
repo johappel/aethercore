@@ -203,3 +203,6 @@ header { position: relative; z-index: 3; display: flex; flex-wrap: wrap; align-i
 }
 /* hochkant hat die Kopfzeile zwei Reihen: Einblendungen darunter */
 @media (max-width: 900px) and (orientation: portrait) { #news { top: 120px; } }
+
+.pennant { display: inline-block; width: 12px; height: 14px; margin-right: 3px; vertical-align: middle; background: var(--pennant); clip-path: polygon(0 0, 100% 30%, 0 60%, 0 0, 14% 0, 14% 100%, 0 100%); }
+.levels { align-items: center; }

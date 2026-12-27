@@ -28,9 +28,9 @@
      sides: welche Turmseite wem gehört (null: öffentliche Gebäude), pubs: wo die öffentlichen Gebäude stehen
      (der Regierungssitz sitzt im Turm), homes: die Viertel, ports: Startfelder. Richtungen wie in DIRS. */
   const TABLES = {
-    2: { islands: 16, least: 14, green: 7, orders: 5, tavern: 3, beasts: 2, dear: 1, dearest: 1,
+    2: { islands: 16, least: 14, green: 7, orders: 5, tavern: 5, beasts: 2, dear: 1, dearest: 1,
       sides: [0, 0, null, 1, 1, null], pubs: { handel: 0, taverne: 2, denkmal: 5 }, homes: [1, 4], ports: [[-2, 0], [2, 0]] },
-    3: { islands: 20, least: 18, green: 10, orders: 5, tavern: 4, beasts: 3, dear: 1.5, dearest: 2,
+    3: { islands: 20, least: 18, green: 10, orders: 5, tavern: 5, beasts: 3, dear: 1.5, dearest: 2,
       sides: [0, null, 1, null, 2, null], pubs: { handel: 1, taverne: 3, denkmal: 5 }, homes: [0, 2, 4], ports: [[2, 0], [0, -2], [-2, 2]] },
   };
   const tableOf = (G) => TABLES[G.players.length];
@@ -140,6 +140,9 @@
     ernte: { icon: '🧺', name: 'Sammler', text: (n) => `Ernte +${n}` },
     glueck: { icon: '🍀', name: 'Glückspilz', text: (n) => `Wagnisse beim Ernten gelingen ${n > 1 ? n + ' Augenzahlen' : 'eine Augenzahl'} früher` },
     entern: { icon: '🪝', name: 'Enterspezialist', text: (n) => `Entern: +${n} gegen Widerstand` },
+    steuer: { icon: '🧭', name: 'Steuermann', text: (n) => `Flug ${n} ${n > 1 ? 'Schritte' : 'Schritt'} weiter` },
+    zimmer: { icon: '🔧', name: 'Zimmermann', text: (n) => `repariert beim Ernten ${n} Schaden` },
+    kanonier: { icon: '🎯', name: 'Kanonier', text: (n) => `Abfangen +${n}, dazu 1 Gold` },
   };
   const boost = (s) => s.plus ?? 1;
   const skillText = (s) => SKILLS[s.skill].text(boost(s));
@@ -156,6 +159,7 @@
   };
   /* Kampf und Abfangen zählen ohne Werkstätten, sonst lohnen sich Kanonen nicht */
   const baseValue = (w) => w.fight ?? w.ether;
+  const guardValue = (w) => baseValue(w) + (w.skill === 'kanonier' ? boost(w) : 0);
   const fightValue = (w) => baseValue(w) + (w.skill === 'kampf' ? boost(w) : 0);
   /* Ab diesem Würfelwurf gelingt ein Wagnis: gute Ernter und Glückspilze brauchen weniger */
   const riskNeed = (value, skill, plus = 1) => Math.max(2, 4 - (value >= 4 ? 1 : 0) - (skill === 'glueck' ? plus : 0));
@@ -183,6 +187,7 @@
   const TRACKS = { militaer: 'Militär', wirtschaft: 'Wirtschaft', forschung: 'Forschung' };
   /* Endwertung je Bereich: Die höhere Stufe bekommt CONTEST Punkte, bei Gleichstand beide die Hälfte */
   const CONTEST = 6;
+  const FLAG_FAME = 3;                                      // je Fähnchen, das am Ende noch steht
   /* Was jede der sechs Stufen bringt */
   const LEVEL_TEXT = {
     militaer: ['Abwehrgeschütz +1', 'Schicksalsmarken: aus −2 wird 0', 'Abwehrgeschütz +1', 'Schicksalsmarken: aus einer −1 wird +2', '+3 Ruf', '+1 Matrose, +3 Ruf'],
@@ -280,7 +285,7 @@
       broken: { haus: 0, werk: 0, labor: 0 }, used: { shield: 0, gun: 0 }, cannons: 0, holds: 0, harpoons: h === 'rox' ? 2 : 1, towed: [], plots: 1, houses: 0, works: 0, labs: 0,
       sailors: [{ name: 'Piet', v: 2 }, { name: 'Ysa', v: 3 }], clerks: [2], staff: [], finds: [], errands: [], tracks: { militaer: 0, wirtschaft: 0, forschung: 0 },
       workers: [], passed: false, worked: {}, vouchers: { hire: 0, trade: 0 }, peak: 0,
-      deeds: { harvest: 0, high: 0, low: 0, boards: 0, kills: 0 },
+      deeds: { harvest: 0, high: 0, low: 0, boards: 0, kills: 0, intercepts: 0, orders: 0 },
     }));
     for (let n = 0; n < table.islands; n++) {
       const spots = ALL.filter((p) => free(G, p) && dist(p, CENTER) >= 3);
@@ -305,10 +310,11 @@
   /* Den Startpunkt wählen: ein freies Hafenfeld, nur vor dem ersten Einsatz */
   const startSpots = (G, pi) => (G.round > 1 || G.players[pi].workers.some((w) => w.used) ? []
     : ALL.filter((p) => inPort(p) && (free(G, p) || shipAt(G, p) === pi)));
-  function place(G, pi, q, r) {
+  function place(G, pi, q, r, level) {
     const spot = startSpots(G, pi).find((p) => p.q === q && p.r === r);
     if (!spot) return false;
     Object.assign(G.players[pi], { q, r });
+    if (LEVELS[level]) G.players[pi].level = level;
     return true;
   }
 
@@ -491,7 +497,7 @@
   /* Inseln, die beim nächsten Wind in die Stadt krachen */
   const threats = (G) => forecast(G).hits.filter((h) => h.city && h.city.force > 0).map((h) => h.city);
   const interceptable = (G, pi, wi) => {
-    const P = G.players[pi], value = baseValue(P.workers[wi]);
+    const P = G.players[pi], value = guardValue(P.workers[wi]);
     return threats(G).filter((t) => {
       const i = G.islands.find((x) => x.id === t.id);
       return i && dist(i, P) === 1 && value + P.cannons >= t.force + 1;
@@ -503,6 +509,23 @@
     const P = G.players[pi];
     const broken = own ? KINDS.reduce((s, k) => s + P.broken[k], 0) : CIVIC.filter((id) => G.broken[id]).length;
     return { broken, n: Math.min(broken, 1 + intact(P, 'werk'), P.stock.wood + P.stock.stone) };
+  }
+
+  /* Wo Holz oder Stein nach Wahl gezahlt (oder genommen) wird: [wenigstens, höchstens, gesamt] an Holz, null = keine Wahl */
+  function payRange(G, pi, id) {
+    const P = G.players[pi], [kind, arg] = id.split(':');
+    const from = kind === 'steal' ? G.warehouse : P.stock;
+    const n = kind === 'market' ? 2 : kind === 'steal' ? Math.min(2, from.wood + from.stone) : kind === 'repair' ? repairable(G, pi, arg === 'own').n : 0;
+    const min = Math.max(0, n - from.stone), max = Math.min(n, from.wood);
+    return max > min ? [min, max, n] : null;
+  }
+  /* n Material nehmen: give davon Holz, ohne gültige Angabe vom größeren Stapel */
+  function takeGoods(from, n, give, to) {
+    let wood = Number.isInteger(give) && give >= Math.max(0, n - from.stone) && give <= Math.min(n, from.wood) ? give : null;
+    for (let k = 0; k < n; k++) {
+      const res = wood === null ? (from.wood >= from.stone ? 'wood' : 'stone') : k < wood ? 'wood' : 'stone';
+      from[res]--; if (to) to[res]++;
+    }
   }
 
   const sailorWorker = (P, s) => ({ kind: 'sailor', name: s.name, skill: s.skill, plus: s.plus, ether: s.v + intact(P, 'werk'), fight: s.v, used: !!s.tired });
@@ -603,8 +626,8 @@
     if (!spillRange(P)) delete P.spill;
   }
   /* Wie viel Holz davon über Bord gehen kann: [wenigstens, höchstens, gesamt], null = keine Wahl */
-  function spillRange(P) {
-    const s = P.spill;
+  const spillRange = (P) => rangeOf(P.spill) || rangeOf(P.mend);
+  function rangeOf(s) {
     if (!s) return null;
     const n = s.lost.wood + s.lost.stone, min = Math.max(0, n - s.pool.stone), max = Math.min(n, s.pool.wood);
     return max > min ? [min, max, n] : null;
@@ -612,12 +635,13 @@
   function jettison(G, pi, wood) {
     const P = G.players[pi], range = spillRange(P);
     if (!range || !Number.isInteger(wood) || wood < range[0] || wood > range[1]) return false;
-    const s = P.spill, stone = range[2] - wood, from = s.unloaded ? P.stock : P.cargo;
+    const mend = !rangeOf(P.spill), s = mend ? P.mend : P.spill;
+    const stone = range[2] - wood, from = mend || s.unloaded ? P.stock : P.cargo;
     from.wood += s.lost.wood - wood; from.stone += s.lost.stone - stone;
     if (from.wood < 0) { from.stone += from.wood; from.wood = 0; }     // schon verbaut: dann vom anderen
     if (from.stone < 0) { from.wood += from.stone; from.stone = 0; }
-    delete P.spill;
-    log(G, `🌊 ${P.name} wirft über Bord: ${[wood && `${wood} Holz`, stone && `${stone} Stein`].filter(Boolean).join(', ')}.`);
+    delete P[mend ? 'mend' : 'spill'];
+    log(G, `${mend ? '🔧' : '🌊'} ${P.name} ${mend ? 'zahlt die Reparatur mit' : 'wirft über Bord'}: ${[wood && `${wood} Holz`, stone && `${stone} Stein`].filter(Boolean).join(', ')}.`);
     return true;
   }
 
@@ -661,7 +685,14 @@
   function repairShip(G, P) {
     const free = Math.min(P.damage, intact(P, 'werk'));
     const paid = Math.min(P.damage - free, P.stock.wood + P.stock.stone);
-    for (let k = 0; k < paid; k++) P.stock[P.stock.wood >= P.stock.stone ? 'wood' : 'stone']--;
+    const pool = { ...P.stock };
+    takeGoods(P.stock, paid);
+    if (paid && isHuman(G, G.players.indexOf(P))) {       // wie beim Frachtverlust: wer zahlt, darf nachträglich wählen
+      const m = P.mend || { pool, lost: { wood: 0, stone: 0 } };
+      m.lost.wood += pool.wood - P.stock.wood; m.lost.stone += pool.stone - P.stock.stone;
+      P.mend = m;
+      if (!rangeOf(m)) delete P.mend;
+    }
     const before = P.damage;
     P.damage = Math.min(2, before - free - paid);
     if (P.damage < before) log(G, `🔧 ${P.name}: Schiff repariert (${before - P.damage} Schaden${paid ? `, ${paid} Material` : ', kostenlos'}).`);
@@ -754,7 +785,7 @@
 
   /* ---------- Aktionen im Äther ---------- */
   /* Flugreichweite in Schritten; Rox hat das schnellere Schiff */
-  const range = (G, pi, wi) => { const P = G.players[pi]; return Math.max(1, P.workers[wi].ether + 1 + (P.hero === 'rox' ? 1 : 0) - (P.stuck ? 1 : 0)); };
+  const range = (G, pi, wi) => { const P = G.players[pi]; return Math.max(1, P.workers[wi].ether + 1 + (P.hero === 'rox' ? 1 : 0) - (P.stuck ? 1 : 0) + (P.workers[wi].skill === 'steuer' ? boost(P.workers[wi]) : 0)); };
 
   function reachable(G, pi, workerIdx) {
     const P = G.players[pi];
@@ -1179,10 +1210,9 @@
     return out;
   }
 
-  function doCity(G, pi, id, value) {
+  function doCity(G, pi, id, value, give) {
     const P = G.players[pi];
     const [kind, arg, pay] = id.split(':');
-    const take = (from, to) => { const k = from.wood >= from.stone ? 'wood' : 'stone'; from[k]--; if (to) to[k]++; };
     if (kind === 'work') {
       const n = Math.ceil(value / 2);
       if (arg === 'gold') { P.gold += n; P.worked.port = true; } else { P.stock[arg] += n; P.worked.rubble = true; }
@@ -1190,7 +1220,7 @@
     } else if (kind === 'repair') {
       const own = arg === 'own';
       let { n } = repairable(G, pi, own);
-      for (let k = 0; k < n; k++) P.stock[P.stock.wood >= P.stock.stone ? 'wood' : 'stone']--;
+      takeGoods(P.stock, n, give);
       if (!own) G.flags[pi] += n;
       log(G, `🛠️ ${P.name}: ${n} ${own ? 'Gebäude im eigenen Viertel' : 'öffentliche Gebäude'} repariert.`);
       if (own) for (const k of ['werk', 'labor', 'haus']) { const m = Math.min(n, P.broken[k]); P.broken[k] -= m; n -= m; }
@@ -1212,6 +1242,7 @@
       P.stock.wood -= o.wood; P.stock.stone -= o.stone;
       G.warehouse.wood += o.wood; G.warehouse.stone += o.stone;
       P.fame += o.fame; P.gold += o.gold; G.flags[pi]++;
+      P.deeds.orders = (P.deeds.orders || 0) + 1;
       log(G, `📦 ${P.name} liefert: ${o.name}. ${o.wood} Holz, ${o.stone} Stein ins Stadtlager, +${o.fame} Ruf, +${o.gold} Gold, 1 Fähnchen.`);
       G.orders[+arg] = newOrder(G);
     } else if (kind === 'public') {
@@ -1240,8 +1271,8 @@
     } else if (kind === 'cannon') { P.gold -= 3; P.cannons++; log(G, `💣 ${P.name} rüstet eine Kanone nach.`); }
     else if (kind === 'hold') { P.gold -= HOLD_FEE; P.holds++; log(G, `📦 ${P.name} baut den Frachtraum auf ${hull(P)} Plätze aus.`); }
     else if (kind === 'harpoon') { P.gold -= 4; P.harpoons++; log(G, `🪝 ${P.name} kauft eine zweite Harpune.`); }
-    else if (kind === 'market') { take(P.stock); take(P.stock); P.gold += 2; log(G, `🪙 ${P.name} handelt auf dem Schwarzmarkt.`); }
-    else if (kind === 'steal') { P.gold--; take(G.warehouse, P.stock); take(G.warehouse, P.stock); P.fame--; log(G, `🗝️ ${P.name} bedient sich am Stadtlager.`); }
+    else if (kind === 'market') { takeGoods(P.stock, 2, give); P.gold += 2; log(G, `🪙 ${P.name} handelt auf dem Schwarzmarkt.`); }
+    else if (kind === 'steal') { P.gold--; takeGoods(G.warehouse, 2, give, P.stock); P.fame--; log(G, `🗝️ ${P.name} bedient sich am Stadtlager.`); }
     else if (kind === 'hire') {
       const s = G.tavern[+arg];
       P.gold -= hireFee(value, P, s);
@@ -1279,6 +1310,9 @@
       parts[name] = contest(P.tracks[id], others.map((R) => R.tracks[id]));
       how[name] = `Stufe ${P.tracks[id]} gegen ${listText(others.map((R) => R.tracks[id]))}`;
     }
+    const flags = G.flags[pi];
+    parts.Fähnchen = FLAG_FAME * flags;
+    how.Fähnchen = `${flags} Fähnchen × ${FLAG_FAME}, gezählt am Ende`;
     return { parts, how, total: Object.values(parts).reduce((a, b) => a + b, 0) };
   }
 
@@ -1382,7 +1416,7 @@
       if (!o || !o.ok) return false;
       P.vouchers[o.voucher]--;
       log(G, `🎟️ ${P.name} löst einen Gutschein ein: ${VOUCHERS[o.voucher].name}.`);
-      doCity(G, pi, a.id, voucherValue(P));
+      doCity(G, pi, a.id, voucherValue(P), a.give);
       return true;
     }
     if (a.type === 'pass') { P.passed = true; log(G, `${P.name} passt.`); nextTurn(G); return true; }
@@ -1407,6 +1441,8 @@
       if (isl.level === 2) P.deeds.high++;
       if (isl.level === 0) P.deeds.low++;
       G.done.ether = true;
+      const mended = w.skill === 'zimmer' ? Math.min(P.damage, boost(w)) : 0;
+      if (mended) { P.damage -= mended; log(G, `🔧 ${w.name} flickt das Schiff von ${P.name}: ${mended} Schaden weniger.`); }
       startHarvest(G, pi, isl, value, w.skill, boost(w));
       return true;                       // Zugwechsel erst nach resolve()
     } else if (a.type === 'board') {
@@ -1424,7 +1460,10 @@
       G.islands.splice(G.islands.findIndex((i) => i.id === t.id), 1);
       G.flags[pi]++;
       P.fame += RESCUE_FAME;
-      const summary = `+${RESCUE_FAME} Ruf, +1 Fähnchen`;
+      P.deeds.intercepts = (P.deeds.intercepts || 0) + 1;
+      const bounty = w.skill === 'kanonier' ? 1 : 0;
+      P.gold += bounty;
+      const summary = `+${RESCUE_FAME} Ruf, +1 Fähnchen${bounty ? ', +1 Gold' : ''}`;
       G.tales.push({ n: (G.taleNo = (G.taleNo || 0) + 1), player: pi, icon: '🛡️', ...RESCUES[t.owner === null ? 'city' : t.owner === pi ? 'own' : 'rival'], summary, sound: 'crash' });
       log(G, `🛡️ ${P.name}: Insel (Wucht ${t.force}) vor der Stadt abgefangen, ${summary}.`);
     } else if (a.type === 'fight') {
@@ -1446,7 +1485,7 @@
       const o = cityOptions(G, pi, value, w.kind).find((x) => x.id === a.id);
       if (!o || !o.ok) return false;
       record(G, P, w, a);
-      doCity(G, pi, a.id, value);
+      doCity(G, pi, a.id, value, a.give);
     } else return false;
     if (a.type !== 'city') record(G, P, w, a);
     use(w, DID[a.type]);
@@ -1462,7 +1501,7 @@
     return s;
   }
 
-  const api = { isHuman, monumentNeeds, baseValue, riskNeed, hull, stakes, outsider, RANK_GAP, MAX_HOLDS, SKILLS, skillText, boost, TIERS, sailorTotal, STAFF, ERRANDS, FINDS, REQUESTS, SPIKE, fightValue, hasRoom, sailorRoom, hireFee, trackGold, buildCost, prey, canRide, dieBonus, RIDE_FAME, RIDE_NEED, RIDE_DMG, R, HULL, MAX_ROUND, MAX_LEVEL, LEVEL_TEXT, BEASTS, VOUCHERS, voucherOptions, refreshOptions, reward, rewardText, guns, gainLevel, inFinale, lastRound, startSpots, place, spillRange, jettison, log, note, copy, DIRS, DIR_NAMES, LEVELS, HEROES, heroOf, faceOf, EVENTS, BUILDINGS, PUBLIC, TRACKS, ALL,
+  const api = { isHuman, payRange, guardValue, FLAG_FAME, monumentNeeds, baseValue, riskNeed, hull, stakes, outsider, RANK_GAP, MAX_HOLDS, SKILLS, skillText, boost, TIERS, sailorTotal, STAFF, ERRANDS, FINDS, REQUESTS, SPIKE, fightValue, hasRoom, sailorRoom, hireFee, trackGold, buildCost, prey, canRide, dieBonus, RIDE_FAME, RIDE_NEED, RIDE_DMG, R, HULL, MAX_ROUND, MAX_LEVEL, LEVEL_TEXT, BEASTS, VOUCHERS, voucherOptions, refreshOptions, reward, rewardText, guns, gainLevel, inFinale, lastRound, startSpots, place, spillRange, jettison, log, note, copy, DIRS, DIR_NAMES, LEVELS, HEROES, heroOf, faceOf, EVENTS, BUILDINGS, PUBLIC, TRACKS, ALL,
     dist, isCity, inPort, inBoard, newGame, act, odds, resolve, forecast, range, reachable, harvestable, boardable, boardValue, targets,
     workersFor, cityOptions, cargoUsed, cargoFree, score, trackSwing, swingText, CONTEST, intact, works, threats, interceptable, RESCUE_FAME, repairable, shieldLeft, gunLeft, secondWind, again, tableOf, rivals, listText, contestIn, publicCost, pubAt, TRIO_TEXT };
   root.Aether = api;
