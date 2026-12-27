@@ -112,10 +112,9 @@ button.x { display: grid; place-items: center; width: var(--ctl-x); height: var(
 .plate.broken { border-color: var(--bad); }
 
 /* Ansichten: ein Instrumentenbrett */
-#camera .views button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; height: 56px; padding: 2px; }
-#camera .views small { font-size: var(--fs-xs); line-height: 1; }
+#camera .views button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; height: var(--ctl); padding: 2px; }
 #camera .views .glyph { width: 24px; height: 24px; }
-#camera .levels { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: var(--r-s); overflow: hidden; }
+#camera .levels { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line); border-radius: var(--r-s); overflow: hidden; }
 #camera .levels button { display: flex; align-items: center; gap: var(--s2); min-height: 30px; padding: var(--s1) var(--s2); border: 0; border-radius: 0; box-shadow: none; font-size: var(--fs-s); text-align: left; white-space: nowrap; }
 #camera .levels button:focus-visible { outline-offset: -2px; }
 #camera .levels i { width: 16px; height: 7px; flex: 0 0 auto; border-radius: var(--s1); background: var(--level, linear-gradient(90deg, var(--level-2) 33%, var(--level-1) 33% 66%, var(--level-0) 66%)); }

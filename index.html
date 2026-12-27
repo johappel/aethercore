@@ -58,10 +58,10 @@ if (location.protocol === 'http:' && !/^((.+\.)?localhost|[\d.]+|\[.*\])$/.test(
       <div id="camera" class="card">
         <button class="x" id="viewclose" aria-label="Schließen" title="Schließen (Esc)">✕</button>
         <div class="views" role="group" aria-label="Ansicht">
-          <button data-view="over"><i data-glyph="over"></i><small>Übersicht</small></button>
-          <button data-view="top"><i data-glyph="top"></i><small>Von oben</small></button>
-          <button data-view="city"><i data-glyph="city"></i><small>Stadt</small></button>
-          <button data-ship="1"><i data-glyph="ship"></i><small>Mein Schiff</small></button>
+          <button data-view="over" title="Übersicht" aria-label="Übersicht"><i data-glyph="over"></i></button>
+          <button data-view="top" title="Von oben" aria-label="Von oben"><i data-glyph="top"></i></button>
+          <button data-view="city" title="Stadt" aria-label="Stadt"><i data-glyph="city"></i></button>
+          <button data-ship="1" title="Mein Schiff" aria-label="Mein Schiff"><i data-glyph="ship"></i></button>
         </div>
         <div class="levels" role="group" aria-label="Ebene">
           <button data-f="" class="on" aria-pressed="true"><i></i>Alle Ebenen</button>
