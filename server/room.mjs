@@ -17,7 +17,7 @@ function seatFrom(data) {
 }
 
 export class RoomLogic {
-  /* store: { get(key), put(key, value) } wie ctx.storage */
+  /* store: { get(key), put(key, value), deleteAll() } wie ctx.storage */
   constructor(store, token = () => crypto.randomUUID()) {
     this.store = store;
     this.token = token;
@@ -68,7 +68,16 @@ export class RoomLogic {
 
   async seatOf(token) {
     const room = await this.room();
-    return room ? room.seats.findIndex((s) => s && s.token === token) : -1;
+    return room && token ? room.seats.findIndex((s) => s && s.token === token) : -1;   // KI-Plätze haben keinen Schlüssel
+  }
+
+  /* Den Raum endgültig löschen: nur der Einlader. Ist er schon weg, ist das auch recht. */
+  async remove(data) {
+    const room = await this.room();
+    if (!room) return { status: 200, body: {} };
+    if (!room.seats[await this.seatOf(data?.token)]?.host) return fail(403, 'Löschen kann nur, wer eingeladen hat.');
+    await this.store.deleteAll();
+    return { status: 200, body: {} };
   }
 
   /* Erste Nachricht nach dem Verbinden */

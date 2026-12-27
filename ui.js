@@ -1363,6 +1363,28 @@
     for (const f of [() => link?.close(), Snd.stop, () => skip()]) try { f(); } catch (e) { console.error(e); }
   }
 
+  /* Das ✕ einer Online-Partie: Gäste nehmen sie nur aus ihrer Liste, der Einlader (immer Platz 0) kann sie auch für alle löschen */
+  function dropRoom(code) {
+    const mine = rooms()[code];
+    if (mine?.seat !== 0) { forget(code); return start(); }
+    modal(`<h2>Online-Partie ${code}</h2><p><b>Endgültig löschen</b> entfernt die Partie sofort für alle Mitspieler. Das lässt sich nicht rückgängig machen.</p>
+      <p>Nimmst du sie nur aus deiner Liste, können die anderen sie noch öffnen. Du kommst dann aber nicht mehr hinein und kannst sie auch nicht mehr löschen.</p><p class="note warn" hidden></p>
+      ${foot({ back: '<button data-x="back" class="quiet">Abbrechen</button>', more: '<button data-x="list">Nur aus meiner Liste</button>', main: '<button data-x="delete" class="danger">Endgültig löschen</button>' })}`, async (b) => {
+      if (b.dataset.x === 'delete') {
+        const buttons = dlg.querySelectorAll('button');
+        buttons.forEach((x) => { x.disabled = true; });
+        try { await Net.remove(code, mine.token); } catch (e) {
+          buttons.forEach((x) => { x.disabled = false; });
+          const note = dlg.querySelector('.note');
+          note.textContent = `Nicht gelöscht: ${e.message}`; note.hidden = false;
+          return fit();
+        }
+      }
+      if (b.dataset.x !== 'back') forget(code);
+      start();
+    }, 'ask');
+  }
+
   /* Die Champion-Auswahl; taken sind schon vergeben */
   function picker(head, onPick, { taken = [], extra = '', onExtra = () => {} } = {}) {
     const heroes = Object.entries(A.HEROES).map(([id, h]) => {
@@ -1392,7 +1414,7 @@
     localStorage.removeItem('aether.last');                // Neuladen führt nicht zurück in den verlassenen Raum
     const solo = store(SAVE, null), list = Object.entries(rooms()).sort((a, b) => b[1].at - a[1].at);
     const games = (solo?.v === 2 && solo.G && !solo.G.over ? `<button class="opt" data-solo="1"><b>▶ Weiter gegen die KI</b><small>Runde ${solo.G.round}${solo.G.players.length > 2 ? ' · zu dritt' : ''}</small></button>` : '') +
-      list.map(([code]) => `<div class="gamerow"><button class="opt" data-room="${code}"><b>▶ Online-Partie ${code}</b><small data-status="${code}">…</small></button><button class="x" data-forget="${code}" aria-label="Aus der Liste nehmen" title="Aus der Liste nehmen">✕</button></div>`).join('');
+      list.map(([code, mine]) => `<div class="gamerow"><button class="opt" data-room="${code}"><b>▶ Online-Partie ${code}</b><small data-status="${code}">…</small></button><button class="x" data-forget="${code}" aria-label="${mine.seat === 0 ? 'Entfernen oder löschen' : 'Aus der Liste nehmen'}" title="${mine.seat === 0 ? 'Entfernen oder löschen' : 'Aus der Liste nehmen'}">✕</button></div>`).join('');
     picker('<h2>Aethercore</h2><p>Die Welt ist zerbrochen. Wer führt künftig den Rat der Turmstadt? Wähle deinen Champion.</p>', seats, {
       extra: `${games && `<div class="or">oder weiterspielen</div>${games}`}<div class="or">oder einer Einladung folgen</div>
         <div class="inline"><label class="field">Einladungscode<input id="code" maxlength="6" placeholder="6 Zeichen" autocomplete="off"></label><button data-code="1">Mit Code beitreten</button></div>
@@ -1402,7 +1424,7 @@
         if (d.story) return intro();
         if (d.solo) { dlg.close(); return resume(); }
         if (d.room) return enterRoom(d.room);
-        if (d.forget) { forget(d.forget); return start(); }
+        if (d.forget) return dropRoom(d.forget);
         if (d.code) { const code = dlg.querySelector('#code').value.trim().toUpperCase(); if (/^[A-Z2-9]{6}$/.test(code)) openLink(code); }
       },
     });
@@ -1526,6 +1548,10 @@
       (status) => {
         if (online !== room) return;
         if (status === 'denied') { forget(code); return start(); }
+        if (status === 'deleted') {
+          forget(code); leave();
+          return modal(`<h2>Partie gelöscht</h2><p>Wer dich eingeladen hat, hat die Online-Partie ${code} für alle gelöscht.</p>${foot({ main: '<button class="primary">Zum Startbildschirm</button>' })}`, start, 'ask');
+        }
         render();
       });
   }

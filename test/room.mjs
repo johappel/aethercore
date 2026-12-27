@@ -4,7 +4,7 @@ import { RoomLogic } from '../server/room.mjs';
 
 const memory = () => {
   const m = new Map();
-  return { get: async (k) => structuredClone(m.get(k)), put: async (k, v) => { m.set(k, structuredClone(v)); } };
+  return { get: async (k) => structuredClone(m.get(k)), put: async (k, v) => { m.set(k, structuredClone(v)); }, deleteAll: async () => m.clear() };
 };
 let count = 0;
 const room = new RoomLogic(memory(), () => 'token' + count++);
@@ -69,5 +69,19 @@ assert.strictEqual((await trio.message(1, { t: 'state', n: 1, G: G(), turn: [0, 
 assert.strictEqual((await trio.message(0, { t: 'state', n: 2, G: G(), turn: [1], actor: 1 })).reply.t, 'ok', 'KI-Züge darf jeder Mensch schicken');
 assert.deepStrictEqual((await trio.message(0, { t: 'ai', seat: 1, on: true })).all.turn, [0]);
 assert.strictEqual((await new RoomLogic(memory()).create({ ...pick('rox'), size: 9 })).body.size, 2, 'nur 2 oder 3 Plätze');
+
+// Löschen darf nur der Einlader, danach ist alles weg
+const gone = new RoomLogic(memory(), () => 'weg' + count++);
+const hostToken = (await gone.create({ ...pick('rox'), size: 3 })).body.token, guestToken = (await gone.join(pick('gideon'))).body.token;
+await gone.message(0, { t: 'ai', seat: 2, on: true, ...pick('kaelen') });
+await gone.message(0, { t: 'state', n: 1, G: G(), turn: [0] });
+assert.strictEqual(await gone.seatOf(undefined), -1, 'ohne Schlüssel kein Platz, auch nicht der der KI');
+for (const data of [{ token: guestToken }, { token: 'falsch' }, {}, null]) assert.strictEqual((await gone.remove(data)).status, 403);
+assert.strictEqual((await gone.info()).body.n, 1, 'noch da');
+assert.strictEqual((await gone.remove({ token: hostToken })).status, 200);
+assert.strictEqual((await gone.info()).status, 404);
+assert.strictEqual((await gone.state()).G, null);
+assert.deepStrictEqual(await gone.message(1, { t: 'state', n: 2, G: G(), turn: [0] }), {}, 'niemand belebt ihn wieder');
+assert.strictEqual((await gone.remove({ token: hostToken })).status, 200, 'zweimal schadet nicht');
 
 console.log('Spielraum ok');

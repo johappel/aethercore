@@ -13,7 +13,7 @@ const rooms = new Map();                                 // code -> { logic, soc
 
 function makeRoom() {
   const m = new Map();
-  const logic = new RoomLogic({ get: async (k) => structuredClone(m.get(k)), put: async (k, v) => { m.set(k, structuredClone(v)); } });
+  const logic = new RoomLogic({ get: async (k) => structuredClone(m.get(k)), put: async (k, v) => { m.set(k, structuredClone(v)); }, deleteAll: async () => m.clear() });
   return { logic, sockets: new Set() };
 }
 const broadcast = (room, msg, except) => { for (const s of room.sockets) if (s !== except) s.send(msg); };
@@ -21,7 +21,7 @@ const broadcast = (room, msg, except) => { for (const s of room.sockets) if (s !
 const server = createServer(async (req, res) => {
   const path = new URL(req.url, 'http://x').pathname;
   const reply = ({ status, body }) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(body)); };
-  const api = path.match(/^\/api\/rooms(?:\/([A-Z2-9]{6})(\/join)?)?$/);
+  const api = path.match(/^\/api\/rooms(?:\/([A-Z2-9]{6})(\/join|\/delete)?)?$/);
   if (api) {
     let text = '';
     for await (const chunk of req) text += chunk;
@@ -36,6 +36,11 @@ const server = createServer(async (req, res) => {
     const room = rooms.get(code);
     if (!room) return reply({ status: 404, body: { error: 'Diesen Raum gibt es nicht (mehr).' } });
     if (!action) return reply(await room.logic.info());
+    if (action === '/delete') {
+      const r = await room.logic.remove(body);
+      if (r.status === 200) { rooms.delete(code); for (const s of room.sockets) s.close(4004); }
+      return reply(r);
+    }
     const r = await room.logic.join(body);
     if (r.status === 200) broadcast(room, { t: 'room', room: room.logic.view(await room.logic.room()) });
     return reply(r);
@@ -63,11 +68,11 @@ server.on('upgrade', (req, socket) => {
   const accept = createHash('sha1').update(req.headers['sec-websocket-key'] + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
   socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
   let buffer = Buffer.alloc(0), seat = null, queue = Promise.resolve();
-  const client = { send: (msg) => socket.write(frame(1, Buffer.from(JSON.stringify(msg)))) };
+  const client = { send: (msg) => socket.write(frame(1, Buffer.from(JSON.stringify(msg)))), close: (code) => socket.end(frame(8, Buffer.from([code >> 8, code & 255]))) };
   const receive = async (msg) => {
     if (seat === null) {
       const at = await room.logic.seatOf(msg.token);
-      if (at < 0) return socket.end(frame(8, Buffer.from([4001 >> 8, 4001 & 255])));
+      if (at < 0) return client.close(4001);
       seat = at; room.sockets.add(client);
       return client.send(await room.logic.welcome(seat));
     }

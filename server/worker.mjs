@@ -31,6 +31,15 @@ export class Room extends DurableObject {
     return r;
   }
 
+  async remove(data) {
+    const r = await this.logic.remove(data);
+    if (r.status === 200) {
+      await this.ctx.storage.deleteAlarm();
+      for (const ws of this.ctx.getWebSockets()) try { ws.close(4004, 'gelöscht'); } catch { /* schon zu */ }
+    }
+    return r;
+  }
+
   async fetch() {
     const { 0: client, 1: server } = new WebSocketPair();
     this.ctx.acceptWebSocket(server);                    // mit Ruhezustand: kostet nichts, solange niemand zieht
@@ -71,7 +80,7 @@ export class Room extends DurableObject {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    const match = url.pathname.match(/^\/api\/rooms(?:\/([A-Z2-9]{6})(\/join|\/ws)?)?$/);
+    const match = url.pathname.match(/^\/api\/rooms(?:\/([A-Z2-9]{6})(\/join|\/ws|\/delete)?)?$/);
     if (!match) return url.pathname.startsWith('/api/') ? json({ status: 404, body: { error: 'unbekannt' } }) : env.ASSETS.fetch(request);
     const [, code, action] = match;
     const key = request.headers.get('CF-Connecting-IP') || 'lokal';
@@ -95,6 +104,7 @@ export default {
       return room.fetch(request);
     }
     if (action === '/join') return request.method === 'POST' ? json(await room.join(body)) : new Response(null, { status: 405 });
+    if (action === '/delete') return request.method === 'POST' ? json(await room.remove(body)) : new Response(null, { status: 405 });
     return json(await room.info());
   },
 };

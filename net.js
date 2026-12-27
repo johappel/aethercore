@@ -18,7 +18,9 @@
   const info = (code) => call('/' + code);
   const join = (code, pick, size) => call(`/${code}/join`, { ...pick, size });
 
-  /* onMessage bekommt alles vom Raum, onStatus meldet 'online', 'offline' oder 'denied' */
+  const remove = (code, token) => call(`/${code}/delete`, { token });
+
+  /* onMessage bekommt alles vom Raum, onStatus meldet 'online', 'offline', 'denied' oder 'deleted' */
   function connect(code, token, onMessage, onStatus) {
     let ws = null, closed = false, wait = 500, ready = false, timer = null;
     const open = () => {
@@ -33,6 +35,7 @@
         ready = false;
         if (closed) return;
         if (e.code === 4001) return onStatus('denied');
+        if (e.code === 4004) return onStatus('deleted');
         onStatus('offline');
         timer = setTimeout(open, wait);
         wait = Math.min(wait * 2, 15000);
@@ -46,5 +49,5 @@
     };
   }
 
-  root.AetherNet = { RULES, create, info, join, connect };
+  root.AetherNet = { RULES, create, info, join, remove, connect };
 })(window);
