@@ -770,7 +770,11 @@
     const crash = scene && scene.crashed ? '<p class="story">Das Schiff sackt ab. Ein Schlepper bringt euch mit letzter Kraft in den Hafen.</p>' : '';
     const shield = scene && scene.shielded ? '<p class="story">🔮 Der Ätherschild flammt auf und fängt den Schlag ab.</p>' : '';
     modal(result(ev.name, `${Art.scene(ev.art ?? drawn)}${scene && scene.roll ? Art.die(scene.roll) : ''}${scene ? `<p class="story">${tale[scene.ending]}</p>` : ''}${shield}${beast}${crash}<p class="sum">${text}</p>`, next(G.pending ? 'Wie geht es weiter?' : 'Weiter')),
-      () => { if (G.pending) return showEvent(); dlg.close(); run(() => advance(true)); }, 'event');
+      async () => {
+        if (!(await askSpill())) return;                   // erst wählen, was über Bord geht, dann geht die Geschichte weiter
+        if (G.pending) return showEvent();
+        dlg.close(); run(() => advance(true));
+      }, 'event');
   }
 
   /* Letzte Fahrt: vorher nachfragen, danach den Würfel zeigen */
