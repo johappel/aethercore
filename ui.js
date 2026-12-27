@@ -3,16 +3,41 @@
   'use strict';
   const A = window.Aether, AI = window.AetherAI;
   const C = window.AetherCompanion, V = window.AetherView, St = window.AetherStory;
-  const Card = window.AetherCard, Snd = window.AetherSound;
+  const Card = window.AetherCard, Snd = window.AetherSound, Net = window.AetherNet;
   const $ = (id) => document.getElementById(id);
   const cv = $('board'), dlg = $('dlg');
   const view = V.create(cv);
   const COLORS = V.PLAYER_COLOR;
+  let me = 0, online = null, heard = 0;                      // eigener Platz, Spielraum, gezeigte Meldungen
   let G = null, sel = null, mode = 'fly', forced = null, lastMove = null, hover = null, citySlot = null, busy = false;
   let quests = St.log(), goal = null, focus = null, tipShown = null, seenLog = 0, news = [];
   let staged = null, calmWind = false, told = 0, acting = false, blowing = false;           // Stand, der gerade vorgeführt wird
 
-  const human = () => !G.over && !G.pending && !G.placing && G.current === 0 && !busy;
+  const sit = (n) => { me = n; C.seat(n); Card.seat(n); };
+  const isAI = (i) => (online ? online.room?.seats[i]?.kind === 'ai' : i !== me);
+  /* online darf nur schreiben, wen der Raum nennt, und nur mit Verbindung */
+  const blocked = () => !!online && (!online.link.ready() || !online.turn.includes(me));
+  const placing = () => !!G.placing && !G.over && G.current === me && (G.placing === true || G.placing.includes(me));
+  const human = () => !G.over && !G.pending && !placing() && G.current === me && !busy && !blocked();
+  /* Wer als Nächstes schreiben darf: wer noch Fracht über Bord wählt, sonst wer dran ist, bei der KI jeder Mensch */
+  function turnOf() {
+    const people = G.players.map((_, i) => i).filter((i) => !isAI(i));
+    const spill = people.filter((i) => A.spillRange(G.players[i]));
+    if (spill.length) return spill;
+    if (G.over) return [];
+    return isAI(G.current) ? people : [G.current];
+  }
+  /* Nach jeder Änderung am Spielstand: speichern, online auch in den Raum schicken */
+  function send() {
+    if (online) {
+      const spiller = G.players.findIndex((P, i) => !isAI(i) && A.spillRange(P));
+      const msg = { t: 'state', n: online.n + 1, G, turn: turnOf(), actor: spiller < 0 ? G.current : spiller };
+      online.unsent = JSON.parse(JSON.stringify(msg));
+      online.link.send(msg);
+      online.n = msg.n; online.turn = msg.turn;
+    }
+    save();
+  }
   /* Stände vor den eigenen Einsätzen dieses Zuges, für „Rückgängig“ */
   let past = [];
   /* Ersetzen: erst den neuen Matrosen aus der Auslage wählen, dann den eigenen, der geht */
@@ -28,10 +53,10 @@
     }
     return out;
   }
-  const replaceOptions = () => (!replacing ? [] : (replacing.voucher ? A.voucherOptions(G, 0) : A.cityOptions(G, 0, G.players[0].workers[replacing.worker].city))
+  const replaceOptions = () => (!replacing ? [] : (replacing.voucher ? A.voucherOptions(G, me) : A.cityOptions(G, me, G.players[me].workers[replacing.worker].city))
     .filter((o) => o.id.startsWith(`hire:${replacing.i}:`) && o.ok));
   function replacePanel() {
-    const P = G.players[0], list = replaceOptions(), s = G.tavern[replacing.i];
+    const P = G.players[me], list = replaceOptions(), s = G.tavern[replacing.i];
     const tokens = P.sailors.map((old, j) => {
       const id = `hire:${replacing.i}:${j}`, skill = A.SKILLS[old.skill];
       return `<button class="token on" data-out="${id}" ${list.some((o) => o.id === id) ? '' : 'disabled'} title="${skill ? `${skill.name}, ${A.skillText(old)}` : ''}"><span>⚓${skill ? skill.icon : ''}</span><small>${old.name}</small><b>${old.v}</b></button>`;
@@ -44,24 +69,26 @@
   function save() {
     if (!G) return;
     try {
-      localStorage.setItem(SAVE, JSON.stringify({ v: 2, G, quests, past, sel, news, seenLog, told, reported, story, seen: [...seenMoments] }));
+      const mine = { quests, past, sel, news, seenLog, told, reported, story, heard, seen: [...seenMoments] };
+      if (online) localStorage.setItem('aether.room.' + online.code, JSON.stringify({ ...mine, n: online.n }));
+      else { localStorage.setItem(SAVE, JSON.stringify({ v: 2, G, ...mine })); localStorage.removeItem('aether.last'); }
     } catch { /* Speicher voll oder gesperrt: dann eben ohne */ }
   }
 
   /* Zielfelder der gewählten Aktion */
   function marks() {
-    if (G?.placing) return A.startSpots(G, 0).filter((p) => p.q !== G.players[0].q || p.r !== G.players[0].r).map((p) => ({ q: p.q, r: p.r, level: G.players[0].level }));
-    if (!G || !human() || sel === null || !A.workersFor(G, 0, 'ether').includes(sel)) return [];
+    if (G && placing()) return A.startSpots(G, me).filter((p) => p.q !== G.players[me].q || p.r !== G.players[me].r).map((p) => ({ q: p.q, r: p.r, level: G.players[me].level }));
+    if (!G || !human() || sel === null || !A.workersFor(G, me, 'ether').includes(sel)) return [];
     if (mode === 'fly') return landings();
-    if (mode === 'harvest') return A.cargoFree(G.players[0]) ? A.harvestable(G, 0) : [];
-    if (mode === 'board') return A.boardable(G, 0, sel);
-    if (mode === 'intercept') return A.interceptable(G, 0, sel);
-    return A.targets(G, 0).map((t) => ({ ...t, level: t.type === 'ship' ? G.players[t.index].level : G.beasts.find((b) => b.q === t.q && b.r === t.r).level }));
+    if (mode === 'harvest') return A.cargoFree(G.players[me]) ? A.harvestable(G, me) : [];
+    if (mode === 'board') return A.boardable(G, me, sel);
+    if (mode === 'intercept') return A.interceptable(G, me, sel);
+    return A.targets(G, me).map((t) => ({ ...t, level: t.type === 'ship' ? G.players[t.index].level : G.beasts.find((b) => b.q === t.q && b.r === t.r).level }));
   }
 
   /* Beim Fliegen wählt das Spiel die Ebene selbst: erst Pixels Ziel, dann wo es etwas zu tun gibt */
   function worth(n) {
-    const P = G.players[0];
+    const P = G.players[me];
     const aimed = goal && goal.q === n.q && goal.r === n.r && goal.level === n.level;
     const crop = A.cargoFree(P) && G.islands.some((i) => !i.barren && i.level === n.level && A.dist(i, n) === 1);
     const prey = G.beasts.filter((b) => A.dist(b, n) === 1);
@@ -70,7 +97,7 @@
   const best = (list) => list.reduce((a, b) => (!a || worth(b) > worth(a) ? b : a), null);
   function landings() {
     const byHex = new Map();
-    for (const n of A.reachable(G, 0, sel)) {
+    for (const n of A.reachable(G, me, sel)) {
       if (forced !== null && n.level !== forced) continue;
       const k = n.q + ',' + n.r;
       byHex.set(k, best([byHex.get(k), n].filter(Boolean)));
@@ -80,22 +107,24 @@
   /* Klick auf Insel oder Bestie: Liegeplatz daneben, bei bewachsenen Inseln auf ihrer Ebene */
   function approach(o) {
     const crop = o.barren === false;
-    if (forced === null && crop && A.harvestable(G, 0).includes(o)) return null;   // liegt schon daneben
+    if (forced === null && crop && A.harvestable(G, me).includes(o)) return null;   // liegt schon daneben
     const fits = (n) => (forced !== null ? n.level === forced : !crop || n.level === o.level);
-    return best(A.reachable(G, 0, sel).filter((n) => A.dist(o, n) === 1 && fits(n)));
+    return best(A.reachable(G, me, sel).filter((n) => A.dist(o, n) === 1 && fits(n)));
   }
 
   let reach = false;
-  const flying = () => human() && mode === 'fly' && sel !== null && A.workersFor(G, 0, 'ether').includes(sel);
+  const flying = () => human() && mode === 'fly' && sel !== null && A.workersFor(G, me, 'ether').includes(sel);
   let ground = localStorage.getItem('aether.ground') !== '0';
   $('ground').classList.toggle('on', ground);
 
   function draw() {
     if (!G) return;
-    view.set({ G: staged || G, blowing, folk: St.PLACES.map((p) => ({ id: p.id, slot: p.slot,
-        mark: A.inPort(G.players[0]) ? { active: '#ffcc33', ready: '#4dff7a' }[St.status(quests, G.players[0], p)] : undefined })), marks: view.town() ? [] : marks(), mode, hover, citySlot, ground, reach, focus, goal, next: G.over || calmWind || view.town() ? null : A.forecast(staged || G),
-      signs: !A.inPort(G.players[0]) ? [] : St.PLACES.map((p) => ({ slot: p.slot, mark: { active: '⏳', ready: '✔' }[St.status(quests, G.players[0], p)] })).filter((s) => s.mark) });
+    view.set({ G: staged || G, me, blowing, folk: St.PLACES.map((p) => ({ id: p.id, slot: slotOf(p),
+        mark: A.inPort(G.players[me]) ? { active: '#ffcc33', ready: '#4dff7a' }[St.status(quests, G.players[me], p)] : undefined })), marks: view.town() ? [] : marks(), mode, hover, citySlot, ground, reach, focus, goal, next: G.over || calmWind || view.town() ? null : A.forecast(staged || G),
+      signs: !A.inPort(G.players[me]) ? [] : St.PLACES.map((p) => ({ slot: slotOf(p), mark: { active: '⏳', ready: '✔' }[St.status(quests, G.players[me], p)] })).filter((s) => s.mark) });
   }
+
+  const slotOf = (p) => (me === 1 && p.id === 'viertel' ? 4 : me === 1 && p.id === 'kai' ? 1 : p.slot);
 
   /* Pixel wohnt am unteren Fensterrand: eingeklappt schaut nur der Kopf heraus.
      Warnungen öffnen ihn nicht, sondern stellen ein Alarmzeichen neben ihn. */
@@ -112,7 +141,7 @@
 
   /* Pixel erinnert an die Leute in der Stadt */
   function errands() {
-    const P = G.players[0];
+    const P = G.players[me];
     const ready = St.PLACES.find((p) => St.status(quests, P, p) === 'ready');
     if (ready) return `<p class="tipline">${ready.who} wartet: „${St.current(quests, ready).title}“ ist erfüllt.${A.inPort(P) ? ' Besuch die Person!' : ' Flieg in den Hafen.'}</p>`;
     if (!Object.keys(quests.active).length && St.PLACES.some((p) => St.status(quests, P, p) === 'offer'))
@@ -125,11 +154,11 @@
     if (G.over) { box.innerHTML = ''; return; }
     const warn = C.warning(G);
     let body;
-    if (G.placing) body = '<p>Wo soll unser Schiff starten? Tippe ein markiertes Hafenfeld an.</p>';
-    else if (!human() && (acting || G.current !== 0)) body = `<p>${A.heroOf(G.players[1]).name} überlegt … ich behalte das im Auge.</p>`;
+    if (placing()) body = '<p>Wo soll unser Schiff starten? Tippe ein markiertes Hafenfeld an.</p>';
+    else if (!human() && (acting || G.current !== me)) body = `<p>${A.heroOf(G.players[1 - me]).name} überlegt … ich behalte das im Auge.</p>`;
     else {
-      const first = G.round === 1 && G.players[0].workers.every((w) => !w.used);
-      body = `<p>${first ? C.INTRO : C.place(G, G.players[0])}</p>` +
+      const first = G.round === 1 && G.players[me].workers.every((w) => !w.used);
+      body = `<p>${first ? C.INTRO : C.place(G, G.players[me])}</p>` +
         (news.length ? `<p class="dim">Neulich: ${news.join('<br>')}</p>` : '') +
         (warn ? `<p class="warn">${warn}</p>` : '') +
         errands() +
@@ -180,7 +209,7 @@
 
   /* Orte der Stadt mit Stand der Aufgaben */
   function questCard() {
-    const P = G.players[0];
+    const P = G.players[me];
     const rows = St.PLACES.map((p) => {
       const st = St.status(quests, P, p);
       const mark = { offer: '❗', active: '⏳', ready: '✔', none: '💬' }[st];
@@ -199,15 +228,15 @@
   }
 
   function visit(id, said) {
-    const p = St.byId(id), P = G.players[0];
+    const p = St.byId(id), P = G.players[me];
     const st = St.status(quests, P, p), q = St.current(quests, p);
-    const home = A.inPort(P), mine = !G.over && !G.pending && G.current === 0 && !busy;
+    const home = A.inPort(P), mine = !G.over && !G.pending && G.current === me && !busy && !blocked();
     if (!home) {                                          // ansprechen nur im Hafen; von unterwegs bloß der Überblick
       const task = st === 'active' || st === 'ready' ? `<div class="quest"><h3>${q.title}</h3><p class="dim">Stand: ${St.progress(quests, P, p).text}</p></div>` : '';
       return talk(p, `${task}<p class="warn">Zum Sprechen muss dein Schiff im Hafen liegen.</p>`, '<button data-q="close">Schließen</button>', () => dlg.close());
     }
     let words = `<blockquote>„${said || p.greet}“</blockquote>`, replies = '';
-    if (p.id === 'kai') words += `<blockquote>„${St.gossip(G)}“</blockquote>`;
+    if (p.id === 'kai') words += `<blockquote>„${St.gossip(G, 1 - me)}“</blockquote>`;
     else if (!q) words += '<p class="dim">Hier gibt es gerade nichts mehr zu tun.</p>';
     else {
       words += `<div class="quest"><h3>${q.title}</h3><p>${q.story}</p><div class="dim">Belohnung: ${St.rewardText(q.reward)}</div>`;
@@ -232,7 +261,7 @@
       else if (b.dataset.q === 'drop') { St.drop(quests, St.byId(b.dataset.drop)); visit(id); render(); }
       else if (b.dataset.q === 'done') {
         const done = St.complete(quests, P, p, A.inPort(P));
-        if (done) A.log(G, `${p.icon} ${p.who}: „${done.title}“ erfüllt (${St.rewardText(done.reward)}).`);
+        if (done) { A.log(G, `${p.icon} ${p.who}: „${done.title}“ erfüllt (${St.rewardText(done.reward)}).`); send(); }
         visit(id, done && done.done); render(); tally().then(render);
       } else { dlg.close(); render(); }
     });
@@ -241,12 +270,12 @@
   /* Welches Stadtfeld liegt unter der Maus? slot -1 = Turm, sonst Richtung wie in A.DIRS */
   const BUILT_ACTIONS = { handel: ['request', 'cannon', 'hold', 'harpoon', 'swap', 'market', 'steal'], taverne: ['request', 'hire', 'replace', 'staff'], rat: ['request', 'track'], denkmal: ['request'] };
   const REFRESH_LABEL = { free: 'kostenlos (Forschung)', gold: '1 Gold', lore: '1 Wissen' };
-  const refreshButtons = () => A.refreshOptions(G, 0).map((how) => `<button class="opt" data-new="${how}"><b>🔁 Auslage der Taverne erneuern</b><br><span class="dim">${REFRESH_LABEL[how]} · drei neue Gesichter, kostet keinen Arbeiter</span></button>`).join('');
+  const refreshButtons = () => A.refreshOptions(G, me).map((how) => `<button class="opt" data-new="${how}"><b>🔁 Auslage der Taverne erneuern</b><br><span class="dim">${REFRESH_LABEL[how]} · drei neue Gesichter, kostet keinen Arbeiter</span></button>`).join('');
   /* Gutscheine gelten jederzeit im eigenen Zug und brauchen keinen Arbeiter */
   function voucherPanel() {
-    const list = A.voucherOptions(G, 0);
+    const list = A.voucherOptions(G, me);
     if (!list.length) return '';
-    const P = G.players[0];
+    const P = G.players[me];
     const have = Object.entries(A.VOUCHERS).filter(([id]) => P.vouchers[id]).map(([id, v]) => `${v.name}${P.vouchers[id] > 1 ? ` ×${P.vouchers[id]}` : ''}`).join(', ');
     const button = (o) => `<button class="opt" data-v="${o.id}" ${o.ok ? '' : 'disabled'}><b>${o.label}</b><br><span class="dim">${o.detail}</span>${lacking(o)}</button>`;
     return `<details class="vouchers"><summary>🎟️ Gutschein einlösen: ${have}</summary><div class="choices">${byFace(list).map(button).join('')}</div></details>`;
@@ -255,14 +284,14 @@
   function cityAt(e) {
     const m = mouse(e);
     for (const x of St.PLACES) {                                    // die Figur selbst: direkt ansprechen
-      if (near(m, view.folk(x.slot)) < 0.3) return { slot: x.slot, pub: PUB_SLOT[x.slot], place: x, person: true };
+      if (near(m, view.folk(slotOf(x))) < 0.3) return { slot: slotOf(x), pub: PUB_SLOT[slotOf(x)], place: x, person: true };
     }
     let found = null, bd = 0.8;
     for (const p of A.ALL.filter(A.isCity)) {
       const slot = A.DIRS.findIndex((d) => d[0] === p.q && d[1] === p.r);
       for (const y of slot < 0 ? [1, 2.5, 3.6] : [0.36, 1.1]) {
         const d = near(m, view.point(p, y));
-        if (d < bd) { bd = d; found = { slot, pub: PUB_SLOT[slot], place: St.PLACES.find((x) => x.slot === slot) }; }
+        if (d < bd) { bd = d; found = { slot, pub: PUB_SLOT[slot], place: St.PLACES.find((x) => slotOf(x) === slot) }; }
       }
     }
     return found;
@@ -276,7 +305,7 @@
   }
   function cityText(spot) {
     const who = spot.place ? `${spot.place.icon} ${spot.place.who}` : '';
-    const talk = A.inPort(G.players[0]) ? 'Klicken zum Besuchen' : 'nur vom Hafen aus ansprechbar';
+    const talk = A.inPort(G.players[me]) ? 'Klicken zum Besuchen' : 'nur vom Hafen aus ansprechbar';
     if (spot.person || !spot.pub) return `${who}\n${spot.place.place}\n${talk}`;
     const b = A.PUBLIC[spot.pub];
     if (G.built[spot.pub]) return `${b.name}\n${b.text}\nKlicken zum Betreten`;
@@ -285,10 +314,10 @@
   }
   /* Errichtetes Gebäude: seine Stadtaktionen, dazu die Person davor */
   function enter(spot) {
-    const b = A.PUBLIC[spot.pub], P = G.players[0];
-    const able = human() ? A.workersFor(G, 0, 'city') : [];
+    const b = A.PUBLIC[spot.pub], P = G.players[me];
+    const able = human() ? A.workersFor(G, me, 'city') : [];
     const worker = able.includes(sel) ? sel : able[0];
-    const list = worker === undefined ? [] : A.cityOptions(G, 0, P.workers[worker].city)
+    const list = worker === undefined ? [] : A.cityOptions(G, me, P.workers[worker].city)
       .filter((o) => { const [kind, arg] = o.id.split(':'); return BUILT_ACTIONS[spot.pub].includes(kind) && (kind !== 'request' || arg === spot.pub); });
     const body = byFace(list).map((o) => `<button class="opt" data-c="${o.id}" ${o.ok ? '' : 'disabled'}><b>${o.label}</b><br><span class="dim">${o.detail}</span>${lacking(o)}</button>`).join('') ||
       `<p class="dim">${worker === undefined ? 'Dafür brauchst du gerade einen freien Arbeiter für die Stadt.' : 'Hier gibt es gerade nichts zu tun. Ein neuer Auftrag hängt in der nächsten Runde aus.'}</p>`;
@@ -324,7 +353,7 @@
       const isl = G.islands.find((i) => i.q === t.q && i.r === t.r);
       const what = mode === 'harvest' ? `${isl.type === 'wood' ? 'Waldinsel' : 'Felsinsel'} abernten`
         : mode === 'board' ? 'Bruchstück entern'
-        : mode === 'intercept' ? `Insel abfangen (Wucht ${t.force}, ${t.owner === null ? 'zielt auf die Stadtgebäude' : t.owner === 0 ? 'zielt auf dein Viertel' : 'zielt auf das Viertel von ' + G.players[1].name})`
+        : mode === 'intercept' ? `Insel abfangen (Wucht ${t.force}, ${t.owner === null ? 'zielt auf die Stadtgebäude' : t.owner === me ? 'zielt auf dein Viertel' : 'zielt auf das Viertel von ' + G.players[1 - me].name})`
         : `${t.type === 'ship' ? G.players[t.index].name : G.beasts.find((b) => b.q === t.q && b.r === t.r).name} angreifen`;
       let odds = '';
       if (mode === 'fight') {
@@ -350,29 +379,30 @@
 
   /* Stadtausbau wie am Spieltisch: Stadtlager, die Plättchen mit ihrem Preis und wer sich was leisten kann */
   function townBoard() {
-    const rival = A.heroOf(G.players[1]).name;
+    const rival = A.heroOf(G.players[1 - me]).name;
     const options = [0, 1].map((i) => A.cityOptions(G, i, cityValue(i)));
     const need = (i, id) => options[i].find((o) => o.id === id);
     const plates = Object.entries(A.PUBLIC).map(([id, b]) => {
-      const built = G.built[id], broken = G.broken[id], o = !built && need(0, 'public:' + id);
+      const built = G.built[id], broken = G.broken[id], o = !built && need(me, 'public:' + id);
       const short = { wood: Math.max(0, b.wood - G.warehouse.wood), stone: Math.max(0, b.stone - G.warehouse.stone) };
       const locked = id === 'denkmal' && A.monumentNeeds(G).length;
       const state = broken ? '⚠️ beschädigt' : built ? '✅ steht' : locked ? '🔒 erst die anderen 3' : o.ok ? '<span class="ok-text">🔨 jetzt baubar!</span>' : `fehlt ${price(short)}`;
       return `<div class="plate ${broken ? 'broken' : built ? 'built' : o.ok ? 'ready' : ''}" title="${b.text}${locked ? `. Erst müssen stehen: ${A.monumentNeeds(G).join(', ')}` : ''}"><b>${b.name}</b><span class="price">${price(b)}</span>${state}</div>`;
     }).join('');
+    const foe = 1 - me;
     const can = (i, id) => {
       const o = need(i, 'build:' + id);
       return o.ok ? '<span class="ok-text">✓ kann bauen</span>' : `fehlt ${o.missing.join(', ').replace('nicht möglich: ', '')}`;
     };
-    const rows = Object.entries(A.BUILDINGS).map(([id, b]) => `<tr title="${b.text}"><th scope="row">${b.name}<br><span class="price">${price(A.buildCost(G.players[0], id, cityValue(0)))}</span><div class="dim effect">${b.text}</div></th>
-      <td>Du: ${can(0, id)}<br><span class="dim">${rival}: ${can(1, id)}</span></td></tr>`).join('');
+    const rows = Object.entries(A.BUILDINGS).map(([id, b]) => `<tr title="${b.text}"><th scope="row">${b.name}<br><span class="price">${price(A.buildCost(G.players[me], id, cityValue(me)))}</span><div class="dim effect">${b.text}</div></th>
+      <td>Du: ${can(me, id)}<br><span class="dim">${rival}: ${can(foe, id)}</span></td></tr>`).join('');
     const orders = G.orders.map((o, n) => `<tr><th scope="row"><span class="price">${price(o)}</span><br>${o.name}</th>
-      <td>+${o.fame} ⭐ +${o.gold} 🪙 +1 🚩<br>Du: ${need(0, 'order:' + n).ok ? '<span class="ok-text">✓ kann liefern</span>' : `fehlt ${need(0, 'order:' + n).missing.join(', ')}`}</td></tr>`).join('');
+      <td>+${o.fame} ⭐ +${o.gold} 🪙 +1 🚩<br>Du: ${need(me, 'order:' + n).ok ? '<span class="ok-text">✓ kann liefern</span>' : `fehlt ${need(me, 'order:' + n).missing.join(', ')}`}</td></tr>`).join('');
     const store = `<div class="plates-city">${plates}</div>${Card.depot(G.warehouse, 'Im Stadtlager', 'im Stadtlager')}`;
     return {
       small: `<div class="card town" data-town="1" role="button" tabindex="0" title="Anklicken: große Ansicht"><h3>Stadtausbau</h3>${store}</div>`,
       sheet: `<div class="sheet townsheet"><h2>Stadtausbau</h2>${store}<div class="cols">
-        <div><h4>Ins Stadtlager liefern</h4><div class="dim">Stadtaktion, Reiter „Arbeit“. Nur diese Lieferungen füllen das Stadtlager. Tagwerk geht in dein eigenes Lager, was du für Aufträge von Personen und Gebäuden abgibst, ist verbraucht. Fähnchen: du ${G.flags[0]}, ${rival} ${G.flags[1]}. Jedes bringt beim nächsten öffentlichen Bau den Lohn noch einmal.</div>
+        <div><h4>Ins Stadtlager liefern</h4><div class="dim">Stadtaktion, Reiter „Arbeit“. Nur diese Lieferungen füllen das Stadtlager. Tagwerk geht in dein eigenes Lager, was du für Aufträge von Personen und Gebäuden abgibst, ist verbraucht. Fähnchen: du ${G.flags[me]}, ${rival} ${G.flags[1 - me]}. Jedes bringt beim nächsten öffentlichen Bau den Lohn noch einmal.</div>
         <table class="private"><tbody>${orders}</tbody></table></div>
         <div><h4>Dein Viertel (dein Preis)</h4><table class="private"><tbody>${rows}</tbody></table></div></div></div>` };
   }
@@ -388,9 +418,9 @@
 
   /* Feste Tabelle aller Stadtaktionen, gerechnet mit dem besten freien Stadtarbeiter */
   function showCosts() {
-    const P = G.players[0];
-    const value = cityValue(0);
-    const rows = byFace(A.cityOptions(G, 0, value)).map((o) => `<tr class="${o.ok ? 'ok' : ''}"><th scope="row">${o.label}</th><td>${o.cost}</td><td>${o.ok ? '✅ bezahlbar' : `fehlt: ${o.missing.join(', ')}${o.swap ? `<br>⚖️ ${SWAP_HINT}` : ''}`}</td></tr>`).join('');
+    const P = G.players[me];
+    const value = cityValue(me);
+    const rows = byFace(A.cityOptions(G, me, value)).map((o) => `<tr class="${o.ok ? 'ok' : ''}"><th scope="row">${o.label}</th><td>${o.cost}</td><td>${o.ok ? '✅ bezahlbar' : `fehlt: ${o.missing.join(', ')}${o.swap ? `<br>⚖️ ${SWAP_HINT}` : ''}`}</td></tr>`).join('');
     modal(`<h2>Kostenübersicht</h2><p class="dim">Lager: 🌲${P.stock.wood} ⛰️${P.stock.stone} · 🪙${P.gold} · 📘${P.lore} · Stadtlager: 🌲${G.warehouse.wood} ⛰️${G.warehouse.stone}<br>Gerechnet mit Stadtwert ${value} (ab 3 spart er beim Bauen 1 Material).</p>
       <table class="sums"><thead><tr><th>Aktion</th><th>Kosten</th><th>Stand</th></tr></thead><tbody>${rows}</tbody></table><button>Schließen</button>`, shut, 'report', shut);
   }
@@ -401,7 +431,7 @@
     delete state.log;
     return [
       `Aethercore, Export vom ${new Date().toLocaleString('de-DE')}. Runde ${G.round} von ${A.lastRound(G)}${G.over ? ', Partie beendet' : ''}.`,
-      `Spieler: ${G.players.map((p, i) => `${p.name} (${i ? 'KI' : 'Mensch'}), ${A.score(G, i).total} Punkte`).join('; ')}.`,
+      `Spieler: ${G.players.map((p, i) => `${p.name} (${isAI(i) ? 'KI' : 'Mensch'}), ${A.score(G, i).total} Punkte`).join('; ')}.`,
       '', '## Verlauf (Zeilen mit · sind einzelne Einsätze: Feld q,r auf dem Sechseckplan)', ...(G.history || G.log),
       '', '## Spielstand (JSON)', JSON.stringify({ spiel: state, auftraege: quests }),
     ].join('\n');
@@ -433,7 +463,7 @@
 
   /* Endwertung, wie sie jetzt ausfiele, für beide Seiten mit Rechenweg */
   function showScore() {
-    const s = G.players.map((_, i) => A.score(G, i)), name = A.heroOf(G.players[1]).name;
+    const all = G.players.map((_, i) => A.score(G, i)), s = [all[me], all[1 - me]], name = A.heroOf(G.players[1 - me]).name;
     const rows = Object.keys(s[0].parts).map((k) => `<tr><th scope="row">${k}</th>${s.map((x) => `<td><b>${x.parts[k]}</b><br><span class="dim">${x.how[k]}</span></td>`).join('')}</tr>`).join('');
     modal(`<h2>Punktestand</h2><p>Gewonnen hat, wer am Ende die meisten Punkte hat.</p>
       <table class="sums"><thead><tr><th></th><th>Du</th><th>${name}</th></tr></thead><tbody>${rows}<tr><th scope="row">Gesamt</th>${s.map((x) => `<td><b>${x.total}</b></td>`).join('')}</tr></tbody></table><button>Schließen</button>`, shut, 'report', shut);
@@ -444,22 +474,28 @@
   let tab = null;
 
   function renderActions() {
-    const box = $('actions'), P = G.players[0];
+    const box = $('actions'), P = G.players[me];
     if (G.over) { box.innerHTML = '<div class="card"><b>Partie beendet.</b></div>'; return; }
-    if (G.placing) { box.innerHTML = '<div class="card"><b>Wähle deinen Startpunkt</b><p class="dim">Die Hafenfelder sind markiert. Du kannst auch bleiben, wo du bist.</p><div class="bar"><button data-go="1" class="round on">Hier starten</button></div></div>'; return; }
-    if (!human() && !acting && !G.pending && G.current === 0) { box.innerHTML = '<div class="card">…</div>'; return; }
-    if (!human()) { box.innerHTML = `<div class="card">${A.heroOf(G.players[1]).name} ist am Zug …</div>`; return; }
-    const usable = new Set([...A.workersFor(G, 0, 'ether'), ...A.workersFor(G, 0, 'city')]);
+    if (online && !online.link.ready()) { box.innerHTML = '<div class="card">Keine Verbindung zum Spielraum, sie wird neu aufgebaut …</div>'; return; }
+    if (placing()) { box.innerHTML = '<div class="card"><b>Wähle deinen Startpunkt</b><p class="dim">Die Hafenfelder sind markiert. Du kannst auch bleiben, wo du bist.</p><div class="bar"><button data-go="1" class="round on">Hier starten</button></div></div>'; return; }
+    if (online && !isAI(1 - me) && !online.turn.includes(me)) {
+      const name = A.heroOf(G.players[1 - me]).name;
+      box.innerHTML = `<div class="card">${name} ist am Zug …<div class="bar"><button data-nudge="1" class="round">📤 Bescheid geben</button>${online.room.seats[me].host ? '<button data-yield="1" class="round">🤖 KI übernimmt</button>' : ''}</div></div>`;
+      return;
+    }
+    if (!human() && !acting && !G.pending && G.current === me) { box.innerHTML = '<div class="card">…</div>'; return; }
+    if (!human()) { box.innerHTML = `<div class="card">${A.heroOf(G.players[1 - me]).name} ist am Zug …</div>`; return; }
+    const usable = new Set([...A.workersFor(G, me, 'ether'), ...A.workersFor(G, me, 'city')]);
     if (!usable.has(sel)) sel = [...usable].sort((a, b) => (P.workers[b].kind === 'sailor') - (P.workers[a].kind === 'sailor'))[0] ?? null;
     const names = { hero: ['★', 'Anführer'], sailor: ['⚓', 'Matrose'], clerk: ['🏛', 'Angestellter'] };
-    const ether = sel !== null && A.workersFor(G, 0, 'ether').includes(sel);
-    const city = sel !== null && A.workersFor(G, 0, 'city').includes(sel);
+    const ether = sel !== null && A.workersFor(G, me, 'ether').includes(sel);
+    const city = sel !== null && A.workersFor(G, me, 'city').includes(sel);
     if (replacing && replaceOptions().length) { box.innerHTML = replacePanel(); return; }
     replacing = null;
     let html = voucherPanel();
-    if (ether && A.canRide(G, 0)) html += '<button class="opt" data-ride="1">🐉 <b>Letzte Fahrt</b><br><span class="dim">Einmal je Partie: alles auf einen Wurf</span></button>';
+    if (ether && A.canRide(G, me)) html += '<button class="opt" data-ride="1">🐉 <b>Letzte Fahrt</b><br><span class="dim">Einmal je Partie: alles auf einen Wurf</span></button>';
     if (ether) {
-      const counts = { harvest: A.cargoFree(P) ? A.harvestable(G, 0).length : 0, board: A.boardable(G, 0, sel).length, fight: A.targets(G, 0).length, intercept: A.interceptable(G, 0, sel).length };
+      const counts = { harvest: A.cargoFree(P) ? A.harvestable(G, me).length : 0, board: A.boardable(G, me, sel).length, fight: A.targets(G, me).length, intercept: A.interceptable(G, me, sel).length };
       if (mode !== 'fly') html += targetButtons(P);
       /* nur zeigen, was gerade geht (und was gewählt ist) */
       html += '<div class="bar">' + [['fly', '✈ Fliegen'], ['harvest', '🌿 Ernten'], ['board', '🪝 Entern'], ['fight', '⚔ Kämpfen'], ['intercept', '🛡 Abfangen']]
@@ -467,7 +503,7 @@
         .map(([m, t]) => `<button data-m="${m}" class="round ${mode === m ? 'on' : ''}">${t}${counts[m] > 1 ? ` (${counts[m]})` : ''}</button>`).join('') + '</div>';
     }
     if (city) {
-      const opts = byFace(A.cityOptions(G, 0, P.workers[sel].city, P.workers[sel].kind));
+      const opts = byFace(A.cityOptions(G, me, P.workers[sel].city, P.workers[sel].kind));
       const button = (o) => `<button class="opt" data-c="${o.id}" ${o.ok ? '' : 'disabled'}><b>${o.label}</b><br><span class="dim">${o.detail}</span>${lacking(o)}</button>`;
       /* je ein Reiter; die Zahl sagt, wie viel dort gerade geht */
       const groups = TABS.map(([id, name, kinds]) => ({ id, name, list: opts.filter((o) => kinds.includes(o.id.split(':')[0])) }))
@@ -484,7 +520,7 @@
     if (G.done.ether && G.done.city) html += '<div class="warn">Beide Einsätze sind gemacht. Beende den Zug.</div>';
     else if (G.done.ether) html += '<div class="warn">Im Äther warst du in diesem Zug. Jetzt noch ein Einsatz in der Stadt, oder beende den Zug.</div>';
     else if (G.done.city) html += '<div class="warn">In der Stadt warst du in diesem Zug. Jetzt noch ein Einsatz im Äther, oder beende den Zug.</div>';
-    else if (!A.workersFor(G, 0, 'ether').length && usable.size)
+    else if (!A.workersFor(G, me, 'ether').length && usable.size)
       html += '<div class="warn">Kein Arbeiter mehr für den Äther frei: Fliegen, Ernten, Entern und Kämpfen wieder nächste Runde.</div>';
     html += '<div class="bar">';
     P.workers.forEach((w, i) => {
@@ -500,10 +536,10 @@
   }
 
   function hint() {
-    if (G.placing) return 'Startpunkt: Tippe ein markiertes Hafenfeld an, dann „Hier starten“.';
+    if (placing()) return 'Startpunkt: Tippe ein markiertes Hafenfeld an, dann „Hier starten“.';
     if (!human() || sel === null) return '';
-    if (!A.workersFor(G, 0, 'ether').includes(sel)) return 'Wähle unten eine Stadtaktion.';
-    const both = A.workersFor(G, 0, 'city').includes(sel) ? 'Im Hafen hat dein Anführer die Wahl: Äther oder Stadtaktion. ' : '';
+    if (!A.workersFor(G, me, 'ether').includes(sel)) return 'Wähle unten eine Stadtaktion.';
+    const both = A.workersFor(G, me, 'city').includes(sel) ? 'Im Hafen hat dein Anführer die Wahl: Äther oder Stadtaktion. ' : '';
     return both + { fly: `Zielebene: ${forced === null ? 'automatisch' : A.LEVELS[forced]} (Taste T). Klick auf Feld, Insel oder Bestie.`,
       harvest: 'Ernten: bewachsene Insel direkt neben dir auf derselben Ebene.',
       board: 'Entern: kahle Insel neben dir, Arbeiterwert mindestens so hoch wie ihr Widerstand ⬡ (Enterspezialist +2).',
@@ -554,10 +590,10 @@
     if (dlg.open) dlg.append(box); else $('news').replaceChildren(box);
     /* die Karte links behält den alten Stand, bis gezählt wird */
     const card = (pulse) => {
-      const old = document.querySelector('#me [data-card="0"]');
+      const old = document.querySelector('#me [data-card]');
       if (!old) return;
-      old.outerHTML = Card.small(G, 0, !acting, shown);
-      if (pulse) document.querySelector(`#me [data-card="0"] [data-stat="${pulse}"]`)?.classList.add('counting');
+      old.outerHTML = Card.small(G, me, !acting, shown);
+      if (pulse) document.querySelector(`#me [data-card] [data-stat="${pulse}"]`)?.classList.add('counting');
     };
     shown = { ...now }; changed.forEach(([k]) => { shown[k] = was[k]; });
     card();
@@ -626,12 +662,13 @@
   }
 
   function render() {
+    if (!G) return;
     save();
     $('round').innerHTML = `Runde <b>${G.round}</b>/${A.lastRound(G)}<span class="goal"> · ${A.inFinale(G) ? '🔔 Finale' : G.finale ? `Finale ab Runde ${G.finale}` : 'Ende: 3 Runden nach dem Denkmal'}</span>`;
-    $('score').innerHTML = `🏆 <span class="lbl">Punkte</span> <b>${A.score(G, 0).total}</b> : ${A.score(G, 1).total}`;
+    $('score').innerHTML = `🏆 <span class="lbl">Punkte</span> <b>${A.score(G, me).total}</b> : ${A.score(G, 1 - me).total}`;
     $('wind').innerHTML = `💨 Nächster Wind: <b>${G.wind.name}</b> nach <b>${A.DIR_NAMES[G.wind.dir]}</b> <span class="dim">(Oben ${G.wind.moves[2]} · Mitte ${G.wind.moves[1]} · Unten ${G.wind.moves[0]})</span>`;
-    $('me').innerHTML = Card.small(G, 0, !acting, shown);
-    $('rival').innerHTML = Card.small(G, 1, acting);
+    $('me').innerHTML = Card.small(G, me, !acting, shown);
+    $('rival').innerHTML = Card.small(G, 1 - me, acting);
     $('people').innerHTML = questCard();
     renderTown();
     renderActions();
@@ -696,19 +733,19 @@
     const drawn = G.pending.events[i], ev = A.EVENTS[drawn], Art = window.AetherArt, tale = window.AetherTales[ev.name];
     const text = A.resolve(G, i, choice);
     if (text === null) return;
-    save();
+    send();
     if (G.pending?.roll) return askReroll();
     const scene = G.scene;
     const beast = scene && scene.beast ? `<p class="story alarm-story">🐙 Ein Schrei über euch! Der Lärm hat etwas geweckt: <b>${scene.beast.name}</b> (Stärke ${scene.beast.power}) schiebt sich aus den Wolken.</p>` : '';
     const crash = scene && scene.crashed ? '<p class="story">Das Schiff sackt ab. Ein Schlepper bringt euch mit letzter Kraft in den Hafen.</p>' : '';
     const shield = scene && scene.shielded ? '<p class="story">🔮 Der Ätherschild flammt auf und fängt den Schlag ab.</p>' : '';
     modal(`<div class="result"><h2>${ev.name}</h2>${Art.scene(ev.art ?? drawn)}${scene && scene.roll ? Art.die(scene.roll) : ''}${scene ? `<p class="story">${tale[scene.ending]}</p>` : ''}${shield}${beast}${crash}<div><p>${text}</p></div><button>${G.pending ? 'Wie geht es weiter?' : 'Weiter'}</button></div>`,
-      () => { if (G.pending) return showEvent(); dlg.close(); advance(true); }, 'event');
+      () => { if (G.pending) return showEvent(); dlg.close(); run(() => advance(true)); }, 'event');
   }
 
   /* Letzte Fahrt: vorher nachfragen, danach den Würfel zeigen */
   function askRide() {
-    const P = G.players[0], bonus = A.dieBonus(P), need = A.RIDE_NEED - bonus;
+    const P = G.players[me], bonus = A.dieBonus(P), need = A.RIDE_NEED - bonus;
     modal(`<div class="result"><h2>🐉 Letzte Fahrt</h2><p class="story">Mitten ins Nest des Schlundwyrms. Wer heil zurückkommt, von dem spricht die ganze Stadt.</p>
       <div><p>Würfel ${need}–6${bonus ? ' (mit +1 aus der Forschung)' : ''}: <b>+${A.RIDE_FAME} Ruf</b><br>Sonst: die Fracht ist weg und ${A.RIDE_DMG} Schaden. Nur einmal je Partie.</p></div>
       <button data-r="go">🎲 Wagen</button> <button data-r="no" class="quiet">Doch nicht</button></div>`, (b) => {
@@ -719,14 +756,14 @@
   function showRide() {
     const { roll, won, summary } = G.scene;
     modal(`<div class="result"><h2>${won ? '🎉 Die Fahrt ist geglückt!' : '💥 Die Fahrt ist gescheitert'}</h2>${window.AetherArt.die(roll)}<div><p>${summary}</p></div><button>Weiter</button></div>`,
-      () => { dlg.close(); advance(true); }, 'event');
+      () => { dlg.close(); run(() => advance(true)); }, 'event');
   }
   function rerollRide() {
     const pd = G.pending;
     modal(`<div class="result"><h2>🐉 Letzte Fahrt</h2>${window.AetherArt.die(pd.roll)}<div><p>Fehlschlag: Du brauchst ${pd.need}–6. Deine Forschung erlaubt einen neuen Wurf.</p></div>
       <button data-r="reroll">🎲 Neu werfen</button> <button data-r="keep" class="quiet">Wurf annehmen</button></div>`, (b) => {
       if (A.resolve(G, 0, b.dataset.r) === null) return;
-      save();
+      send();
       showRide();
     }, 'event');
   }
@@ -753,10 +790,10 @@
   }
 
   function showEnd() {
-    const s = G.players.map((_, i) => A.score(G, i));
+    const all = G.players.map((_, i) => A.score(G, i)), s = [all[me], all[1 - me]];
     const rows = Object.keys(s[0].parts).map((k) => `<div class="row"><span>${k}</span><span>${s[0].parts[k]} : ${s[1].parts[k]}</span></div>`).join('');
-    const title = s[0].total > s[1].total ? 'Du führst den Stadtrat!' : s[0].total < s[1].total ? `${A.heroOf(G.players[1]).name} übernimmt den Vorsitz` : 'Unentschieden';
-    const duel = G.players.map((P, i) => `<div class="${s[i].total < s[1 - i].total ? 'lost' : ''}">${Card.portrait(A.faceOf(P), true)}<span>${i ? A.heroOf(P).name : 'Du'}</span><b>${s[i].total}</b></div>`).join('');
+    const title = s[0].total > s[1].total ? 'Du führst den Stadtrat!' : s[0].total < s[1].total ? `${A.heroOf(G.players[1 - me]).name} übernimmt den Vorsitz` : 'Unentschieden';
+    const duel = [G.players[me], G.players[1 - me]].map((P, i) => `<div class="${s[i].total < s[1 - i].total ? 'lost' : ''}">${Card.portrait(A.faceOf(P), true)}<span>${i ? A.heroOf(P).name : 'Du'}</span><b>${s[i].total}</b></div>`).join('');
     modal(`<h2>${title}</h2><div class="duel">${duel}</div>${rows}<p><button>Neue Partie</button> <button data-x="export">💾 Export</button></p>`,
       (b) => (b.dataset.x === 'export' ? showExport(showEnd) : start()), 'end');
   }
@@ -790,50 +827,59 @@
 
   /* Nach Schaden entscheidet man selbst, was über Bord gegangen ist; false = Partie wurde neu begonnen */
   async function askSpill() {
-    const game = G, range = A.spillRange(G.players[0]);
+    const game = G, range = A.spillRange(G.players[me]);
     if (!range) return true;
     const [min, max, n] = range;
     const choices = Array.from({ length: max - min + 1 }, (_, k) => min + k)
       .map((w) => `<button class="opt" data-wood="${w}">Über Bord: ${[w && `🌲 ${w} Holz`, n - w && `⛰️ ${n - w} Stein`].filter(Boolean).join(' und ')}</button>`).join('');
     await new Promise((done) => modal(`<div class="result"><h2>🌊 Fracht geht verloren</h2><p class="story">Der beschädigte Frachtraum fasst nicht mehr alles. ${n} ${n > 1 ? 'Plätze sind' : 'Platz ist'} zu viel. Was fliegt raus?</p><div class="replies">${choices}</div></div>`,
-      (b) => { if (A.jettison(game, 0, +b.dataset.wood)) { dlg.close(); done(); } }, 'event'));
+      (b) => { if (A.jettison(game, me, +b.dataset.wood)) { dlg.close(); done(); } }, 'event'));
     if (game !== G) return false;
-    save(); render();
+    send(); render();
     return true;
   }
 
-  /* KI-Züge nacheinander abspielen */
-  async function advance(quiet, hit) {
+  /* Alles, was nacheinander vorgeführt wird, läuft durch eine Kette: auch Züge, die aus dem Raum kommen */
+  let chain = Promise.resolve();
+  const run = (fn) => (chain = chain.then(fn).catch((e) => console.error(e)));
+
+  /* KI-Züge nacheinander abspielen. drive: dieses Gerät rechnet sie (sonst das, das gezogen hat) */
+  async function advance(quiet, hit, { drive = true, raised } = {}) {
     const game = G;
     busy = true;
-    if (!(await play({ quiet, hit }))) return;
+    if (!(await play({ quiet, hit, raised }))) return;
     if (!(await askSpill())) return;
-    const rival = A.heroOf(G.players[1]).name;
+    const rival = A.heroOf(G.players[1 - me]).name;
     let waited = false;
-    while (!G.over && !(G.pending && G.pending.player === 0) && G.current !== 0) {
+    while (drive && !G.over && isAI(G.current) && !blocked()) {
       if (!waited) {                                        // nur vor der ersten Aktion einer Reihe
         waited = acting = true; render();
         if (!(await say(`⏳ ${rival} ist am Zug …`))) return;
       }
+      if (blocked() || !isAI(G.current)) break;             // inzwischen ist der Mensch zurück
       const actor = G.current;
-      AI.errands(G, actor);
-      const a = AI.choose(G);
-      const had = Object.keys(G.built), shares = Math.min(G.flags[0], 3);
-      if (!A.act(G, a)) A.act(G, { type: 'pass' });
+      const had = Object.keys(G.built), shares = Math.min(G.flags[me], 3);
+      let a = { type: 'none' };
+      if (!G.pending) {
+        AI.errands(G, actor);
+        a = AI.choose(G);
+        if (!A.act(G, a)) A.act(G, { type: 'pass' });
+      }
       while (G.pending) A.resolve(G, ...AI.chooseEvent(G));
       AI.errands(G, actor);                                  // gerade angekommen oder gerade erfüllt
+      send();
       const id = Object.keys(G.built).find((x) => !had.includes(x));
       if (!(await play({ fallback: a.type === 'fly' ? `${rival} fliegt.` : '', raised: id && { id, shares } }))) return;
       if (!(await askSpill())) return;
     }
     if (game !== G) return;
     if (await showTales()) return;
-    if (G.current === 0) news = C.news(G.log.slice(G.log.lastIndexOf(seenLog) + 1));
-    acting = false;
+    if (G.current === me) news = C.news(G.log.slice(G.log.lastIndexOf(seenLog) + 1));
+    acting = !!online && !G.over && G.current !== me;
     busy = false; render();
-    if (waited && !G.over && !G.pending) Snd.play('turn');
+    if ((waited || !drive) && !G.over && !G.pending && G.current === me) Snd.play('turn');
     if (G.over) return showEnd();
-    if (G.pending && G.pending.player === 0) {
+    if (G.pending && G.pending.player === me && !blocked()) {
       if (G.pending.ride) return rerollRide();
       busy = true;
       const names = G.pending.events.map((e) => A.EVENTS[e].name).join(' oder ');
@@ -848,7 +894,10 @@
   /* Das Ende einer Nebengeschichte im Hafen, eines nach dem anderen; true = Partie wurde inzwischen neu begonnen */
   async function showTales() {
     const game = G;
-    for (const t of G.tales.splice(0).filter((x) => x.player === 0)) {
+    const mine = G.tales.filter((x) => x.player === me && !(x.n <= heard));
+    G.tales = G.tales.filter((x) => x.player !== me && !isAI(x.player));
+    for (const t of mine) {
+      heard = Math.max(heard, t.n || 0);
       if (t.sound) Snd.play(t.sound);
       await new Promise((done) => modal(`<div class="result"><h2>${t.icon} ${t.title}</h2><p class="story">${t.text}</p><div><p>${t.summary}</p></div><button>Weiter</button></div>`,
         () => { dlg.close(); done(); }, 'event'));
@@ -862,26 +911,27 @@
     const last = G.log[G.log.length - 1];
     const beast = a.type === 'fight' && G.beasts.find((b) => b.q === a.q && b.r === a.r), hp = beast && beast.hp;
     const loot = beast && A.rewardText(A.reward(beast));
-    const before = { G: JSON.stringify(G), quests: JSON.stringify(quests), news, seenLog, sel };
+    const before = { G: JSON.stringify(G), quests: JSON.stringify(quests), news, seenLog, sel, heard };
     const seed = G.seed;
     if (!A.act(G, a)) return;
     /* Endgültig wird es mit dem Zugende und mit allem, was den Zufall befragt hat (Kampf, Ernte, neue Karten) */
     if (a.type === 'pass' || a.type === 'end' || G.seed !== seed) past = [];
     else past.push(before);
     tipShown = null; goal = null; news = []; seenLog = last; forced = null;
-    save();                                              // sofort, sonst ließe sich ein Würfelwurf durch Neuladen zurückholen
+    send();                                              // sofort, sonst ließe sich ein Würfelwurf durch Neuladen zurückholen
     if (a.type === 'ride') return G.pending ? rerollRide() : showRide();
-    advance(false, beast && beast.hp < hp ? { beast, loot } : null);
+    busy = true;
+    run(() => advance(false, beast && beast.hp < hp ? { beast, loot } : null));
   }
 
   function undo() {
     if (!human() || !past.length) return;
     const was = past.pop();
     G = JSON.parse(was.G); quests = JSON.parse(was.quests);
-    ({ news, seenLog, sel } = was);
+    ({ news, seenLog, sel, heard } = was);
     mode = 'fly'; forced = null; goal = null; tipShown = null; armed = null;
-    told = G.logged || 0; shown = scores(G.players[0]);
-    hideTip(); render();
+    told = G.logged || 0; shown = scores(G.players[me]);
+    hideTip(); send(); render();
   }
 
   /* Treffer oder Sieg gegen eine Bestie wird gefeiert, nach der Kampfmeldung und bevor die Beute gezählt wird */
@@ -889,7 +939,7 @@
     const won = !G.beasts.includes(b);
     Snd.play('victory');
     await new Promise((done) => modal(`<div class="result cheer"><h2>${won ? '🎉 Yeah, du hast gewonnen!' : '💥 Yeah, Volltreffer!'}</h2>
-      <div class="stage">${Card.portrait(A.faceOf(G.players[0]), true)}</div>
+      <div class="stage">${Card.portrait(A.faceOf(G.players[me]), true)}</div>
       <p class="story">${won ? `${b.name} ist besiegt. Die ganze Mannschaft jubelt!` : `${b.name} taumelt. Noch ${b.hp} Treffer, dann ist es geschafft!`}</p>
       <div><p>Beute: ${loot}</p></div>
       <button>${won ? 'Juhu! Weiter' : 'Weiter so!'}</button></div>`, () => { dlg.close(); done(); }, 'event'));
@@ -899,7 +949,7 @@
   async function announce({ id, shares }) {
     const b = A.PUBLIC[id];
     const mine = shares ? `Deine Fähnchen bringen dir +${b.fame * shares} ⭐ Ruf${b.gold ? ` und +${b.gold * shares} 🪙 Gold` : ''}.` : 'Du hattest kein Fähnchen und gehst leer aus.';
-    await new Promise((done) => modal(`<div class="result"><h2>🏛️ ${A.heroOf(G.players[1]).name} hat gebaut: ${b.name}</h2>
+    await new Promise((done) => modal(`<div class="result"><h2>🏛️ ${A.heroOf(G.players[1 - me]).name} hat gebaut: ${b.name}</h2>
       <p class="story">${b.text}. Das Gebäude steht jetzt auch dir offen.${id === 'denkmal' && G.finale > G.round ? ' Nach dieser Runde folgen noch genau 3 Runden.' : ''}</p>
       <div><p>Aus dem Stadtlager: ${price(b)}<br>${mine}</p></div><button>Verstanden</button></div>`, () => { dlg.close(); done(); }, 'event'));
   }
@@ -909,6 +959,8 @@
     if (!b) return;
     const d = b.dataset;
     if (d.go) return begin();
+    if (d.nudge) return share('Du bist dran bei Aethercore:', linkOf(online.code), b);
+    if (d.yield) return online.link.send({ t: 'ai', seat: 1 - me, on: true });
     if (d.cancel) { replacing = null; return render(); }
     if (d.out) {
       const { voucher } = replacing;
@@ -961,23 +1013,23 @@
   }
 
   function oddsTip(p) {
-    if (!human() || sel === null || !A.workersFor(G, 0, 'ether').includes(sel)) return '';
+    if (!human() || sel === null || !A.workersFor(G, me, 'ether').includes(sel)) return '';
     const b = G.beasts.find((x) => x.q === p.q && x.r === p.r);
-    const i = G.players.findIndex((x, n) => n && x.q === p.q && x.r === p.r && (A.inFinale(G) || !A.inPort(x)));
+    const i = G.players.findIndex((x, n) => n !== me && x.q === p.q && x.r === p.r && (A.inFinale(G) || !A.inPort(x)));
     if (!b && i < 0) return '';
-    const next = A.dist(p, G.players[0]) === 1;
+    const next = A.dist(p, G.players[me]) === 1;
     const t = b ? { type: 'beast', q: p.q, r: p.r } : { type: 'ship', q: p.q, r: p.r, index: i };
-    return `\n\n${next ? 'Angriff' : 'Von hier aus gerechnet'}: ${C.preview(G, t, A.fightValue(G.players[0].workers[sel])).text}`;
+    return `\n\n${next ? 'Angriff' : 'Von hier aus gerechnet'}: ${C.preview(G, t, A.fightValue(G.players[me].workers[sel])).text}`;
   }
 
   // Nur Zielfelder zählen: getroffen wird der angehobene Punkt oder, bei sichtbarem Gitter, das Bodenfeld
   function markAt(e) {
     const m = mouse(e);
     /* der Finger trifft ungenauer: am Touchscreen zählt das nächste Ziel im Umkreis von 40 Pixeln */
-    let p = null, bd = touch ? Math.max(0.9, 40 / view.screen(G.players[0], G.players[0].level).s) : 0.9;
+    let p = null, bd = touch ? Math.max(0.9, 40 / view.screen(G.players[me], G.players[me].level).s) : 0.9;
     for (const t of marks()) {
       // Beim Fliegen zielt man auf die eigene Flughöhe, egal auf welcher Ebene man dann landet
-      const d = Math.min(near(m, view.screen(t, mode === 'fly' ? G.players[0].level : t.level)), ground ? near(m, view.screen(t)) + 0.05 : Infinity);
+      const d = Math.min(near(m, view.screen(t, mode === 'fly' ? G.players[me].level : t.level)), ground ? near(m, view.screen(t)) + 0.05 : Infinity);
       if (d < bd) { bd = d; p = t; }
     }
     // Beim Fliegen geht eine genauer getroffene Insel oder Bestie vor: dann ist sie das Ziel
@@ -991,13 +1043,13 @@
 
   /* Was liegt beim Fliegen unter der Maus: ein Ziel, das eigene Schiff oder nichts Erreichbares? */
   function flyHint(e) {
-    const m = mouse(e), P = G.players[0];
+    const m = mouse(e), P = G.players[me];
     if (near(m, view.screen(P, P.level)) < 0.9) return { reach: true, text: 'Deine Reichweite' };
     const { p, object } = markAt(e);
     const about = object ? describe(object) + '\n' : '';
-    if (object && forced === null && A.harvestable(G, 0).includes(object))
+    if (object && forced === null && A.harvestable(G, me).includes(object))
       return { text: about + 'Du liegst schon daneben: Wähle „Ernten“.' };
-    if (p) return { p, text: `${about}${object ? 'Daneben' : 'Hierher'} fliegen: ${p.cost} von ${A.range(G, 0, sel)} Schritten\nDu landest: ${A.LEVELS[p.level]}` };
+    if (p) return { p, text: `${about}${object ? 'Daneben' : 'Hierher'} fliegen: ${p.cost} von ${A.range(G, me, sel)} Schritten\nDu landest: ${A.LEVELS[p.level]}` };
     if (object) return { text: about + 'Zu weit weg' };
     const empty = A.ALL.some((c) => !A.isCity(c) && near(m, view.screen(c, P.level)) < 0.9);
     return empty ? { text: 'Nicht erreichbar' } : {};
@@ -1005,25 +1057,27 @@
 
   /* Freies Hafenfeld unter der Maus: getroffen am Boden oder auf Flughöhe */
   function spotAt(e) {
-    const m = mouse(e), level = G.players[0].level;
+    const m = mouse(e), level = G.players[me].level;
     let best = null, bd = 0.9;
-    for (const p of A.startSpots(G, 0)) {
+    for (const p of A.startSpots(G, me)) {
       const d = Math.min(near(m, view.screen(p)), near(m, view.screen(p, level)));
       if (d < bd) { bd = d; best = { q: p.q, r: p.r }; }
     }
     return best;
   }
   function begin() {
-    delete G.placing;
+    if (G.placing !== true) G.placing = G.placing.filter((i) => i !== me);
+    if (G.placing === true || !G.placing.length) delete G.placing;
     hideTip();
-    advance();
+    send();
+    run(() => advance());
   }
 
   const hideTip = () => { hover = null; citySlot = null; reach = false; $('tip').style.display = 'none'; };
   cv.addEventListener('mousemove', (e) => {
     lastMove = e;
     if (!G || view.dragging()) return hideTip();
-    if (G.placing) { hover = spotAt(e); cv.style.cursor = hover ? 'pointer' : ''; return draw(); }
+    if (placing()) { hover = spotAt(e); cv.style.cursor = hover ? 'pointer' : ''; return draw(); }
     const spot = cityOver(e);
     if (!spot && view.town()) { hideTip(); cv.style.cursor = ''; return draw(); }
     const fly = !spot && flying() ? flyHint(e) : {};
@@ -1057,9 +1111,9 @@
   cv.addEventListener('pointerdown', (e) => { touch = e.pointerType === 'touch'; });
   cv.addEventListener('click', (e) => {
     if (view.wasDrag() || !G) return;
-    if (G.placing) {
+    if (placing()) {
       const p = spotAt(e);
-      if (p && A.place(G, 0, p.q, p.r)) render();
+      if (p && A.place(G, me, p.q, p.r)) render();
       return;
     }
     const spot = cityOver(e);
@@ -1115,7 +1169,7 @@
       b.classList.toggle('on', ground);
       draw();
     } else if (b.dataset.view) { view.preset(b.dataset.view); draw(); }
-    else if (b.dataset.ship) { view.focusOn(G.players[0]); draw(); }
+    else if (b.dataset.ship) { view.focusOn(G.players[me]); draw(); }
     else if (b.dataset.f !== undefined) {
       focus = b.dataset.f === '' ? null : +b.dataset.f;
       $('camera').querySelectorAll('[data-f]').forEach((x) => x.classList.toggle('on', x === b));
@@ -1184,57 +1238,270 @@
     <p><b>Letzte Fahrt</b> (experimentell): Liegst du im Finale mindestens 8 Ruf zurück, darfst du einmal je Partie mit einem Äther-Einsatz alles wagen. Würfel 4–6: +${A.RIDE_FAME} Ruf. Sonst ist die Fracht weg und das Schiff nimmt ${A.RIDE_DMG} Schaden. Die Forschungsboni (Neuwurf und +1) zählen mit.</p>
     <p><b>Sieg:</b> Die meisten Punkte: Ruf + 2 je heilem Wohnhaus + Einfluss. <b>Einfluss ist ein Wettstreit:</b> Wer in Militär, Wirtschaft oder Forschung die höhere Stufe hat, bekommt ${A.CONTEST} Punkte, bei Gleichstand beide ${A.CONTEST / 2}. Der Punktestand oben zeigt die Rechnung.</p></details>`;
 
-  function start() {
-    busy = false;
+  /* ---------- Menü, Plätze und Spielraum ---------- */
+  const store = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
+  const keep = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* gesperrt oder voll */ } };
+  const rooms = () => store('aether.rooms', {});
+  const remember = (code, data) => keep('aether.rooms', { ...rooms(), [code]: data });
+  function forget(code) {
+    const all = rooms();
+    delete all[code];
+    keep('aether.rooms', all);
+    localStorage.removeItem('aether.room.' + code);
+    if (localStorage.getItem('aether.last') === code) localStorage.removeItem('aether.last');
+  }
+  const linkOf = (code) => `${location.origin}${location.pathname}?raum=${code}`;
+  const heroName = (s) => A.heroOf(s).name;
+
+  /* Alles, was zu einer Partie gehört, aber nicht im Spielstand steht */
+  function reset() {
+    quests = St.log(); past = []; sel = null; mode = 'fly'; forced = null; tipShown = null; goal = null; news = []; seenLog = 0; told = 0;
+    busy = acting = false; staged = null; calmWind = false; shown = null; replacing = null; armed = null; heard = 0;
+    reported = 0; seenMoments = new Set(); story = [];
+  }
+  /* Die laufende Partie verlassen, gespeichert ist sie schon */
+  function leave() {
+    online?.link.close();
+    online = null; G = null; chain = Promise.resolve();
+    busy = acting = false; staged = null; calmWind = false;
+    $('news').replaceChildren(); Snd.stop(); skip();
+  }
+
+  /* Die Champion-Auswahl; taken sind schon vergeben */
+  function picker(head, onPick, { taken = [], extra = '', onExtra = () => {} } = {}) {
     const heroes = Object.entries(A.HEROES).map(([id, h]) => {
       const faces = ['f', 'm'].map((look) => {
         const v = A.heroOf({ hero: id, look });
-        return `<button data-h="${id}" data-look="${look}" aria-label="${v.name}, ${v.title}, ${look === 'f' ? 'weiblich' : 'männlich'}">${Card.portrait(`${id}-${look}`, true)}<b style="color:${h.color}">${v.name}</b><span class="dim">${v.title}</span></button>`;
+        return `<button data-h="${id}" data-look="${look}" ${taken.includes(id) ? 'disabled' : ''} aria-label="${v.name}, ${v.title}, ${look === 'f' ? 'weiblich' : 'männlich'}">${Card.portrait(`${id}-${look}`, true)}<b style="color:${h.color}">${v.name}</b><span class="dim">${taken.includes(id) ? 'vergeben' : v.title}</span></button>`;
       }).join('');
       return `<section style="--who:${h.color}"><div class="looks">${faces}</div><p>Äther ${h.ether} · Stadt ${h.city}<br>${h.text}</p></section>`;
     }).join('');
-    $('news').replaceChildren(); Snd.stop(); staged = null; calmWind = false; shown = null; skip();
-    modal(`<h2>Aethercore</h2><p>Die Welt ist zerbrochen. Wer führt künftig den Rat der Turmstadt? Wähle deinen Champion.</p><p class="dim legend"><b>Äther:</b> Flugweite, Entern und Kampf draußen · <b>Stadt:</b> Geschick beim Anheuern und Bauen</p><div class="heroes">${heroes}</div><button data-story class="quiet">📜 Vorgeschichte ansehen</button>`, (b) => {
-      if (b.hasAttribute('data-story')) return intro();
-      const mine = b.dataset.h, look = b.dataset.look;
-      if (mine === 'brida') return pickTracks(look);
-      launch(mine, look);
+    const again = () => picker(head, onPick, { taken, extra, onExtra });
+    modal(`${head}<p class="dim legend"><b>Äther:</b> Flugweite, Entern und Kampf draußen · <b>Stadt:</b> Geschick beim Anheuern und Bauen</p><div class="heroes">${heroes}</div>${extra}`, (b) => {
+      if (!b.dataset.h) return onExtra(b);
+      const hero = b.dataset.h, look = b.dataset.look;
+      if (hero === 'brida') return pickTracks((picks) => onPick({ hero, look, picks }), again);
+      onPick({ hero, look, picks: [] });
     }, 'pick');
   }
 
-  function pickTracks(look) {
-    const names = Object.entries(A.TRACKS);
-    const buttons = names.map(([id, name]) => `<button class="opt" data-p="${id}"><b>${name}</b><br><span class="dim">${A.LEVEL_TEXT[id][0]}</span></button>`).join('');
-    modal(`<h2>Baupläne</h2><p>Auf welcher Einflussleiste beginnst du mit Stufe 1?</p>${buttons}<button data-back="1" class="quiet">Zurück</button>`, (b) => (b.dataset.back ? start() : launch('brida', look, [b.dataset.p])), 'pick');
+  function pickTracks(done, back) {
+    const buttons = Object.entries(A.TRACKS).map(([id, name]) => `<button class="opt" data-p="${id}"><b>${name}</b><br><span class="dim">${A.LEVEL_TEXT[id][0]}</span></button>`).join('');
+    modal(`<h2>Baupläne</h2><p>Auf welcher Einflussleiste beginnst du mit Stufe 1?</p>${buttons}<button data-back="1" class="quiet">Zurück</button>`, (b) => (b.dataset.back ? back() : done([b.dataset.p])), 'pick');
   }
 
-  function launch(mine, look, picks) {
-      const others = Object.keys(A.HEROES).filter((h) => h !== mine);
-      const rival = others[Math.floor(Math.random() * others.length)];
-      const ids = Object.keys(A.TRACKS).sort(() => Math.random() - 0.5).slice(0, 1);
-      G = A.newGame({ heroes: [mine, rival], looks: [look, Math.random() < 0.5 ? 'f' : 'm'], tracks: [picks, ids] });
-      G.manual = 0; G.placing = true; past = [];
-      quests = St.log(); sel = null; mode = 'fly'; forced = null; tipShown = null; goal = null; news = []; seenLog = G.log[0]; told = G.logged || 0; busy = acting = false; staged = null; calmWind = false;
-      view.preset('over');
-      reported = 0; seenMoments = new Set(); story = [];
-      dlg.close();
-      shown = scores(G.players[0]);
-      render();
+  /* Startbildschirm: neue Partie, laufende Partien, Einladung per Code */
+  function start() {
+    leave();
+    const solo = store(SAVE, null), list = Object.entries(rooms()).sort((a, b) => b[1].at - a[1].at);
+    const games = (solo?.v === 2 && !solo.G.over ? `<button class="opt" data-solo="1">▶ Weiter gegen die KI <span class="dim">Runde ${solo.G.round}</span></button>` : '') +
+      list.map(([code]) => `<div class="gamerow"><button class="opt" data-room="${code}">▶ Online-Partie ${code} <span class="dim" data-status="${code}">…</span></button><button class="quiet" data-forget="${code}" title="Aus der Liste nehmen">✕</button></div>`).join('');
+    picker('<h2>Aethercore</h2><p>Die Welt ist zerbrochen. Wer führt künftig den Rat der Turmstadt? Wähle deinen Champion.</p>', seats, {
+      extra: `${games}<div class="bar"><input id="code" maxlength="6" placeholder="Code" aria-label="Einladungscode" autocomplete="off"><button data-code="1">Mit Code beitreten</button></div><button data-story="1" class="quiet">📜 Vorgeschichte ansehen</button>`,
+      onExtra: (b) => {
+        const d = b.dataset;
+        if (d.story) return intro();
+        if (d.solo) { dlg.close(); return resume(); }
+        if (d.room) return enterRoom(d.room);
+        if (d.forget) { forget(d.forget); return start(); }
+        if (d.code) { const code = dlg.querySelector('#code').value.trim().toUpperCase(); if (/^[A-Z2-9]{6}$/.test(code)) openLink(code); }
+      },
+    });
+    for (const [code, mine] of list) {
+      Net.info(code).then((r) => {
+        const el = dlg.querySelector(`[data-status="${code}"]`), other = r.seats[1 - mine.seat];
+        if (!el) return;
+        el.textContent = !r.started ? 'wartet auf Mitspieler' : r.over ? 'beendet'
+          : !r.n || r.turn.includes(mine.seat) ? `Du bist dran · gegen ${heroName(other)}` : `${heroName(other)} ist dran`;
+      }).catch((e) => { const el = dlg.querySelector(`[data-status="${code}"]`); if (el) el.textContent = e.message; });
+    }
   }
 
-  /* Gespeicherte Partie fortsetzen; false, wenn es keine gibt oder sie nicht lesbar ist */
+  /* Wer sitzt gegenüber: die KI (dann läuft alles auf diesem Gerät) oder ein Mensch per Link */
+  function seats(mine, note = '') {
+    const others = Object.keys(A.HEROES).filter((h) => h !== mine.hero);
+    const choose = others.map((h) => `<option value="${h}">${heroName({ hero: h })}</option>`).join('');
+    modal(`<h2>Zweiter Platz</h2><p>Du spielst <b>${heroName(mine)}</b>. Gegen wen?</p>
+      <div class="bar"><label>Champion der KI <select id="rival"><option value="">zufällig</option>${choose}</select></label><button data-x="ai">🤖 Gegen die KI spielen</button></div>
+      <div class="bar"><button data-x="invite">🔗 Mitspieler einladen</button></div>${note ? `<p class="warn">${note}</p>` : ''}<button data-x="back" class="quiet">Zurück</button>`, (b) => {
+      if (b.dataset.x === 'back') return start();
+      if (b.dataset.x === 'ai') return launch(mine, dlg.querySelector('#rival').value);
+      b.disabled = true;
+      Net.create(mine).then((r) => {
+        remember(r.code, { token: r.token, seat: r.seat, at: Date.now() });
+        enterRoom(r.code);
+      }).catch((e) => seats(mine, e.message));
+    }, 'pick');
+  }
+
+  const chance = (list) => list[Math.floor(Math.random() * list.length)];
+  const onePick = (picks) => (picks?.length ? picks : [chance(Object.keys(A.TRACKS))]);
+
+  function launch(mine, pick) {
+    const rival = pick || chance(Object.keys(A.HEROES).filter((h) => h !== mine.hero));
+    leave(); reset(); sit(0);
+    G = A.newGame({ heroes: [mine.hero, rival], looks: [mine.look, chance(['f', 'm'])], tracks: [mine.picks, onePick()], humans: [0] });
+    G.placing = true;
+    seenLog = G.log[0]; told = G.logged || 0;
+    view.preset('over');
+    dlg.close();
+    shown = scores(G.players[me]);
+    render();
+  }
+
+  /* Gespeicherte Partie gegen die KI fortsetzen; false, wenn es keine gibt oder sie nicht lesbar ist */
   function resume() {
     try {
-      const s = JSON.parse(localStorage.getItem(SAVE));
+      const s = store(SAVE, null);
       if (s?.v !== 2) return false;
-      ({ G, quests, past, sel, news, seenLog, told, reported, story } = s);
+      leave(); reset(); sit(0);
+      ({ G, quests, past, sel, news, seenLog, told, reported, story, heard = 0 } = s);
       seenMoments = new Set(s.seen);
-      shown = scores(G.players[0]);
+      shown = scores(G.players[me]);
       view.preset('over');
       if (G.placing) render();
-      else advance(true);                                // lässt auch einen unterbrochenen Gegnerzug weiterlaufen
+      else run(() => advance(true));                     // lässt auch einen unterbrochenen Gegnerzug weiterlaufen
       return true;
     } catch { return false; }
+  }
+
+  /* Ein Einladungslink oder Code: eigenen Platz wieder einnehmen oder einen freien wählen */
+  function openLink(code, note = '') {
+    if (rooms()[code]) return enterRoom(code);
+    leave();
+    const lost = (text) => modal(`<h2>Einladung ${code}</h2><p class="warn">${text}</p><button>Zum Startbildschirm</button>`, start, 'pick');
+    Net.info(code).then((r) => {
+      if (r.started) return lost('Alle Plätze sind schon besetzt.');
+      const taken = r.seats.filter(Boolean).map((s) => s.hero);
+      picker(`<h2>Einladung von ${heroName(r.seats[0])}</h2><p>Wähle deinen Champion.</p>${note ? `<p class="warn">${note}</p>` : ''}`, (mine) => {
+        Net.join(code, mine).then((j) => {
+          remember(code, { token: j.token, seat: j.seat, at: Date.now() });
+          enterRoom(code);
+        }).catch((e) => openLink(code, e.message));
+      }, { taken, extra: '<button data-x="1" class="quiet">Ablehnen</button>', onExtra: start });
+    }).catch((e) => lost(e.message));
+  }
+
+  function enterRoom(code) {
+    const mine = rooms()[code];
+    if (!mine) return start();
+    leave(); reset(); sit(mine.seat);
+    const s = store('aether.room.' + code, null);
+    if (s) {
+      ({ quests, past, sel, news, seenLog, told, reported, story, heard } = s);
+      seenMoments = new Set(s.seen);
+    }
+    remember(code, { ...mine, at: Date.now() });
+    localStorage.setItem('aether.last', code);
+    const room = { code, n: 0, turn: [], room: null, saved: s, unsent: null };
+    online = room;
+    modal('<h2>Spielraum</h2><p>Verbinde …</p><button class="quiet">Zum Startbildschirm</button>', start, 'lobby');
+    room.link = Net.connect(code, mine.token,
+      (msg) => {
+        if (online !== room) return;
+        /* Wer wo sitzt, gilt sofort: auch eine gerade laufende KI-Folge muss dann anhalten */
+        if (msg.t === 'room' && room.n) { room.room = msg.room; if (msg.turn) room.turn = msg.turn; }
+        run(() => (online === room ? receive(msg) : null));
+      },
+      (status) => {
+        if (online !== room) return;
+        if (status === 'denied') { forget(code); return start(); }
+        render();
+      });
+  }
+
+  const humans = () => online.room.seats.flatMap((s, i) => (s?.kind === 'human' ? [i] : []));
+
+  async function receive(msg) {
+    if (msg.t === 'welcome') {
+      online.room = msg.room;
+      if (online.room.seats[me].kind === 'ai') online.link.send({ t: 'ai', seat: me, on: false });   // zurück am Platz
+      /* Der letzte eigene Einsatz kam nicht an und niemand war seither dran: nachreichen */
+      if (online.unsent && msg.n === online.unsent.n - 1) { online.link.send(online.unsent); return render(); }
+      online.unsent = null; online.n = msg.n; online.turn = msg.turn;
+      if (!msg.n) return opening();
+      return adopt(msg.G, 'welcome');
+    }
+    if (msg.t === 'room') {
+      online.room = msg.room;
+      if (msg.turn) online.turn = msg.turn;
+      if (!online.n) return opening();
+      if (!G) return;
+      seatsChanged();
+      if (blocked()) return render();
+      return advance(true, null, { drive: !!online.room.seats[me].host });
+    }
+    if (msg.t === 'state') { online.n = msg.n; online.turn = msg.turn; return adopt(msg.G, 'live'); }
+    if (msg.t === 'ok') { online.unsent = null; return; }
+    if (msg.t === 'stale') {                              // jemand war schneller: es gilt der Stand im Raum
+      online.unsent = null; online.n = msg.n; online.turn = msg.turn;
+      if (msg.G) { dlg.close(); return adopt(msg.G, 'welcome'); }
+      return opening();
+    }
+  }
+
+  /* Noch kein Spielstand: warten, oder ihn erzeugen, sobald alle Plätze besetzt sind */
+  function opening() {
+    const room = online.room;
+    if (!room.started) return waiting();
+    const s = room.seats;
+    G = A.newGame({ heroes: s.map((x) => x.hero), looks: s.map((x) => x.look), tracks: s.map((x) => onePick(x.picks)), humans: humans(), online: true });
+    G.placing = humans();
+    const fresh = G;
+    send();
+    G = null;
+    return adopt(fresh, 'welcome');
+  }
+
+  function waiting() {
+    const code = online.code, url = linkOf(code), mine = online.room.seats[me];
+    const others = Object.keys(A.HEROES).filter((h) => h !== mine.hero);
+    modal(`<h2>Spielraum ${code}</h2><p>Du spielst <b>${heroName(mine)}</b>. Schick den Link weiter. Das Spiel beginnt, sobald der zweite Platz besetzt ist.</p>
+      <p><input readonly value="${url}" style="width:100%" aria-label="Einladungslink"></p>
+      <div class="bar"><button data-x="share">🔗 Link teilen</button></div>
+      ${mine.host ? `<div class="bar"><label>Doch die KI: <select id="rival">${others.map((h) => `<option value="${h}">${heroName({ hero: h })}</option>`).join('')}</select></label><button data-x="ai">🤖 KI übernimmt</button></div>` : ''}
+      <button data-x="menu" class="quiet">Zum Startbildschirm</button>`, (b) => {
+      const x = b.dataset.x;
+      if (x === 'menu') return start();
+      if (x === 'share') return share('Spielst du Aethercore mit mir?', url, b);
+      if (x === 'ai') online.link.send({ t: 'ai', seat: 1 - me, on: true, hero: dlg.querySelector('#rival').value, look: chance(['f', 'm']), picks: [] });
+    }, 'lobby');
+  }
+
+  /* Teilen-Menü des Geräts, sonst in die Zwischenablage */
+  async function share(text, url, button) {
+    if (navigator.share) return navigator.share({ text, url }).catch(() => {});
+    try { await navigator.clipboard.writeText(`${text} ${url}`); button.textContent = '✅ Link kopiert'; }
+    catch { button.textContent = url; }
+  }
+
+  function seatsChanged() {
+    G.humans = humans();
+    if (Array.isArray(G.placing)) G.placing = G.placing.filter((i) => !isAI(i));
+    G.players.forEach((P, i) => { if (isAI(i)) delete P.spill; });
+  }
+
+  /* Ein Stand aus dem Raum gilt. 'live': gerade gezogen, wird vorgeführt. 'welcome': beim Verbinden. */
+  async function adopt(next, how) {
+    const had = G ? Object.keys(G.built) : null, shares = G ? Math.min(G.flags[me], 3) : 0;
+    const first = !G, saved = online.saved;
+    G = next;
+    past = how === 'welcome' && saved?.n === online.n ? saved.past : [];
+    online.saved = null;
+    replacing = null; armed = null; mode = 'fly'; forced = null; goal = null; tipShown = null; staged = null; calmWind = false;
+    seatsChanged();
+    if (dlg.open && dlg.className === 'lobby') dlg.close();
+    if (first) view.preset('over');
+    if (how === 'welcome') {                              // nichts nachspielen, nur berichten, was geschah
+      const missed = unseen();
+      if (missed.length) news = C.news(missed);
+      if (!seenLog) seenLog = G.log[0];
+      shown = scores(G.players[me]);
+      return advance(true);
+    }
+    const id = had && Object.keys(G.built).find((x) => !had.includes(x));
+    if (!shown) shown = scores(G.players[me]);
+    return advance(false, null, { drive: false, raised: id && { id, shares } });
   }
 
   /* Vorspann vor der ersten Wahl; danach nur noch auf Wunsch */
@@ -1256,7 +1523,11 @@
   window.addEventListener('resize', draw);
   window.AetherUI_view = view;
   window.AetherUI = { state: () => G };
-  if (!resume()) {
+  const invited = new URLSearchParams(location.search).get('raum')?.toUpperCase(), last = localStorage.getItem('aether.last');
+  if (invited) history.replaceState(null, '', location.pathname);
+  if (invited && /^[A-Z2-9]{6}$/.test(invited)) openLink(invited);
+  else if (last && rooms()[last]) enterRoom(last);
+  else if (!resume()) {
     start();
     if (!localStorage.getItem('aether.intro')) intro();
   }

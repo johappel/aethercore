@@ -169,13 +169,16 @@
   }
 
   /* seen: angezeigte Wertung, solange noch gezählt wird */
+  let me = 0;                                              // der eigene Platz
+  const seat = (n) => { me = n; };
+
   function small(G, i, turn, seen) {
     const P = G.players[i], h = A.heroOf(P);
     const cargo = seen ? { wood: seen.cargoWood, stone: seen.cargoStone } : P.cargo;
     const stock = seen ? { wood: seen.stockWood, stone: seen.stockStone } : P.stock;
     const left = P.workers.filter((w) => !w.used || A.again(P, w)).length;
-    return `<div class="card hero ${turn ? (i ? 'acting' : 'mine') : 'idle'}" data-card="${i}" role="button" tabindex="0" style="--who:${h.color}" title="Anklicken: große Ansicht">
-      <div class="head">${portrait(A.faceOf(P))}<div><h3>${i === 0 ? 'Du · ' : ''}${h.name}</h3><div class="dim">${h.title}</div>${turn ? `<div class="turn">${i ? '⏳' : '▶'} am Zug</div>` : ''}</div></div>
+    return `<div class="card hero ${turn ? (i !== me ? 'acting' : 'mine') : 'idle'}" data-card="${i}" role="button" tabindex="0" style="--who:${h.color}" title="Anklicken: große Ansicht">
+      <div class="head">${portrait(A.faceOf(P))}<div><h3>${i === me ? 'Du · ' : ''}${h.name}</h3><div class="dim">${h.title}</div>${turn ? `<div class="turn">${i !== me ? '⏳' : '▶'} am Zug</div>` : ''}</div></div>
       ${stats(seen || P)}
       <div class="line"><span>Schiff</span><span class="mini${A.hull(P) > A.HULL ? ' long' : ''}">${hold({ cargo, damage: P.damage, holds: P.holds }).map((x) => `<i class="${x ? 'full' : ''}">${x}</i>`).join('')}</span></div>
       ${depot(stock)}
@@ -189,7 +192,7 @@
 
   /* ---------- Große Ansicht ---------- */
   function sheet(G, i) {
-    const P = G.players[i], h = A.heroOf(P), own = i === 0;
+    const P = G.players[i], h = A.heroOf(P), own = i === me;
     const info = [];
     /* state: full = gefüllt, open = jetzt ausbaubar, locked = Voraussetzung fehlt */
     const slot = (state, icon, label, title, text, needs = []) => {
@@ -273,12 +276,12 @@
       [has(P.towed.length, 'Ein kahles Bruchstück entern'), has(false, 'Mit dem Bruchstück in den Hafen fliegen')]));
 
     /* Einfluss */
-    const me = G.players.indexOf(P), points = A.score(G, me).parts, rival = G.players[1 - me];
+    const at = G.players.indexOf(P), points = A.score(G, at).parts, rival = G.players[1 - at];
     const icons = { militaer: '⚔️', wirtschaft: '💰', forschung: '🔬' };
     const tracks = Object.entries(A.TRACKS).map(([id, name]) => {
       const n = P.tracks[id];
       const done = n ? ` Du hast: ${A.LEVEL_TEXT[id].slice(0, n).map((t, k) => `${k + 1}. ${t}`).join(' · ')}.` : '';
-      const next = n < A.MAX_LEVEL ? ` Nächste Stufe: ${A.LEVEL_TEXT[id][n]} (${A.swingText(A.trackSwing(G, me, id), A.heroOf(rival).name)}).` : '';
+      const next = n < A.MAX_LEVEL ? ` Nächste Stufe: ${A.LEVEL_TEXT[id][n]} (${A.swingText(A.trackSwing(G, at, id), A.heroOf(rival).name)}).` : '';
       const now = id === 'militaer' && n ? ` Stadtgeschütz (braucht Regierungssitz und Werkstatt): ${A.gunLeft(G, P)} Ladung.` : '';
       return slot(n ? 'full' : G.built.rat ? 'open' : 'locked', icons[id], `${name}<em class="pips">${Array.from({ length: A.MAX_LEVEL }, (_, k) => `<b class="${k < n ? 'on' : ''}"></b>`).join('')}</em><em class="val">${points[name]} P.</em>`, `Einfluss: ${name}`,
         `Endwertung: Stufe ${n} gegen ${rival.tracks[id]} = ${points[name]} Punkte (höhere Stufe ${A.CONTEST}, Gleichstand ${A.CONTEST / 2}).${next}${done}${now}`,
@@ -310,5 +313,5 @@
     return { html, explain };
   }
 
-  root.AetherCard = { ring: (id) => FOLK[id].neon, small, sheet, portrait, depot };
+  root.AetherCard = { seat, ring: (id) => FOLK[id].neon, small, sheet, portrait, depot };
 })(window);

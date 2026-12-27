@@ -1,0 +1,5 @@
+# Nur die Spieldateien werden ausgeliefert
+*
+!/*.html
+!/*.js
+!/*.css

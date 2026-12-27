@@ -1,6 +1,6 @@
 # Aethercore: Plan für 2 oder 3 Spieler, online
 
-Stand 27.12.2026. Nur Planung, noch nichts gebaut. Alle Zahlen für drei Spieler sind **Startwerte**, die die Simulation bestätigen oder widerlegen muss.
+Stand 27.12.2026. Schritt 1 und 2 (Duell online) sind gebaut und lokal geprüft, bei Cloudflare noch nicht veröffentlicht. Alles zu dritt ist weiter nur Planung. Alle Zahlen für drei Spieler sind **Startwerte**, die die Simulation bestätigen oder widerlegen muss.
 
 ## Grundsatz
 Beim Start wählt man **2 oder 3 Plätze**, und jeder Platz ist **Mensch oder KI** (mindestens ein Mensch). Mehrere Menschen spielen **online von verschiedenen Orten** über einen Spielraum mit WebSocket, **gleichzeitig oder zeitversetzt**. Spielen am selben Gerät kommt später. Das Duell bleibt regelgleich wie heute, die KI-Spieler verbünden sich nicht. Ein vierter Champion ist ein eigenes, späteres Vorhaben.
@@ -86,12 +86,27 @@ Der Wyrm fällt schon im Duell in keiner Simulationspartie. Das liegt außerhalb
 Nachgestellt wird immer nur eine Stellschraube auf einmal.
 
 ## 4. Oberfläche
-- Startbildschirm: 2 oder 3 Plätze, je Platz Mensch oder KI und ein Champion (keiner doppelt).
+- Ein Startbildschirm für alle Besetzungen: Champion wählen, 2 oder 3 Plätze, dann die freien Plätze füllen (Ablauf unten). Kein Champion doppelt.
 - Zwei Gegneranzeigen, auf dem Tablet platzsparend untereinander oder umschaltbar.
 - Punktestand, Endbildschirm und Einflussfelder zeigen alle drei.
 - Texte mit "der Gegner" nennen den Namen.
 - Fremde Züge (KI oder Mitspieler) müssen sich beschleunigen oder überspringen lassen.
-- Startbildschirm für online: Partie eröffnen oder mit Code beitreten.
+- Außerdem dort: mit Code beitreten.
+
+### Ablauf beim Start
+```
+Raum K7QF · [Link teilen]           Spieler: [2]  3
+
+Platz 1   Rox (du)        bereit
+Platz 2   wartet …        [KI übernimmt]
+Platz 3   wartet …        [KI übernimmt]
+```
+1. Der Einlader wählt seinen Champion und die Platzzahl und verschickt den Link. Die Platzzahl steht vorher fest, damit klar ist, ob noch auf jemanden gewartet wird.
+2. Wer den Link öffnet, sieht vergebene Champions gesperrt und wählt einen freien. Wählen zwei denselben, gilt, wer zuerst im Raum ankommt. Wer Brida nimmt, wählt selbst die Baupläne.
+3. Der Einlader kann freie Plätze an die KI geben und deren Champion wählen oder auswürfeln lassen.
+4. **Sobald alle Plätze besetzt sind, startet das Spiel automatisch.** Den Startzustand erzeugt das Gerät, das den letzten Platz besetzt. Der Einlader muss nicht dabei sein.
+
+**Allein:** derselbe Bildschirm, alle anderen Plätze an die KI. Die Partie läuft lokal ohne Server. Ein Raum entsteht erst mit "Link teilen".
 
 ## 5. Online-Spiel
 
@@ -147,6 +162,6 @@ Es gibt keine verdeckten Karten oder geheimen Vorräte, deshalb muss nichts verb
 ## Offene Entscheidungen
 - Regierungssitz im Turm: passt das zur Spielidee von Frithjof?
 - Zu dritt "getroffen wird, was man sieht", im Duell aber die alte Zuordnung: so lassen oder später angleichen?
-- Wo liegt das Spiel selbst, und wer betreibt den Spielraum (Cloudflare-Konto)?
+- Entschieden: Spiel und Spielraum liegen zusammen in einem Cloudflare Worker (`wrangler.jsonc`, `server/`).
 - Reicht "warten oder an die KI übergeben", oder braucht es eine Zugfrist?
-- Nach welcher Ruhezeit wird ein Raum gelöscht?
+- Ein Raum wird nach 60 Tagen Ruhe gelöscht (Startwert, `KEEP_DAYS` in `server/room.mjs`).

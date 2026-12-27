@@ -4,6 +4,9 @@
   const A = typeof module !== 'undefined' ? require('./engine.js') : root.Aether;
   const AI = typeof module !== 'undefined' ? require('./ai.js') : root.AetherAI;
 
+  let me = 0;                                              // der Platz, für den Pixel spricht
+  const seat = (n) => { me = n; };
+
   function place(G, P) {
     const height = ['tief über dem Abgrund', 'auf mittlerer Höhe', 'hoch oben im Äther'][P.level];
     if (A.inPort(P)) return `Wir liegen im Hafen der Turmstadt, ${height}. Es riecht nach Teer und frischem Brot.`;
@@ -14,7 +17,7 @@
       near.push(`${what} ${where}`);
     }
     for (const b of G.beasts.filter((b) => A.dist(b, P) === 1)) near.push(`${b.boss ? 'der' : 'eine'} ${b.name} (!)`);
-    if (A.dist(P, G.players[1]) === 1) near.push(`das Schiff von ${G.players[1].name}`);
+    if (A.dist(P, G.players[1 - me]) === 1) near.push(`das Schiff von ${G.players[1 - me].name}`);
     return `Wir schweben ${height}. ` + (near.length ? `Neben uns: ${near.join(', ')}.` : 'Ringsum nur Wind und violettes Leuchten.');
   }
 
@@ -22,20 +25,20 @@
   function threat(G, b) {
     if (A.BEASTS[b.kind]?.calm) return `greift nicht an und taucht ${b.fuse > 1 ? `in ${b.fuse} Runden` : 'am Ende dieser Runde'} ab`;
     const when = b.fuse > 1 ? `in ${b.fuse} Runden` : 'am Ende dieser Runde';
-    if (b.boss) return `greift ${when} ${b.aim === null ? 'die öffentlichen Gebäude' : b.aim === 0 ? 'dein Viertel' : 'das Viertel von ' + G.players[b.aim].name} an`;
+    if (b.boss) return `greift ${when} ${b.aim === null ? 'die öffentlichen Gebäude' : b.aim === me ? 'dein Viertel' : 'das Viertel von ' + G.players[b.aim].name} an`;
     const i = A.prey(G, b);
-    return `greift ${when} an: ${i === null ? 'alle Schiffe liegen sicher im Hafen' : i === 0 ? 'dein Schiff ist am nächsten' : `${G.players[i].name} ist am nächsten`}`;
+    return `greift ${when} an: ${i === null ? 'alle Schiffe liegen sicher im Hafen' : i === me ? 'dein Schiff ist am nächsten' : `${G.players[i].name} ist am nächsten`}`;
   }
 
   function warning(G) {
-    const next = A.forecast(G), P = G.players[0];
-    if (next.players[0].damage > P.damage) return '⚠️ Achtung: Bleiben wir hier, rammt uns beim nächsten Wind eine Insel!';
-    const hit = next.hits.find((h) => h.city && h.city.owner !== 1);
-    if (hit) return `⚠️ Beim nächsten Wind trifft eine Insel (Wucht ${hit.city.force}) ${hit.city.owner === 0 ? 'unser Viertel' : 'die öffentlichen Gebäude'}. Fangen wir sie ab?`;
-    const hunter = G.beasts.find((b) => !b.boss && !A.BEASTS[b.kind]?.calm && b.fuse <= 1 && A.prey(next, b) === 0);
+    const next = A.forecast(G), P = G.players[me];
+    if (next.players[me].damage > P.damage) return '⚠️ Achtung: Bleiben wir hier, rammt uns beim nächsten Wind eine Insel!';
+    const hit = next.hits.find((h) => h.city && h.city.owner !== 1 - me);
+    if (hit) return `⚠️ Beim nächsten Wind trifft eine Insel (Wucht ${hit.city.force}) ${hit.city.owner === me ? 'unser Viertel' : 'die öffentlichen Gebäude'}. Fangen wir sie ab?`;
+    const hunter = G.beasts.find((b) => !b.boss && !A.BEASTS[b.kind]?.calm && b.fuse <= 1 && A.prey(next, b) === me);
     if (hunter) return `⚠️ ${hunter.name} greift am Ende der Runde unser Schiff an! Besiegen oder in den Hafen.`;
-    const wyrm = G.beasts.find((b) => b.boss && b.fuse <= 1 && b.aim !== 1);
-    if (wyrm) return `⚠️ Der Schlundwyrm greift am Ende der Runde ${wyrm.aim === 0 ? 'unser Viertel' : 'die öffentlichen Gebäude'} an!`;
+    const wyrm = G.beasts.find((b) => b.boss && b.fuse <= 1 && b.aim !== 1 - me);
+    if (wyrm) return `⚠️ Der Schlundwyrm greift am Ende der Runde ${wyrm.aim === me ? 'unser Viertel' : 'die öffentlichen Gebäude'} an!`;
     if (P.damage >= 3) return '⚠️ Der Rumpf ächzt. Ab in den Hafen und reparieren, das kostet Material.';
     if (!A.cargoFree(P)) return 'Der Frachtraum ist voll. Entladen können wir nur im Hafen.';
     if (P.towed.length) return 'Wir haben ein Bruchstück im Schlepp. Erst im Hafen gehört es uns.';
@@ -44,8 +47,8 @@
 
   /* Vorschlag für den nächsten Zug samt Begründung */
   function advice(G) {
-    const a = AI.choose(G), P = G.players[0];
-    if (a.type === 'voucher') return { action: a, text: `Löse deinen Gutschein ein: „${A.voucherOptions(G, 0).find((x) => x.id === a.id).label}“.` };
+    const a = AI.choose(G), P = G.players[me];
+    if (a.type === 'voucher') return { action: a, text: `Löse deinen Gutschein ein: „${A.voucherOptions(G, me).find((x) => x.id === a.id).label}“.` };
     if (a.type === 'end') return { action: a, text: 'Mehr lohnt sich in diesem Zug nicht. Du kannst ihn beenden.' };
     if (a.type === 'pass') return { action: a, text: 'Viel bleibt diese Runde nicht zu tun. Du kannst passen.' };
     const w = P.workers[a.worker];
@@ -61,7 +64,7 @@
         `zum gelb markierten Ziel fliegen (Ebene ${A.LEVELS[a.level]}), dort wartet Beute`;
       what = why + '.';
     } else {
-      const o = A.cityOptions(G, 0, w.city).find((x) => x.id === a.id);
+      const o = A.cityOptions(G, me, w.city).find((x) => x.id === a.id);
       what = `in der Stadt „${o.label}“ wählen.`;
     }
     return { action: a, text: `Ich würde ${who} nehmen und ${what}` };
@@ -74,7 +77,7 @@
 
   /* Was ein Kampf bringt und kostet, in Worten */
   function preview(G, t, value) {
-    const P = G.players[0], o = A.odds(G, 0, t, value);
+    const P = G.players[me], o = A.odds(G, me, t, value);
     const chance = Math.round(o.chance * 100);
     const ruf = (n) => (n ? `, ${n > 0 ? '+' : ''}${n} Ruf` : '');
     const st = o.stakes;
@@ -95,7 +98,7 @@
 
   /* Warum man eine Insel (nicht) entern oder abfangen kann. wi = gewählter Arbeiter, sonst zählt der stärkste freie */
   function islandHelp(G, isl, wi) {
-    const P = G.players[0], free = A.workersFor(G, 0, 'ether');
+    const P = G.players[me], free = A.workersFor(G, me, 'ether');
     const value = free.includes(wi) ? P.workers[wi].ether : Math.max(0, ...free.map((i) => P.workers[i].ether));
     const guard = free.includes(wi) ? A.baseValue(P.workers[wi]) : Math.max(0, ...free.map((i) => A.baseValue(P.workers[i])));
     const near = A.dist(isl, P) === 1, out = [];
@@ -114,20 +117,20 @@
 
   /* Bis zu drei Wege, die in dieser Runde jetzt schon offenstehen */
   function options(G) {
-    const P = G.players[0], out = [];
-    const city = A.workersFor(G, 0, 'city').map((i) => P.workers[i]);
-    const ether = A.workersFor(G, 0, 'ether').map((i) => ({ w: P.workers[i], i }));
-    const list = city.length ? A.cityOptions(G, 0, Math.max(...city.map((w) => w.city))).filter((o) => o.ok) : [];
-    if (ether.length && A.canRide(G, 0)) out.push(`🐉 Letzte Fahrt: +${A.RIDE_FAME} Ruf oder Fracht weg und ${A.RIDE_DMG} Schaden`);
-    const saver = ether.map(({ i }) => A.interceptable(G, 0, i)[0]).find(Boolean);
-    if (saver) out.push(`🛡️ Insel abfangen (Wucht ${saver.force}): schützt ${saver.owner === 0 ? 'dein Viertel' : saver.owner === 1 ? 'das gegnerische Viertel' : 'die Stadtgebäude'}, +${A.RESCUE_FAME} Ruf, 1 Fähnchen`);
+    const P = G.players[me], out = [];
+    const city = A.workersFor(G, me, 'city').map((i) => P.workers[i]);
+    const ether = A.workersFor(G, me, 'ether').map((i) => ({ w: P.workers[i], i }));
+    const list = city.length ? A.cityOptions(G, me, Math.max(...city.map((w) => w.city))).filter((o) => o.ok) : [];
+    if (ether.length && A.canRide(G, me)) out.push(`🐉 Letzte Fahrt: +${A.RIDE_FAME} Ruf oder Fracht weg und ${A.RIDE_DMG} Schaden`);
+    const saver = ether.map(({ i }) => A.interceptable(G, me, i)[0]).find(Boolean);
+    if (saver) out.push(`🛡️ Insel abfangen (Wucht ${saver.force}): schützt ${saver.owner === me ? 'dein Viertel' : saver.owner === 1 - me ? 'das gegnerische Viertel' : 'die Stadtgebäude'}, +${A.RESCUE_FAME} Ruf, 1 Fähnchen`);
     const fix = list.find((o) => o.id.startsWith('repair:'));
     if (fix) out.push(`🛠️ ${fix.label}: ${fix.detail}`);
     const pub = list.find((o) => o.id.startsWith('public:'));
     if (pub) {
       const b = A.PUBLIC[pub.id.split(':')[1]];
-      out.push(`🏛️ ${b.name} errichten: +${b.fame * Math.min(1 + G.flags[0], 3)} Ruf für dich` +
-        (G.flags[1] ? `, aber auch ${G.players[1].name} kassiert` : ''));
+      out.push(`🏛️ ${b.name} errichten: +${b.fame * Math.min(1 + G.flags[me], 3)} Ruf für dich` +
+        (G.flags[1 - me] ? `, aber auch ${G.players[1 - me].name} kassiert` : ''));
     }
     const order = list.filter((o) => o.id.startsWith('order:')).map((o) => G.orders[+o.id.split(':')[1]]).sort((a, b) => b.fame - a.fame)[0];
     if (order) out.push(`📦 „${order.name}“ liefern: +${order.fame} Ruf, ${order.gold} Gold, 1 Fähnchen. Sicher.`);
@@ -137,14 +140,14 @@
       out.push('⚓ Heimfliegen: Fracht entladen, Schlepp andocken, Schäden reparieren (1 Material je Schaden)');
     if (ether.length) {
       const strong = Math.max(...ether.map(({ w }) => A.fightValue(w)));
-      const fights = A.targets(G, 0).map((t) => ({ t, p: preview(G, t, strong) })).sort((a, b) => b.p.chance - a.p.chance);
+      const fights = A.targets(G, me).map((t) => ({ t, p: preview(G, t, strong) })).sort((a, b) => b.p.chance - a.p.chance);
       if (fights.length) {
         const { t, p } = fights[0];
         const name = t.type === 'ship' ? G.players[t.index].name : G.beasts.find((b) => b.q === t.q && b.r === t.r).name;
         out.push(`⚔️ ${name} angreifen: ${p.chance} % auf ${p.win}, sonst ${p.lose}`);
       }
-      if (A.cargoFree(P) && A.harvestable(G, 0).length) out.push('🌿 Die Insel nebenan ernten: Holz oder Stein, dazu ein Ereignis mit Wahl');
-      if (ether.some(({ i }) => A.boardable(G, 0, i).length)) out.push('🪝 Das kahle Stück entern: Im Hafen wird daraus ein Bauplatz');
+      if (A.cargoFree(P) && A.harvestable(G, me).length) out.push('🌿 Die Insel nebenan ernten: Holz oder Stein, dazu ein Ereignis mit Wahl');
+      if (ether.some(({ i }) => A.boardable(G, me, i).length)) out.push('🪝 Das kahle Stück entern: Im Hafen wird daraus ein Bauplatz');
     }
     const build = list.find((o) => o.id.startsWith('build:'));
     if (build) out.push(`🔨 ${build.label}: ${A.BUILDINGS[build.id.split(':')[1]].text}`);
@@ -154,9 +157,9 @@
 
   /* Lagebericht zum Rundenbeginn: worum es geht, wie viel Zeit bleibt, was offensteht, was droht */
   function report(G) {
-    const P = G.players[0], R = G.players[1];
+    const P = G.players[me], R = G.players[1 - me];
     const missing = Object.entries(A.PUBLIC).filter(([id]) => !G.built[id]).map(([, b]) => b.name);
-    const mine = A.score(G, 0).total, theirs = A.score(G, 1).total;
+    const mine = A.score(G, me).total, theirs = A.score(G, 1 - me).total;
     const goal = [
       missing.length ? `Der Stadt fehlen noch: ${missing.join(', ')}.` : 'Das Denkmal steht, die Stadt ist wieder ganz.',
       G.finale ? `Die Partie endet nach Runde ${A.lastRound(G)}.` : `Steht das Denkmal, folgen noch genau 3 Runden. Spätestens nach Runde ${A.MAX_ROUND} ist Schluss.`,
@@ -171,7 +174,7 @@
     const w = warning(G);
     if (w) watch.push(w);
     if (G.round === 6) watch.push('Nächste Runde steigt der Schlundwyrm auf. Halte Abstand oder rüste dich.');
-    if (G.flags[1] && missing.length) watch.push(`${R.name} hat ${G.flags[1]} Fähnchen am Stadtlager und kassiert beim nächsten öffentlichen Bau mit.`);
+    if (G.flags[1 - me] && missing.length) watch.push(`${R.name} hat ${G.flags[1 - me]} Fähnchen am Stadtlager und kassiert beim nächsten öffentlichen Bau mit.`);
     if (R.cannons > P.cannons) watch.push(`${R.name} hat mehr Kanonen als du.`);
     if (!watch.length) watch.push('Nichts Dringendes. Gute Zeit, um vorzubauen.');
     return { goal, time, options: options(G), watch: watch.slice(0, 3) };
@@ -190,7 +193,7 @@
 
   const INTRO = 'Ich bin Pixel, dein Lotsenfunke! Unser Ziel: am Ende die meisten Punkte haben und den Rat führen. Dafür zählen Ruf, Wohnhäuser und Einfluss. Fang so an: Flieg zu einer grünen oder blaugrauen Insel auf gleicher Höhe und ernte sie.';
 
-  const api = { threat, place, warning, advice, news, islandHelp, preview, report, moments, INTRO };
+  const api = { seat, threat, place, warning, advice, news, islandHelp, preview, report, moments, INTRO };
   root.AetherCompanion = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

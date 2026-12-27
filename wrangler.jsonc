@@ -1,0 +1,11 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "aethercore",
+  "main": "server/worker.mjs",
+  "compatibility_date": "2026-12-01",
+  // Spiel und Spielraum kommen vom selben Ort; was ausgeliefert wird, regelt .assetsignore
+  "assets": { "directory": ".", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
+  "durable_objects": { "bindings": [{ "name": "ROOM", "class_name": "Room" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
+  "observability": { "enabled": true }
+}

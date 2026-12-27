@@ -241,7 +241,7 @@
       for (let k = 1; k < balloon.length; k++)
         prism(c, y + balloon[k - 1][0] - 0.2, y + balloon[k][0] - 0.2, balloon[k - 1][1], balloon[k][1], color, { n: 10, turn: 0 });
       }
-      if (!ghost) text(i === 0 ? '▼ DU' : A.heroOf(s).name, { ...c, y: y + 1.6 }, color, 0.38, 12);
+      if (!ghost) text(i === (scene.me || 0) ? '▼ DU' : A.heroOf(s).name, { ...c, y: y + 1.6 }, color, 0.38, 12);
     }
 
     function city(G, c, p) {
@@ -318,7 +318,7 @@
       const flying = [...G.islands, ...G.players, ...G.beasts];
       for (const o of town() ? [] : flying) {
         // ohne Bodengitter nur für das eigene Schiff und das Objekt unter der Maus
-        if (!(scene.ground || o === G.players[0] || (hover && o.q === hover.q && o.r === hover.r))) continue;
+        if (!(scene.ground || o === G.players[scene.me || 0] || (hover && o.q === hover.q && o.r === hover.r))) continue;
         const c = world(o);
         poly(flat(c, 0, 0.6), LEVEL_COLOR[o.level] + '40', LEVEL_COLOR[o.level], 1.5);
         dashed(project(c), project({ ...c, y: high(o) - 0.5 }), LEVEL_COLOR[o.level] + 'aa', 1.5);
@@ -397,7 +397,7 @@
         text('✨ hier', world(aim, HEIGHT[aim.level] + 0.9), '#ffe95c', 0.4, 13);
       }
       if (over && mode === 'fly') {                         // Geisterschiff mit Kurs
-        const P = G.players[0], to = world(over);
+        const P = G.players[scene.me || 0], to = world(over);
         dashed(project(world(P, HEIGHT[P.level])), project({ ...to, y: HEIGHT[over.level] }), '#ffffffcc', 2);
         poly(flat(to, HEIGHT[over.level] - 0.3, 0.95), '#9ff0ff22', '#ffffffaa', 1.5);
         ctx.globalAlpha = 0.5;

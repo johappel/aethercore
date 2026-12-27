@@ -87,3 +87,7 @@ dialog.pick > button.quiet { margin-top: 10px; }
 .cheer h2 { font-size: 34px; color: var(--gold); animation: rise .5s cubic-bezier(.2, .8, .3, 1) both; }
 .cheer .stage { display: flex; justify-content: center; }
 @media (prefers-reduced-motion: reduce) { .cheer h2 { animation: none; } }
+
+/* Laufende Partien auf dem Startbildschirm */
+#dlg .gamerow { display: flex; gap: 8px; align-items: stretch; }
+#dlg .gamerow .opt { flex: 1; }

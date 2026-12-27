@@ -242,9 +242,10 @@
     const G = { seed: opts.seed ?? (Math.random() * 1e9) | 0, round: 1, start: 0, current: 0, nextId: 1,
       islands: [], beasts: [], log: [], history: [], finale: null, pending: null, done: {}, over: false, lastRound: false, orders: [],
       warehouse: { wood: 2, stone: 2 }, flags: [0, 0], built: {}, broken: {}, requests: {}, tales: [], players: [] };
+    if (opts.humans) G.humans = [...opts.humans];       // Plätze, an denen Menschen sitzen
     G.game = G.seed;                  // feste Kennung der Partie; seed selbst ändert sich mit jedem Zufall
     G.players = heroes.map((h, i) => ({
-      hero: h, look: opts.looks?.[i] || USUAL[h], name: heroOf({ hero: h, look: opts.looks?.[i] }).name + (i === 0 ? ' (Du)' : ''), q: i === 0 ? -2 : 2, r: 0, level: 1,
+      hero: h, look: opts.looks?.[i] || USUAL[h], name: heroOf({ hero: h, look: opts.looks?.[i] }).name + (i === 0 && !opts.online ? ' (Du)' : ''), q: i === 0 ? -2 : 2, r: 0, level: 1,
       damage: 0, cargo: { wood: 0, stone: 0 }, stock: { wood: 1, stone: 1 }, gold: 2, lore: 0, fame: 0,
       broken: { haus: 0, werk: 0, labor: 0 }, used: { shield: 0, gun: 0 }, cannons: 0, holds: 0, harpoons: h === 'rox' ? 2 : 1, towed: [], plots: 1, houses: 0, works: 0, labs: 0,
       sailors: [{ name: 'Piet', v: 2 }, { name: 'Ysa', v: 3 }], clerks: [2], staff: [], finds: [], errands: [], tracks: { militaer: 0, wirtschaft: 0, forschung: 0 },
@@ -267,6 +268,9 @@
     G.players.forEach(refreshWorkers);
     return G;
   }
+
+  /* Wer selbst spielt, beendet den Zug und wählt, was über Bord geht (G.manual: ältere Spielstände) */
+  const isHuman = (G, pi) => (G.humans ? G.humans.includes(pi) : G.manual === pi);
 
   /* Den Startpunkt wählen: ein freies Hafenfeld, nur vor dem ersten Einsatz */
   const startSpots = (G, pi) => (G.round > 1 || G.players[pi].workers.some((w) => w.used) ? []
@@ -544,7 +548,7 @@
         if (P.cargo.wood >= P.cargo.stone) P.cargo.wood--; else P.cargo.stone--;
       }
     }
-    if (pi === G.manual) spill(P, before);
+    if (isHuman(G, pi)) spill(P, before);
     if (P.damage >= HULL - 1) {          // Absturz: Notschlepp in den Hafen
       if (P.hero !== 'rox') P.towed = [];
       P.cargo = { wood: 0, stone: 0 };
@@ -619,7 +623,7 @@
       const e = ERRANDS[id];
       for (const [k, v] of Object.entries(e.reward)) P[k] += v;
       const summary = Object.entries(e.reward).map(([k, v]) => `+${v} ${NEED[k] || 'Ruf'}`).join(', ');
-      G.tales.push({ player: pi, errand: id, icon: e.icon, title: e.title, text: e.text, summary });
+      G.tales.push({ n: (G.taleNo = (G.taleNo || 0) + 1), player: pi, errand: id, icon: e.icon, title: e.title, text: e.text, summary });
       log(G, `${e.icon} ${P.name} – ${e.title}: ${summary}`);
     }
   }
@@ -1256,7 +1260,7 @@
 
   /* Nach einem Einsatz bleibt man am Zug, solange die andere Seite noch geht */
   function afterAction(G) {
-    if (G.pending || G.over || G.current === G.manual) return;   // wer manuell spielt, beendet den Zug selbst
+    if (G.pending || G.over || isHuman(G, G.current)) return;   // wer manuell spielt, beendet den Zug selbst
     if (workersFor(G, G.current, 'ether').length || workersFor(G, G.current, 'city').length) return;
     nextTurn(G);
   }
@@ -1385,7 +1389,7 @@
       G.flags[pi]++;
       P.fame += RESCUE_FAME;
       const summary = `+${RESCUE_FAME} Ruf, +1 Fähnchen`;
-      G.tales.push({ player: pi, icon: '🛡️', ...RESCUES[t.owner === null ? 'city' : t.owner === pi ? 'own' : 'rival'], summary, sound: 'crash' });
+      G.tales.push({ n: (G.taleNo = (G.taleNo || 0) + 1), player: pi, icon: '🛡️', ...RESCUES[t.owner === null ? 'city' : t.owner === pi ? 'own' : 'rival'], summary, sound: 'crash' });
       log(G, `🛡️ ${P.name}: Insel (Wucht ${t.force}) vor der Stadt abgefangen, ${summary}.`);
     } else if (a.type === 'fight') {
       const t = targets(G, pi).find((x) => x.q === a.q && x.r === a.r);
@@ -1422,7 +1426,7 @@
     return s;
   }
 
-  const api = { monumentNeeds, baseValue, riskNeed, hull, stakes, outsider, RANK_GAP, MAX_HOLDS, SKILLS, skillText, boost, TIERS, sailorTotal, STAFF, ERRANDS, FINDS, REQUESTS, SPIKE, fightValue, hasRoom, sailorRoom, hireFee, trackGold, buildCost, prey, canRide, dieBonus, RIDE_FAME, RIDE_NEED, RIDE_DMG, R, HULL, MAX_ROUND, MAX_LEVEL, LEVEL_TEXT, BEASTS, VOUCHERS, voucherOptions, refreshOptions, reward, rewardText, guns, gainLevel, inFinale, lastRound, startSpots, place, spillRange, jettison, log, note, copy, DIRS, DIR_NAMES, LEVELS, HEROES, heroOf, faceOf, EVENTS, BUILDINGS, PUBLIC, TRACKS, ALL,
+  const api = { isHuman, monumentNeeds, baseValue, riskNeed, hull, stakes, outsider, RANK_GAP, MAX_HOLDS, SKILLS, skillText, boost, TIERS, sailorTotal, STAFF, ERRANDS, FINDS, REQUESTS, SPIKE, fightValue, hasRoom, sailorRoom, hireFee, trackGold, buildCost, prey, canRide, dieBonus, RIDE_FAME, RIDE_NEED, RIDE_DMG, R, HULL, MAX_ROUND, MAX_LEVEL, LEVEL_TEXT, BEASTS, VOUCHERS, voucherOptions, refreshOptions, reward, rewardText, guns, gainLevel, inFinale, lastRound, startSpots, place, spillRange, jettison, log, note, copy, DIRS, DIR_NAMES, LEVELS, HEROES, heroOf, faceOf, EVENTS, BUILDINGS, PUBLIC, TRACKS, ALL,
     dist, isCity, inPort, inBoard, newGame, act, odds, resolve, forecast, range, reachable, harvestable, boardable, boardValue, targets,
     workersFor, cityOptions, cargoUsed, cargoFree, score, trackSwing, swingText, CONTEST, intact, works, threats, interceptable, RESCUE_FAME, repairable, shieldLeft, gunLeft, secondWind, again, SIDES };
   root.Aether = api;
