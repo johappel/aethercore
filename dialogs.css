@@ -14,6 +14,12 @@ dialog > .x { position: absolute; top: var(--s3); right: var(--s3); }
 .foot > span { flex: 1; }
 .foot .quiet:first-child { margin-left: calc(-1 * var(--s3)); }
 
+/* Spielraum: nummerierte Schritte und der Code zum Vorlesen */
+.steps { margin: var(--s2) 0 var(--s3); padding-left: var(--s5); }
+.steps li::marker { color: var(--gold); font-weight: 700; }
+.code { color: var(--gold); font-size: var(--fs-l); letter-spacing: .1em; }
+.lobby .table { margin: var(--s2) 0; }
+
 /* Trennzeile zwischen zwei Wegen */
 .or { display: flex; align-items: center; gap: var(--s3); margin: var(--s4) 0 var(--s2); color: var(--dim); font-size: var(--fs-s); }
 .or::before, .or::after { content: ''; flex: 1; height: 1px; background: var(--line); }

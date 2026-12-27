@@ -89,6 +89,10 @@ Immer dieselbe Reihenfolge: **Titel → Text → Inhalt → Fuß**.
 - Ziele werden erst gewählt, dann bestätigt: nochmal antippen oder die goldene Hauptaktion.
 - Jede Aktion und jeder Dialog holt die Bedienung zurück. Neue HUD-Teile sind in der freien Karte ausgeblendet.
 
+## 6b. Mitspieler einladen
+- Der Raum sagt immer: was zu tun ist (drei Schritte), wer schon da ist und dass man nicht warten muss.
+- Hauptaktion ist Teilen, wo das Gerät es kann, sonst Kopieren. Ein Knopf zeigt nie eine Adresse, nur kurz den Erfolg oder was von Hand zu tun ist.
+
 ## 7. Zeichen
 - **Gemalt** (`icons.js`): Dinge der Spielwelt, also Rohstoffe, Gebäude, Arbeiter, Bestien, Funde.
 - **Linie** (`.glyph`, 24er-Raster, Strich 1,7, `currentColor`): Bedienung, also Menü, Ansicht, Schließen, Teilen, Kopieren, Speichern, Ton, Rückgängig, Schloss.

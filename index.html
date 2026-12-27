@@ -2,6 +2,10 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
+<script>
+/* Immer verschlüsselt: Nur dann erlaubt der Browser Teilen und Kopieren. Am eigenen Rechner bleibt es bei http. */
+if (location.protocol === 'http:' && !/^((.+\.)?localhost|[\d.]+|\[.*\])$/.test(location.hostname)) location.replace('https:' + location.href.slice(5));
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Aethercore – Spielidee von Frithjof Happel</title>
 <link rel="stylesheet" href="tokens.css">

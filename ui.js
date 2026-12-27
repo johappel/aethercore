@@ -1300,10 +1300,12 @@
   }
   /* Die laufende Partie verlassen, gespeichert ist sie schon */
   function leave() {
-    online?.link.close();
+    const link = online?.link;
     online = null; G = null; chain = Promise.resolve();
     busy = acting = false; staged = null; calmWind = false;
-    $('news').replaceChildren(); Snd.stop(); skip();
+    $('news').replaceChildren();
+    /* Aufräumen darf den Weg zurück nie versperren */
+    for (const f of [() => link?.close(), Snd.stop, () => skip()]) try { f(); } catch (e) { console.error(e); }
   }
 
   /* Die Champion-Auswahl; taken sind schon vergeben */
@@ -1332,8 +1334,9 @@
   /* Startbildschirm: neue Partie, laufende Partien, Einladung per Code */
   function start() {
     leave();
+    localStorage.removeItem('aether.last');                // Neuladen führt nicht zurück in den verlassenen Raum
     const solo = store(SAVE, null), list = Object.entries(rooms()).sort((a, b) => b[1].at - a[1].at);
-    const games = (solo?.v === 2 && !solo.G.over ? `<button class="opt" data-solo="1"><b>▶ Weiter gegen die KI</b><small>Runde ${solo.G.round}</small></button>` : '') +
+    const games = (solo?.v === 2 && solo.G && !solo.G.over ? `<button class="opt" data-solo="1"><b>▶ Weiter gegen die KI</b><small>Runde ${solo.G.round}</small></button>` : '') +
       list.map(([code]) => `<div class="gamerow"><button class="opt" data-room="${code}"><b>▶ Online-Partie ${code}</b><small data-status="${code}">…</small></button><button class="x" data-forget="${code}" aria-label="Aus der Liste nehmen" title="Aus der Liste nehmen">✕</button></div>`).join('');
     picker('<h2>Aethercore</h2><p>Die Welt ist zerbrochen. Wer führt künftig den Rat der Turmstadt? Wähle deinen Champion.</p>', seats, {
       extra: `${games && `<div class="or">oder weiterspielen</div>${games}`}<div class="or">oder einer Einladung folgen</div>
@@ -1364,7 +1367,7 @@
     const choose = others.map((h) => `<option value="${h}">${heroName({ hero: h })}</option>`).join('');
     modal(`<h2>Zweiter Platz</h2><p>Du spielst <b>${heroName(mine)}</b>. Gegen wen?</p>
       <div class="inline"><label class="field">Champion der KI<select id="foe"><option value="">zufällig</option>${choose}</select></label><button data-x="ai">🤖 Gegen die KI spielen</button></div>
-      <div class="or">oder gegen einen Menschen</div><button data-x="invite" class="opt"><b>🔗 Mitspieler einladen</b><small>Du bekommst einen Link zum Weiterschicken.</small></button>
+      <div class="or">oder gegen einen Menschen</div><button data-x="invite" class="opt"><b>🔗 Mitspieler einladen</b><small>Du bekommst einen Link. Wer ihn öffnet, spielt gegen dich, auf dem eigenen Gerät.</small></button>
       ${note ? `<p class="note warn">${note}</p>` : ''}${foot({ back: '<button data-x="back" class="quiet">Zurück</button>' })}`, (b) => {
       if (b.dataset.x === 'back') return start();
       if (b.dataset.x === 'ai') return launch(mine, dlg.querySelector('#foe').value);
@@ -1409,7 +1412,7 @@
 
   /* Ein Einladungslink oder Code: eigenen Platz wieder einnehmen oder einen freien wählen */
   function openLink(code, note = '') {
-    if (rooms()[code]) return enterRoom(code);
+    if (rooms()[code]) return enterRoom(code, true);
     leave();
     const lost = (text) => modal(`<h2>Einladung ${code}</h2><p class="note warn">${text}</p>${foot({ main: '<button class="primary">Zum Startbildschirm</button>' })}`, start, 'ask');
     Net.info(code).then((r) => {
@@ -1424,7 +1427,8 @@
     }).catch((e) => lost(e.message));
   }
 
-  function enterRoom(code) {
+  /* own: über den eigenen Einladungslink gekommen */
+  function enterRoom(code, own = false) {
     const mine = rooms()[code];
     if (!mine) return start();
     leave(); reset(); sit(mine.seat);
@@ -1435,7 +1439,7 @@
     }
     remember(code, { ...mine, at: Date.now() });
     localStorage.setItem('aether.last', code);
-    const room = { code, n: 0, turn: [], room: null, saved: s, unsent: null };
+    const room = { code, n: 0, turn: [], room: null, saved: s, unsent: null, own };
     online = room;
     modal(`<h2>Spielraum</h2><p>Verbinde …</p>${foot({ back: '<button class="quiet">Zum Startbildschirm</button>' })}`, start, 'lobby');
     room.link = Net.connect(code, mine.token,
@@ -1498,22 +1502,43 @@
   function waiting() {
     const code = online.code, url = linkOf(code), mine = online.room.seats[me];
     const others = Object.keys(A.HEROES).filter((h) => h !== mine.hero);
-    modal(`<h2>Spielraum ${code}</h2><p>Du spielst <b>${heroName(mine)}</b>. Das Spiel beginnt, sobald der zweite Platz besetzt ist.</p>
+    const copy = '<button data-x="copy"XX>📋 Link kopieren</button>';
+    modal(`<h2>Mitspieler einladen</h2>
+      ${online.own ? '<p class="note">Das ist deine eigene Einladung, du sitzt schon am Tisch. Zum Ausprobieren öffne den Link in einem privaten Fenster oder auf einem anderen Gerät.</p>' : ''}
+      <ol class="steps"><li>Schick den Link an deinen Mitspieler.</li><li>Er öffnet ihn und wählt seinen Champion.</li><li>Dann geht es hier von selbst los.</li></ol>
       <label class="field">Einladungslink<input readonly value="${url}"></label>
-      ${mine.host ? `<div class="or">oder gegen die KI</div><div class="inline"><label class="field">Champion<select id="foe">${others.map((h) => `<option value="${h}">${heroName({ hero: h })}</option>`).join('')}</select></label><button data-x="ai">🤖 KI übernimmt</button></div>` : ''}
-      ${foot({ back: '<button data-x="menu" class="quiet">Zum Startbildschirm</button>', main: '<button data-x="share" class="primary">🔗 Link teilen</button>' })}`, (b) => {
+      <p class="dim">Oder den Code <b class="code">${code}</b> auf dem Startbildschirm eingeben.</p>
+      <table class="table"><tbody><tr class="ok"><th scope="row">Du · ${heroName(mine)}</th><td>✓ bereit</td></tr><tr><th scope="row">Mitspieler</th><td>⏳ noch nicht da</td></tr></tbody></table>
+      <p class="dim">Du musst nicht warten: Die Partie bleibt gespeichert und steht auf dem Startbildschirm unter „oder weiterspielen“.</p>
+      ${mine.host ? `<details><summary>Doch gegen die KI spielen</summary><div class="inline"><label class="field">Champion der KI<select id="foe">${others.map((h) => `<option value="${h}">${heroName({ hero: h })}</option>`).join('')}</select></label><button data-x="ai">🤖 KI übernimmt</button></div></details>` : ''}
+      ${foot({ back: '<button data-x="menu" class="quiet">Zum Startbildschirm</button>',
+        more: navigator.share ? copy.replace('XX', '') : '',
+        main: navigator.share ? '<button data-x="share" class="primary">🔗 Link teilen</button>' : copy.replace('XX', ' class="primary"') })}`, (b) => {
       const x = b.dataset.x;
       if (x === 'menu') return start();
       if (x === 'share') return share('Spielst du Aethercore mit mir?', url, b);
+      if (x === 'copy') return copyText(url, b, dlg.querySelector('input'));
       if (x === 'ai') online.link.send({ t: 'ai', seat: 1 - me, on: true, hero: dlg.querySelector('#foe').value, look: chance(['f', 'm']), picks: [] });
     }, 'lobby');
+    dlg.querySelector('details')?.addEventListener('toggle', fit);
   }
 
   /* Teilen-Menü des Geräts, sonst in die Zwischenablage */
   async function share(text, url, button) {
-    if (navigator.share) return navigator.share({ text, url }).catch(() => {});
-    try { await navigator.clipboard.writeText(`${text} ${url}`); button.textContent = '✅ Link kopiert'; }
-    catch { button.textContent = url; }
+    if (!navigator.share) return copyText(`${text} ${url}`, button);
+    try { await navigator.share({ text, url }); }
+    catch (e) { if (e.name !== 'AbortError') copyText(`${text} ${url}`, button); }   // abgebrochen heißt: nicht gewollt
+  }
+
+  /* Der Knopf meldet kurz den Erfolg. Klappt es nicht, steht der Link markiert im Feld. */
+  async function copyText(text, button, field) {
+    const label = button.innerHTML;
+    let ok = true;
+    try { await navigator.clipboard.writeText(text); }
+    catch { ok = false; }
+    if (!ok && field) { field.select(); ok = document.execCommand('copy'); }
+    button.textContent = ok ? '✅ Link kopiert' : field ? '⚠️ Bitte selbst kopieren' : '⚠️ Kopieren nicht erlaubt';
+    setTimeout(() => { button.innerHTML = label; }, 2500);
   }
 
   function seatsChanged() {
