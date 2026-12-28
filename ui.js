@@ -364,7 +364,7 @@
       const where = A.DIR_NAMES[A.DIRS.findIndex((x) => x[0] === d[0] && x[1] === d[1])];
       const isl = G.islands.find((i) => i.q === t.q && i.r === t.r);
       const what = mode === 'harvest' ? `${isl.type === 'wood' ? 'Waldinsel' : 'Felsinsel'} abernten`
-        : mode === 'board' ? 'Bruchstück entern'
+        : mode === 'board' ? `Bruchstück ⬡${isl.resist} entern`
         : mode === 'intercept' ? `Insel abfangen (Wucht ${t.force}, ${t.owner === null ? 'zielt auf die Stadtgebäude' : t.owner === me ? 'zielt auf dein Viertel' : 'zielt auf das Viertel von ' + G.players[t.owner].name})`
         : `${t.type === 'ship' ? G.players[t.index].name : G.beasts.find((b) => b.q === t.q && b.r === t.r).name} angreifen`;
       let odds = '';
@@ -1253,7 +1253,8 @@
     $('aim').hidden = !aim;
     if (!aim) return;
     const tip = $('tip');
-    $('confirm').textContent = DO[aim.type];
+    const prize = aim.type === 'board' && G.islands.find((i) => i.q === aim.q && i.r === aim.r);
+    $('confirm').textContent = prize ? `⬡${prize.resist} entern` : DO[aim.type];
     $('aim').firstElementChild.textContent = tip.style.display === 'block' ? tip.textContent : '';
     tip.style.display = 'none';
     /* Ebenen, auf denen das Schiff an diesem Feld landen kann */
@@ -1280,7 +1281,14 @@
     el.style.left = Math.max(8, Math.min(at.x - el.offsetWidth / 2, cv.clientWidth - el.offsetWidth - 8)) + 'px';
     el.style.top = Math.max(8, Math.min(y, floor - el.offsetHeight)) + 'px';
   }
-  view.onFrame = placeAim;
+  /* Minikompass fürs Handy: Die Schrift auf der Karte liegt dort meist außerhalb. Die Buchstaben bleiben aufrecht. */
+  function compass() {
+    const turn = view.cam.yaw * 180 / Math.PI;
+    $('rose').setAttribute('transform', `rotate(${turn})`);
+    for (const t of $('rose').querySelectorAll('text')) t.setAttribute('transform', `rotate(${-turn} ${t.getAttribute('x') || 0} ${t.getAttribute('y') || 0})`);
+    if (G) $('gust').setAttribute('transform', `rotate(${90 - 60 * G.wind.dir})`);   // liegt in der Rose, dreht also mit
+  }
+  view.onFrame = () => { placeAim(); compass(); };
   /* Kleiner Bildschirm: Die Felder sind schmaler als ein Finger. Nach dem ersten Tipp fährt die Kamera ans Ziel,
      damit sich ein Fehlgriff leicht korrigieren lässt; nach der Aktion geht es zurück. */
   const small = () => matchMedia('(max-width: 900px), (max-height: 600px)').matches;

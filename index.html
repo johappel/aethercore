@@ -36,6 +36,10 @@ if (location.protocol === 'http:' && !/^((.+\.)?localhost|[\d.]+|\[.*\])$/.test(
       </h1>
       <div id="round" class="pill sign"></div>
       <div id="wind" class="pill sign"></div>
+      <svg id="compass" viewBox="-22 -22 44 44" role="img" aria-label="Kompass: Himmelsrichtungen und Pfeil zum nächsten Wind">
+        <circle r="21"/>
+        <g id="rose"><path id="gust" d="M0-10L5-2H1.8V9h-3.6V-2H-5z"/><text class="n" y="-15">N</text><text x="15">O</text><text y="15">S</text><text x="-15">W</text></g>
+      </svg>
       <button id="score" class="pill" title="Punktestand: erst du, dann die Gegner. Anklicken für die Rechnung"></button>
       <button id="viewbtn" class="pill" aria-expanded="false" aria-controls="camera" title="Ansicht und Ebene wählen">👁️ <span class="lbl">Ansicht</span></button>
       <button id="errands" class="pill" aria-expanded="false" aria-controls="book" title="Menschen der Stadt und ihre Anliegen">📜 <span class="lbl">Aufträge</span></button>
