@@ -428,6 +428,15 @@
   });
   $('townbtn').onclick = openTown;
 
+  /* Ausführliche Windbeschreibung, am Handy steht oben nur die Kurzform */
+  function openWind() {
+    if (!G) return;
+    const [low, mid, high] = G.wind.moves;
+    modal(`<h2>Nächster Wind</h2><p><b>${G.wind.name}</b> nach <b>${A.DIR_NAMES[G.wind.dir]}</b></p><p>So viele Felder treiben die Inseln:<br>Oben ${high} · Mitte ${mid} · Unten ${low}</p>`, shut, 'report', shut);
+  }
+  $('wind').onclick = openWind;
+  $('wind').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openWind(); } });
+
   /* Feste Tabelle aller Stadtaktionen, gerechnet mit dem besten freien Stadtarbeiter */
   function showCosts(want = tab) {
     const P = G.players[me];
@@ -733,9 +742,12 @@
     seedQuests();
     save();
     arm(null);
-    $('round').innerHTML = `Runde <b>${G.round}</b>/${A.lastRound(G)}<span class="goal"> · ${A.inFinale(G) ? '🔔 Finale' : G.finale ? `Finale ab Runde ${G.finale}` : 'Ende: 3 Runden nach dem Denkmal'}</span>`;
+    $('round').innerHTML = `<span class="long">Runde </span><b>${G.round}</b>/${A.lastRound(G)}<span class="goal"> · ${A.inFinale(G) ? '🔔 Finale' : G.finale ? `Finale ab Runde ${G.finale}` : 'Ende: 3 Runden nach dem Denkmal'}</span>`;
     $('score').innerHTML = `🏆 <span class="lbl">Punkte</span> <b>${A.score(G, me).total}</b><span class="others">${foes().map((i) => ` : ${A.score(G, i).total}`).join('')}</span>`;
-    $('wind').innerHTML = `💨 <span class="long">Nächster Wind: </span><b>${G.wind.name}</b> nach <b>${A.DIR_NAMES[G.wind.dir]}</b> <span class="dim">(Oben ${G.wind.moves[2]} · Mitte ${G.wind.moves[1]} · Unten ${G.wind.moves[0]})</span>`;
+    const [low, mid, high] = G.wind.moves;
+    const drift = [['O', high], ['M', mid], ['U', low]].filter(([, n]) => n).map(([l, n]) => l + n).join(' ');   // Handy: Ebenen ohne Drift fehlen
+    $('wind').innerHTML = `💨 <span class="full">Nächster Wind: <b>${G.wind.name}</b> nach <b>${A.DIR_NAMES[G.wind.dir]}</b> <span class="dim">(Oben ${high} · Mitte ${mid} · Unten ${low})</span></span><span class="brief"><b>${['O', 'NO', 'NW', 'W', 'SW', 'SO'][G.wind.dir]}</b> ${drift}</span>`;
+    $('wind').setAttribute('aria-label', `Nächster Wind: ${G.wind.name} nach ${A.DIR_NAMES[G.wind.dir]}. Anklicken für die Beschreibung`);
     $('me').innerHTML = Card.small(G, me, !acting, shown);
     $('rival').innerHTML = foes().map((i) => Card.small(G, i, acting && i === (G.current !== me ? G.current : mover))).join('');
     $('hud').classList.toggle('trio', G.players.length > 2);
