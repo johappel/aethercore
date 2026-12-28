@@ -587,6 +587,14 @@
   /* Ein Zug: ein Einsatz im Äther und einer in der Stadt. Was schon getan ist, fällt für den Rest des Zuges weg. */
   const workersFor = (G, pi, zone) => (pi === G.current && G.done[zone] ? [] : freeWorkers(G, pi, zone));
 
+  /* Wer beim Zugende verfällt: auf der ausgelassenen Seite der schwächste freie Arbeiter, der Anführer zuletzt; sonst -1 */
+  function idle(G, pi) {
+    const zone = ['ether', 'city'].find((z) => !G.done[z]);
+    if (!zone) return -1;
+    const rank = (w) => (w.kind === 'hero' ? 100 : 0) + w[zone], ws = G.players[pi].workers;
+    return freeWorkers(G, pi, zone).sort((a, b) => rank(ws[a]) - rank(ws[b]))[0] ?? -1;
+  }
+
   const cargoUsed = (P) => P.cargo.wood + P.cargo.stone;
   const cargoFree = (P) => Math.max(0, hull(P) - P.damage - cargoUsed(P));
 
@@ -1422,6 +1430,8 @@
     if (a.type === 'pass') { P.passed = true; log(G, `${P.name} passt.`); nextTurn(G); return true; }
     if (a.type === 'end') {                               // Zug beenden, ohne die Runde zu passen
       if (!G.done.ether && !G.done.city) return false;
+      const lost = P.workers[idle(G, pi)];
+      if (lost) { use(lost, 'verfallen'); log(G, `⌛ ${P.name}: ${lost.name || (lost.kind === 'hero' ? 'Der Anführer' : 'Ein Angestellter')} bleibt ungenutzt und verfällt für diese Runde.`); }
       nextTurn(G); return true;
     }
     const zone = a.type === 'city' ? 'city' : 'ether';
@@ -1503,7 +1513,7 @@
 
   const api = { isHuman, payRange, guardValue, FLAG_FAME, monumentNeeds, baseValue, riskNeed, hull, stakes, outsider, RANK_GAP, MAX_HOLDS, SKILLS, skillText, boost, TIERS, sailorTotal, STAFF, ERRANDS, FINDS, REQUESTS, SPIKE, fightValue, hasRoom, sailorRoom, hireFee, trackGold, buildCost, prey, canRide, dieBonus, RIDE_FAME, RIDE_NEED, RIDE_DMG, R, HULL, MAX_ROUND, MAX_LEVEL, LEVEL_TEXT, BEASTS, VOUCHERS, voucherOptions, refreshOptions, reward, rewardText, guns, gainLevel, inFinale, lastRound, startSpots, place, spillRange, jettison, log, note, copy, DIRS, DIR_NAMES, LEVELS, HEROES, heroOf, faceOf, EVENTS, BUILDINGS, PUBLIC, TRACKS, ALL,
     dist, isCity, inPort, inBoard, newGame, act, odds, resolve, forecast, range, reachable, harvestable, boardable, boardValue, targets,
-    workersFor, cityOptions, cargoUsed, cargoFree, score, trackSwing, swingText, CONTEST, intact, works, threats, interceptable, RESCUE_FAME, repairable, shieldLeft, gunLeft, secondWind, again, tableOf, rivals, listText, contestIn, publicCost, pubAt, TRIO_TEXT };
+    workersFor, idle, cityOptions, cargoUsed, cargoFree, score, trackSwing, swingText, CONTEST, intact, works, threats, interceptable, RESCUE_FAME, repairable, shieldLeft, gunLeft, secondWind, again, tableOf, rivals, listText, contestIn, publicCost, pubAt, TRIO_TEXT };
   root.Aether = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

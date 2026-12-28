@@ -457,6 +457,7 @@ console.log({ ...stats, rounds: stats.rounds / stats.games, score: stats.score /
   assert.deepStrictEqual([F.current, F.done], [1, {}], 'nach beiden Einsätzen ist der andere dran');
   assert(A.act(F, { type: 'city', worker: A.workersFor(F, 1, 'city').pop(), id: 'work:gold' }) && A.act(F, { type: 'end' }));
   assert.strictEqual(F.current, 0);
+  assert.strictEqual(F.players[1].workers.filter((w) => w.did === 'verfallen' && w.kind === 'sailor').length, 1, 'ausgelassener Äther kostet einen Matrosen');
   console.log('Paket 2 ok');
 }
 
