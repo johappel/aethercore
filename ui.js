@@ -779,7 +779,7 @@
     return n > 0 ? G.log.slice(-n) : [];
   }
   /* Was eine Aktion bewirkt hat: erst sie selbst, dann (am Rundenende) Wind, Zusammenstöße, nächster Wind */
-  async function play({ quiet, fallback, hit, raised } = {}) {
+  async function play({ quiet, fallback, hit, raised, built } = {}) {
     const game = G, lines = unseen(), at = lines.findIndex((l) => l.startsWith('💨'));
     const own = (at < 0 ? lines : lines.slice(0, at)).filter((l) => !l.startsWith('—'));
     if (at >= 0) { staged = G.preWind; calmWind = true; }
@@ -788,6 +788,7 @@
     if (text && !(await say(text))) return false;
     if (hit) { await cheer(hit); if (game !== G) return false; }   // erst jubeln, dann verteilen
     if (raised) { await announce(raised); if (game !== G) return false; }
+    if (built) { await showBuilt(built); if (game !== G) return false; }
     if (!(await tally())) return false;
     if (at < 0) return true;
     if (!(await say(lines[at], () => { staged = null; blowing = true; render(); blowing = false; }, 6200))) return false;
@@ -1015,10 +1016,10 @@
   const run = (fn) => (chain = chain.then(fn).catch((e) => console.error(e)));
 
   /* KI-Züge nacheinander abspielen. drive: dieses Gerät rechnet sie (sonst das, das gezogen hat) */
-  async function advance(quiet, hit, { drive = true, raised } = {}) {
+  async function advance(quiet, hit, { drive = true, raised, built } = {}) {
     const game = G;
     busy = true;
-    if (!(await play({ quiet, hit, raised }))) return;
+    if (!(await play({ quiet, hit, raised, built }))) return;
     const chose = !!A.spillRange(G.players[me]);
     if (!(await askSpill())) return;
     drive = drive || chose;                                 // meine Wahl hat eine KI-Folge angehalten: hier geht sie weiter
@@ -1116,7 +1117,9 @@
     const loot = beast && A.rewardText(A.reward(beast));
     const before = { G: JSON.stringify(G), quests: JSON.stringify(quests), news, seenLog, sel, heard };
     const seed = G.seed;
+    const house = a.id?.startsWith('build:') && a.id.split(':')[1], had = house && perks();
     if (!A.act(G, a)) return;
+    const built = house && buildNews(house, had);
     freeMap(false);
     /* Endgültig wird es mit dem Zugende und mit allem, was den Zufall befragt hat (Kampf, Ernte, neue Karten) */
     if (a.type === 'pass' || a.type === 'end' || G.seed !== seed) past = [];
@@ -1125,7 +1128,34 @@
     send();                                              // sofort, sonst ließe sich ein Würfelwurf durch Neuladen zurückholen
     if (a.type === 'ride') return G.pending ? rerollRide() : showRide();
     busy = true;
-    run(() => advance(false, beast && beast.hp < hp ? { beast, loot } : null));
+    run(() => advance(false, beast && beast.hp < hp ? { beast, loot } : null, { built }));
+  }
+
+  /* Nr. 29: Was ein eigener Bau gebracht hat, aus dem Vergleich vorher und nachher */
+  function perks() {
+    const P = G.players[me];
+    return { clerks: P.clerks.length, houses: A.intact(P, 'haus'), shield: A.shieldLeft(P), gun: A.gunLeft(G, P), fame: P.fame };
+  }
+  function buildNews(kind, had) {
+    const now = perks(), fame = now.fame - had.fame, soon = [], at = [];
+    if (fame) at.push(`+${fame} ⭐ Ruf`);
+    if (kind === 'haus') {
+      if (now.clerks > had.clerks) soon.push('hast du einen Angestellten mehr');
+      if (Math.floor(now.houses / 2) > Math.floor(had.houses / 2)) at.push('du hast einen Matrosenplatz mehr');
+    }
+    if (kind === 'werk') {
+      soon.push('haben deine Leute eine stärkere Grundstufe (+1), außer beim Kämpfen und Abfangen');
+      at.push('Gratis-Reparatur im Hafen für 1 Schaden mehr', 'bei der Stadtreparatur 1 Gebäude mehr');
+    }
+    if (kind === 'labor') soon.push('bekommst du je Runde 1 🪙 Gold mehr');
+    if (now.shield > had.shield) at.push('der Ätherschild steht bereit');
+    if (now.gun > had.gun) at.push('das Stadtgeschütz ist einsatzbereit');
+    return { kind, soon, at };
+  }
+  async function showBuilt({ kind, soon, at }) {
+    await new Promise((done) => modal(result(`🔨 Gebaut: ${A.BUILDINGS[kind].name}`,
+      `${soon.map((t) => `<p class="story">Ab der nächsten Runde ${t}.</p>`).join('')}${at.length ? `<p class="sum">Sofort: ${at.join(', ')}.</p>` : ''}`,
+      next('Verstanden')), () => { dlg.close(); done(); }, 'event'));
   }
 
   function undo() {
