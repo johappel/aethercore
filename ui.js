@@ -1267,7 +1267,7 @@
   function placeAim() {
     if (!aim || !G) return;
     const el = $('aim'), at = view.screen(aim, mode === 'fly' ? G.players[me].level : aim.level), gap = Math.max(34, at.s * 1.1);
-    const floor = Math.max(120, $('dock').getBoundingClientRect().top - cv.getBoundingClientRect().top - 8);
+    const floor = Math.max(120, $('turn').getBoundingClientRect().top - cv.getBoundingClientRect().top - 8);
     const above = at.y - gap - el.offsetHeight, y = above >= 8 ? above : at.y + gap;
     el.style.left = Math.max(8, Math.min(at.x - el.offsetWidth / 2, cv.clientWidth - el.offsetWidth - 8)) + 'px';
     el.style.top = Math.max(8, Math.min(y, floor - el.offsetHeight)) + 'px';

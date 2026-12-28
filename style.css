@@ -161,6 +161,20 @@ header { position: relative; z-index: 3; display: flex; flex-wrap: wrap; align-i
   #actions > .choices, #actions > details { min-height: 40px; }
 }
 
+/* Breit genug (Tablet quer, Rechner): drei Spalten. Die rechte reicht bis zu Pixel hinunter, die Aktionen bleiben
+   zwischen den Tafeln. So wird die Stadttafel nicht an der Oberkante der Aktionsleiste abgeschnitten und nichts überdeckt sich. */
+@media (min-width: 1000px) and (min-height: 601px) {
+  #hud { display: grid; grid-template-columns: var(--side) minmax(0, 1fr) var(--side); grid-template-rows: auto minmax(0, 1fr) auto; }
+  header { grid-area: 1 / 1 / 2 / -1; }
+  #middle, #dock { display: contents; }
+  #camera { grid-area: 2 / 1 / 4 / 2; align-self: start; justify-self: start; }
+  #me { grid-area: 2 / 1 / 4 / 2; align-self: end; }
+  #turn { grid-area: 2 / 2 / 4 / 3; align-self: end; max-height: 100%; min-height: 0; }
+  #actions { flex: 0 1 auto; min-height: 0; }
+  #side { grid-area: 2 / 3; position: relative; }
+  #pixel { grid-area: 3 / 3; justify-self: end; }
+}
+
 .cut { display: none; }
 /* Handy: Die Karte hat Vorrang. Zwei Reihen oben, eigene Werte als eine Zeile unten, flache Arbeiter, Zugknöpfe in einer Reihe */
 @media (max-width: 900px) {
