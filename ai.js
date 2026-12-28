@@ -121,6 +121,11 @@
       const value = P.workers[w].city;
       for (const o of A.cityOptions(G, pi, value, P.workers[w].kind)) if (o.ok) offer(cityValue(G, pi, o), { type: 'city', worker: w, id: o.id });
     }
+    /* Abholen lassen, wenn sonst der Rückflug anstünde; bestechen, solange der Geholte noch in diesem Zug handeln kann */
+    if (!A.inPort(P) && (A.cargoUsed(P) >= 3 || P.towed.length) && A.pickupOption(G, pi).ok)
+      offer(20 + A.cargoUsed(P) * 2 + P.towed.length * 6, { type: 'pickup', wood: P.cargo.wood, stone: P.cargo.stone, towed: P.towed.length });
+    for (const o of A.bribeOptions(G, pi))
+      if (o.ok && P.fame >= 4 && P.gold >= A.BRIBE_FEE.gold + 2 && !G.done[o.id === 'bribe:clerk' ? 'city' : 'ether']) offer(19, { type: 'bribe', id: o.id });
     const ether = A.workersFor(G, pi, 'ether'), zeal = ZEAL[G.players.length];
     // Abfangen lohnt, wenn der Einschlag mich oder alle träfe
     for (const w of ether) for (const t of A.interceptable(G, pi, w)) {

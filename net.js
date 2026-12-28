@@ -2,7 +2,7 @@
 (function (root) {
   'use strict';
   /* Je Spielerzahl; bei jeder Regeländerung erhöhen: alte Geräte bleiben draußen, laufende Einladungen zum Duell gelten weiter */
-  const RULES = { 2: 2, 3: 3 };
+  const RULES = { 2: 3, 3: 4 };
 
   async function call(path, body) {
     let res, data;

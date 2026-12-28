@@ -278,17 +278,82 @@
   }
 
   /* Welches Stadtfeld liegt unter der Maus? slot -1 = Turm, sonst Richtung wie in A.DIRS */
-  const BUILT_ACTIONS = { handel: ['request', 'cannon', 'hold', 'harpoon', 'swap', 'market', 'steal'], taverne: ['request', 'hire', 'replace', 'staff'], rat: ['request', 'track'], denkmal: ['request'] };
+  const BUILT_ACTIONS = { handel: ['request', 'cannon', 'hold', 'harpoon', 'swap', 'market', 'steal', 'pickup'], taverne: ['request', 'hire', 'replace', 'staff', 'bribe'], rat: ['request', 'track'], denkmal: ['request'] };
   const REFRESH_LABEL = { free: 'kostenlos (Forschung)', gold: '1 Gold', lore: '1 Wissen' };
-  const refreshButtons = () => A.refreshOptions(G, me).map((how) => `<button class="opt" data-new="${how}"><b>🔁 Auslage der Taverne erneuern</b><small>${REFRESH_LABEL[how]} · lauter neue Gesichter, kostet keinen Arbeiter</small></button>`).join('');
-  /* Gutscheine gelten jederzeit im eigenen Zug und brauchen keinen Arbeiter */
-  function voucherPanel() {
-    const list = A.voucherOptions(G, me);
-    if (!list.length) return '';
+  const refreshButtons = () => (A.refreshOptions(G, me).length ? '<button class="opt" data-new="1"><b>🔁 Auslage der Taverne erneuern</b><small>Lauter neue Gesichter, kostet keinen Arbeiter. Die Zahlart wählst du danach.</small></button>' : '');
+  /* Alle Zahlarten einer Einflussleiste zu einem Knopf zusammenfassen: erst die Sache wählen, dann womit man zahlt */
+  function byTrack(list) {
+    return list.flatMap((o) => {
+      const [kind, id, pay] = o.id.split(':');
+      if (kind !== 'track' || !pay) return [o];
+      const all = list.filter((x) => x.id.startsWith(`track:${id}:`));
+      if (all[0] !== o) return [];
+      const ok = all.some((x) => x.ok), shared = o.missing.filter((m) => all.every((x) => x.missing.includes(m)));
+      const own = all.map((x) => x.missing.filter((m) => !shared.includes(m)).join(', ')).filter(Boolean).join(' oder ');
+      const cost = all.map((x) => x.cost).join(' oder ');
+      return [{ id: 'track:' + id, label: `Einfluss: ${A.TRACKS[id]}`, cost, detail: cost + o.detail.slice(o.cost.length),
+        missing: ok ? [] : [...shared, own].filter(Boolean), ok }];
+    });
+  }
+  /* Stadtaktionen samt denen ohne Arbeiter. Ein Gutschein gilt für alles seiner Art und braucht keinen Arbeiter;
+     ohne freien Stadtarbeiter (worker leer) bleibt nur, was ohne ihn geht. */
+  function cityList(worker) {
+    const P = G.players[me], w = P.workers[worker];
+    const covered = Object.entries(A.VOUCHERS).filter(([id]) => P.vouchers[id]).flatMap(([, v]) => v.kinds);
+    const base = w?.city === undefined ? [] : A.cityOptions(G, me, w.city, w.kind).filter((o) => !covered.includes(o.id.split(':')[0]));
+    const free = A.voucherOptions(G, me).map((o) => ({ ...o, detail: `${o.detail} · 🎟️ mit Gutschein, ohne Arbeiter` }));
+    const extra = A.extraOptions(G, me).filter((o) => base.length || o.ok);
+    return byTrack(byFace([...base, ...free, ...extra]));
+  }
+  const optionButton = (o) => `<button class="opt" data-c="${o.id}" ${o.voucher && o.id !== 'pickup' ? 'data-voucher="1"' : ''} ${o.ok ? '' : 'disabled'}><b>${o.label}</b><small>${o.detail}</small>${lacking(o)}</button>`;
+  /* Ein Klick auf eine Stadtaktion: gleich ausführen oder erst nachfragen */
+  function choose(id, worker, voucher) {
+    const [kind, arg] = id.split(':');
+    if (kind === 'replace') { replacing = { i: +arg, worker, voucher }; return render(); }
+    if (kind === 'track' && id.split(':').length === 2) return askTrack(arg, worker);
+    if (kind === 'pickup') return askPickup();
+    if (kind === 'bribe') return doAct({ type: 'bribe', id });
+    return doAct(voucher ? { type: 'voucher', id } : { type: 'city', worker, id });
+  }
+  /* Womit zahlen? Gefragt wird auch bei nur einer Möglichkeit, damit nichts aus Versehen ausgegeben wird */
+  function askChoice(title, text, list, pick) {
     const P = G.players[me];
-    const have = Object.entries(A.VOUCHERS).filter(([id]) => P.vouchers[id]).map(([id, v]) => `${v.name}${P.vouchers[id] > 1 ? ` ×${P.vouchers[id]}` : ''}`).join(', ');
-    const button = (o) => `<button class="opt" data-v="${o.id}" ${o.ok ? '' : 'disabled'}><b>${o.label}</b><small>${o.detail}</small>${lacking(o)}</button>`;
-    return `<details class="vouchers"><summary>🎟️ Gutschein einlösen: ${have}</summary><div class="choices">${byFace(list).map(button).join('')}</div></details>`;
+    modal(`<h2>${title}</h2><p class="dim">${text}<br>Du hast 🪙${P.gold} · 📘${P.lore}</p><div class="replies">${list.map((o, n) =>
+      `<button class="opt" data-n="${n}" ${o.ok ? '' : 'disabled'}><b>${o.label}</b>${o.note ? `<small>${o.note}</small>` : ''}</button>`).join('')}</div>`,
+      (b) => { if (b.dataset.n === undefined) return; dlg.close(); pick(list[+b.dataset.n]); }, 'talk', shut);
+  }
+  function askTrack(id, worker) {
+    const list = A.cityOptions(G, me, G.players[me].workers[worker].city).filter((o) => o.id.startsWith(`track:${id}:`));
+    askChoice(`Einfluss: ${A.TRACKS[id]}`, list[0].detail.slice(list[0].cost.length + 3),
+      list.map((o) => ({ id: o.id, ok: o.ok, label: `Mit ${o.label.split(' mit ')[1]}`, note: o.ok ? '' : lack(o) })),
+      (o) => doAct({ type: 'city', worker, id: o.id }));
+  }
+  function askRefresh() {
+    const able = A.refreshOptions(G, me), P = G.players[me];
+    const ways = P.tracks.forschung >= 2 ? ['free', 'gold', 'lore'] : ['gold', 'lore'];
+    askChoice('Auslage erneuern', 'Womit zahlst du?',
+      ways.map((how) => ({ how, ok: able.includes(how), label: REFRESH_LABEL[how], note: able.includes(how) ? '' : how === 'free' ? 'Diese Runde schon genutzt' : 'Reicht nicht' })),
+      (o) => doAct({ type: 'refresh', pay: o.how }));
+  }
+  /* Nr. 25: selbst wählen, was das Flugschiff mitnimmt */
+  function askPickup() {
+    const P = G.players[me], got = { wood: 0, stone: 0, towed: 0 };
+    const max = { wood: P.cargo.wood, stone: P.cargo.stone, towed: P.towed.length };
+    const rows = [['wood', '🌲 Holz'], ['stone', '⛰️ Stein'], ['towed', '⬡ Bruchstück']].filter(([k]) => max[k]);
+    const page = (focus) => {
+      modal(`<h2>Was soll abgeholt werden?</h2><p class="dim">${A.PICKUP_FEE} Gold je Lieferung, einmal je Runde.</p>
+        ${rows.map(([k, name]) => `<div class="pickrow"><span>${name}: <b>${got[k]}</b> von ${max[k]}</span>
+          <button class="pill" data-k="${k}" data-d="-1" ${got[k] ? '' : 'disabled'} aria-label="${name} weniger">−</button>
+          <button class="pill" data-k="${k}" data-d="1" ${got[k] < max[k] ? '' : 'disabled'} aria-label="${name} mehr">+</button></div>`).join('')}
+        ${foot({ main: `<button class="primary" data-ok="1" ${got.wood + got.stone + got.towed ? '' : 'disabled'}>Abholen lassen (${A.PICKUP_FEE} Gold)</button>` })}`, (b) => {
+        if (b.dataset.ok) { dlg.close(); return doAct({ type: 'pickup', ...got }); }
+        if (!b.dataset.k) return;
+        got[b.dataset.k] += +b.dataset.d;
+        page(`[data-k="${b.dataset.k}"][data-d="${b.dataset.d}"]`);
+      }, 'talk', shut);
+      dlg.querySelector(focus || '.none')?.focus();
+    };
+    page();
   }
   function cityAt(e) {
     if (!G) return null;
@@ -329,16 +394,15 @@
     const b = A.PUBLIC[spot.pub], P = G.players[me];
     const able = human() ? A.workersFor(G, me, 'city') : [];
     const worker = able.includes(sel) ? sel : able[0];
-    const list = worker === undefined ? [] : A.cityOptions(G, me, P.workers[worker].city)
+    const list = !human() ? [] : cityList(worker)
       .filter((o) => { const [kind, arg] = o.id.split(':'); return BUILT_ACTIONS[spot.pub].includes(kind) && (kind !== 'request' || arg === spot.pub); });
-    const body = byFace(list).map((o) => `<button class="opt" data-c="${o.id}" ${o.ok ? '' : 'disabled'}><b>${o.label}</b><small>${o.detail}</small>${lacking(o)}</button>`).join('') ||
+    const body = list.map(optionButton).join('') ||
       `<p class="dim">${worker === undefined ? 'Dafür brauchst du gerade einen freien Arbeiter für die Stadt.' : 'Hier gibt es gerade nichts zu tun. Ein neuer Auftrag hängt in der nächsten Runde aus.'}</p>`;
     const person = spot.place ? `<button data-visit="${spot.place.id}">${spot.place.who} ansprechen</button>` : '';
     const act = (btn) => {
       dlg.close();
-      if (btn.dataset.c?.startsWith('replace:')) { replacing = { i: +btn.dataset.c.split(':')[1], worker }; render(); }
-      else if (btn.dataset.c) doAct({ type: 'city', worker, id: btn.dataset.c });
-      else if (btn.dataset.new) doAct({ type: 'refresh', pay: btn.dataset.new });
+      if (btn.dataset.c) choose(btn.dataset.c, worker, !!btn.dataset.voucher);
+      else if (btn.dataset.new) askRefresh();
       else if (btn.dataset.visit) visit(btn.dataset.visit);
     };
     const fresh = spot.pub === 'taverne' && human() ? refreshButtons() : '';
@@ -441,7 +505,7 @@
   function showCosts(want = tab) {
     const P = G.players[me];
     const value = cityValue(me);
-    const groups = groupsOf(byFace(A.cityOptions(G, me, value))), open = openGroup(groups, want);
+    const groups = groupsOf(byTrack(byFace([...A.cityOptions(G, me, value), ...A.extraOptions(G, me)]))), open = openGroup(groups, want);
     const rows = open.list.map((o) => `<tr class="${o.ok ? 'ok' : ''}"><th scope="row">${o.label}</th><td>${o.cost}</td><td>${o.ok ? '✅ bezahlbar' : `${lack(o)}${o.swap ? `<br>⚖️ ${SWAP_HINT}` : ''}`}</td></tr>`).join('');
     modal(`<h2>Kostenübersicht</h2><p class="dim">Lager: 🌲${P.stock.wood} ⛰️${P.stock.stone} · 🪙${P.gold} · 📘${P.lore} · Stadtlager: 🌲${G.warehouse.wood} ⛰️${G.warehouse.stone}<br>Gerechnet mit Stadtwert ${value} (ab 3 spart er beim Bauen 1 Material).</p>
       ${tabBar(groups, open)}
@@ -519,14 +583,15 @@
   }
 
   const TABS = [['bauen', 'Bauen', ['build', 'repair', 'public']], ['liefern', 'Arbeit', ['work', 'order', 'request']],
-    ['handel', 'Handel', ['cannon', 'hold', 'harpoon', 'swap', 'market', 'steal']], ['leute', 'Leute', ['hire', 'replace', 'staff']], ['einfluss', 'Einfluss', ['track']]];
+    ['handel', 'Handel', ['cannon', 'hold', 'harpoon', 'swap', 'market', 'steal', 'pickup']], ['leute', 'Leute', ['hire', 'replace', 'staff', 'bribe']], ['einfluss', 'Einfluss', ['track']]];
   let tab = null;
   /* Stadtaktionen je Reiter, in der Aktionsleiste und in der Kostenübersicht gleich. Die Zahl sagt, wie viel dort gerade geht */
   const groupsOf = (opts) => TABS.map(([id, name, kinds]) => ({ id, name, list: opts.filter((o) => kinds.includes(o.id.split(':')[0])) })).filter((g) => g.list.length);
   const openGroup = (groups, want) => groups.find((g) => g.id === want) || groups.find((g) => g.list.some((o) => o.ok)) || groups[0];
   const tabBar = (groups, open) => `<div class="tabs" role="tablist">${groups.map((g) => {
     const n = g.list.filter((o) => o.ok).length;
-    return `<button role="tab" data-tab="${g.id}" aria-selected="${g === open}" class="pill ${g === open ? 'on' : ''}">${g.name}${n ? ` <b>${n}</b>` : ''}</button>`;
+    const ticket = g.list.some((o) => o.voucher && o.ok) ? '🎟️ ' : '';
+    return `<button role="tab" data-tab="${g.id}" aria-selected="${g === open}" class="pill ${g === open ? 'on' : ''}">${ticket}${g.name}${n ? ` <b>${n}</b>` : ''}</button>`;
   }).join('')}</div>`;
 
   /* Startebene als Umschalter. Beim Fliegen steckt die Ebene im Fliegen-Knopf (Maus) oder im Knopf am Ziel (Finger) */
@@ -563,7 +628,7 @@
     const city = sel !== null && A.workersFor(G, me, 'city').includes(sel);
     if (replacing && replaceOptions().length) { box.innerHTML = replacePanel(); return; }
     replacing = null;
-    let html = voucherPanel(), aimed = false;               // aimed: ein einzelnes Ziel ist schon die Hauptaktion
+    let html = '', aimed = false;               // aimed: ein einzelnes Ziel ist schon die Hauptaktion
     if (ether && A.canRide(G, me)) html += '<button class="opt" data-ride="1">🐉 <b>Letzte Fahrt</b><small>Einmal je Partie: alles auf einen Wurf</small></button>';
     if (ether) {
       const counts = { harvest: A.cargoFree(P) ? A.harvestable(G, me).length : 0, board: A.boardable(G, me, sel).length, fight: A.targets(G, me).length, intercept: A.interceptable(G, me, sel).length };
@@ -576,9 +641,9 @@
           return m === 'fly' && mode === m && !coarse() ? `<span class="combo">${b}${levelSelect()}</span>` : b;
         }).join('') + '</div>';
     }
-    if (city) {
-      const opts = byFace(A.cityOptions(G, me, P.workers[sel].city, P.workers[sel].kind));
-      const button = (o) => `<button class="opt" data-c="${o.id}" ${o.ok ? '' : 'disabled'}><b>${o.label}</b><small>${o.detail}</small>${lacking(o)}</button>`;
+    const opts = cityList(city ? sel : undefined);          // ohne Stadtarbeiter nur Gutscheine und Aktionen ohne Arbeiter
+    if (opts.length) {
+      const button = optionButton;
       const groups = groupsOf(opts), open = openGroup(groups, tab);
       const yes = open.list.filter((o) => o.ok), no = open.list.filter((o) => !o.ok);
       html += tabBar(groups, open) +
@@ -1106,20 +1171,17 @@
     if (d.fast) { fast = true; b.disabled = true; return skip(); }
     if (d.cancel) { replacing = null; return render(); }
     if (d.out) {
-      const { voucher } = replacing;
+      const { voucher, worker } = replacing;
       replacing = null;
-      return doAct(voucher ? { type: 'voucher', id: d.out } : { type: 'city', worker: sel, id: d.out });
+      return choose(d.out, worker, voucher);
     }
     if (d.ride) return askRide();
-    if (d.v?.startsWith('replace:')) { replacing = { i: +d.v.split(':')[1], voucher: true }; return render(); }
-    if (d.c?.startsWith('replace:')) { replacing = { i: +d.c.split(':')[1], worker: sel }; return render(); }
-    if (d.v) return doAct({ type: 'voucher', id: d.v });
-    if (d.new) return doAct({ type: 'refresh', pay: d.new });
+    if (d.new) return askRefresh();
     if (d.w !== undefined) sel = +d.w;
     else if (d.m) mode = d.m;
     else if (d.tab) tab = d.tab;
     else if (d.t) { const [q, r] = d.t.split(',').map(Number); return doAct({ type: mode, worker: sel, q, r }); }
-    else if (d.c) return doAct({ type: 'city', worker: sel, id: d.c });
+    else if (d.c) return choose(d.c, sel, !!d.voucher);
     else if (d.pass) return doAct({ type: 'pass' });
     else if (d.end) return doAct({ type: 'end' });
     else if (d.undo) return undo();
@@ -1405,7 +1467,7 @@
     const t = C.advice(G), a = t.action;
     tipShown = t.text;
     goal = a.q === undefined ? null : { q: a.q, r: a.r, level: a.level ?? [...G.islands, ...G.beasts, ...G.players].find((o) => o.q === a.q && o.r === a.r).level };
-    if (a.type !== 'pass' && a.type !== 'end' && a.type !== 'voucher') {
+    if (!['pass', 'end', 'voucher', 'pickup', 'bribe'].includes(a.type)) {
       sel = a.worker;
       if (a.type !== 'city' && a.type !== 'ride') mode = a.type;
     }
@@ -1421,10 +1483,11 @@
     <p><b>Tagwerk</b> (nur Angestellte, Reiter „Arbeit“): Trümmer räumen bringt Holz oder Stein, am Hafen aushelfen bringt Gold, jeweils den halben Wert (aufgerundet). Jedes der beiden geht einmal je Runde.</p>
     <p>Mit Holz und Stein baust du privat oder erfüllst <b>Stadtlieferungen</b> (Reiter „Arbeit“). Nur sie füllen das Stadtlager und bringen ein Fähnchen. Fünf Aufträge hängen aus, jede Runde wird der älteste durch einen neuen ersetzt. Was du für Aufträge von Personen oder Gebäuden abgibst, ist verbraucht. Wird ein öffentliches Gebäude errichtet, kassieren Bauherr und alle Fähnchen. Was am Ende noch steht, zählt je Fähnchen ${A.FLAG_FAME} Punkte. Wo Holz oder Stein gezahlt wird, wählst du selbst.${trio ? ' Zu dritt kosten Handelshaus, Taverne und Regierungssitz anderthalbmal so viel wie im Duell, das Denkmal doppelt so viel.' : ''}</p></details>
     <details name="rules"><summary>Mannschaft und Tausch</summary>
-    <p><b>Matrosen:</b> In der Taverne liegen fünf zur Auswahl, für alle dieselben, jede Runde wechselt ein Gesicht. 🗡️ Raufbold: Kampf +1. 🧺 Sammler: Ernte +1. 🍀 Glückspilz: Wagnisse gelingen eine Augenzahl früher. 🪝 Enterspezialist: überwindet beim Entern mehr Widerstand. 🧭 Steuermann: fliegt weiter. 🔧 Zimmermann: repariert beim Ernten Schaden. 🎯 Kanonier: fängt stärkere Inseln ab und bekommt 1 Gold. Sein Wert ist Grundwert plus Verstärkung: normal zusammen 3 (häufig), stark 4 (selten, +2 Gold), Veteran 5 (sehr selten, +4 Gold). Die Auslage lässt sich ohne Arbeiter für 1 Gold oder 1 Wissen erneuern. Die Fähigkeit wirkt nur, wenn dieser Matrose handelt. Jedes zweite Wohnhaus (2., 4., 6.) schafft einen Platz mehr; ist alles besetzt, ersetzt der neue einen alten: erst in der Auslage <b>Ersetzen</b> wählen, dann den Matrosen antippen, der gehen soll. Der neue geht im Hafen an Bord und kann sofort handeln; liegt dein Schiff draußen, wartet er, bis du einläufst. Ersetzt er jemanden, der in dieser Runde schon dran war, ist er erst nächste Runde wieder frei.</p>
+    <p><b>Matrosen:</b> In der Taverne liegen fünf zur Auswahl, für alle dieselben, jede Runde wechselt ein Gesicht. 🗡️ Raufbold: Kampf +1. 🧺 Sammler: Ernte +1. 🍀 Glückspilz: Wagnisse gelingen eine Augenzahl früher. 🪝 Enterspezialist: überwindet beim Entern mehr Widerstand. 🧭 Steuermann: fliegt weiter. 🔧 Zimmermann: repariert beim Ernten Schaden. 🎯 Kanonier: fängt stärkere Inseln ab und bekommt 1 Gold. Sein Wert ist Grundwert plus Verstärkung: normal zusammen 3 (häufig), stark 4 (selten, +2 Gold), Veteran 5 (sehr selten, +4 Gold). Die Auslage lässt sich ohne Arbeiter für 1 Gold oder 1 Wissen erneuern. Die Fähigkeit wirkt nur, wenn dieser Matrose handelt. Jedes zweite Wohnhaus (2., 4., 6.) schafft einen Platz mehr; ist alles besetzt, ersetzt der neue einen alten: erst in der Auslage <b>Ersetzen</b> wählen, dann den Matrosen antippen, der gehen soll. Der neue geht im Hafen an Bord und kann sofort handeln; liegt dein Schiff draußen, wartet er, bis du einläufst. <b>Bestechen:</b> In der Taverne holst du wartende Matrosen und Angestellte aus neuen Wohnhäusern für ${A.BRIBE_FEE.gold} Gold und ${A.BRIBE_FEE.fame} Ruf je Person sofort, ohne Arbeiter, so oft du willst. Ersetzt er jemanden, der in dieser Runde schon dran war, ist er erst nächste Runde wieder frei.</p>
     <p><b>Fachleute</b> (in der Taverne, je einmal, einmalig bezahlt, ohne eigenen Zug): 🪚 Schreiner und 🧱 Maurer sparen beim Bauen 1 Holz bzw. 1 Stein, 🔭 Wissenschaftler bringt in geraden Runden 1 Wissen, 🎩 Politiker (braucht den Regierungssitz) senkt Einfluss auf 1 Gold.</p>
     <p><b>Tausch:</b> Im Handelshaus 2 Holz gegen 1 Stein oder umgekehrt, als Stadtaktion.</p>
-    <p><b>Gutscheine:</b> Manche Ereignisse schenken einmal „Anheuern“ oder „Handeln“, auch ohne Taverne oder Handelshaus. Du löst ihn jederzeit in deinem Zug ein, ohne Arbeiter; die Kosten fallen an.</p>
+    <p><b>Abholen lassen:</b> Im Handelshaus bringt ein Flugschiff Fracht und geschleppte Bruchstücke für ${A.PICKUP_FEE} Gold heim, während du draußen bist. Du wählst, was mitkommt; einmal je Runde, ohne Arbeiter, auch im Finale.</p>
+    <p><b>Gutscheine:</b> Manche Ereignisse schenken einmal „Anheuern“ (Matrose oder Fachleute) oder „Handeln“, auch ohne Taverne oder Handelshaus. Solange du einen hast, ist der Reiter „Leute“ bzw. „Handel“ offen und mit 🎟️ markiert. Die nächste Aktion dort braucht keinen Arbeiter und verbraucht den Gutschein; die Kosten fallen an.</p>
     <p><b>Wohnhäuser:</b> Das 1., 3. und 5. bringt einen Angestellten, das 2., 4. und 6. einen Matrosenplatz.</p>
     <p>Wer was kann, zeigt die große Charakterkarte: Person unter „Personal“ antippen.</p></details>
     <details name="rules"><summary>Funde und Gebäudeaufträge</summary>

@@ -734,3 +734,34 @@ console.log({ ...stats, rounds: stats.rounds / stats.games, score: stats.score /
   assert.strictEqual(far - A.range(G3, 0, i), 2);
   console.log('Nr. 17–22 ok');
 }
+
+/* Nr. 25–28: abholen lassen, bestechen, Ruf für 6er-Lieferungen, Gutscheine */
+{
+  const F = A.newGame({ seed: 5, humans: [0, 1] }), me = F.players[0];
+  Object.assign(me, { q: -4, r: 0, cargo: { wood: 2, stone: 1 }, towed: [999], gold: 10, fame: 3 });
+  const stock = { ...me.stock }, plots = me.plots;
+  assert(!A.act(F, { type: 'pickup', wood: 1 }), 'ohne Handelshaus nicht');
+  F.built.handel = 1;
+  assert(!A.act(F, { type: 'pickup' }) && !A.act(F, { type: 'pickup', wood: 3 }));
+  assert(A.act(F, { type: 'pickup', wood: 2, towed: 1 }));
+  assert.deepStrictEqual([me.cargo, me.stock.wood - stock.wood, me.plots - plots, me.towed.length, me.gold], [{ wood: 0, stone: 1 }, 2, 1, 0, 10 - A.PICKUP_FEE]);
+  assert(!A.act(F, { type: 'pickup', stone: 1 }), 'einmal je Runde');
+
+  F.built.taverne = 1; me.sailors.push({ name: 'Neu', v: 3, waiting: true }); me.clerks.push(1);
+  const before = me.workers.length, gold = me.gold;
+  assert(A.act(F, { type: 'bribe', id: 'bribe:sailor:Neu' }) && A.act(F, { type: 'bribe', id: 'bribe:clerk' }));
+  assert.deepStrictEqual([me.workers.length - before, gold - me.gold, me.fame, A.bribeOptions(F, 0).length], [2, 2 * A.BRIBE_FEE.gold, 3 - 2 * A.BRIBE_FEE.fame, 0]);
+
+  for (let seed = 1; seed <= 60; seed++) for (const o of A.newGame({ seed }).orders) {
+    const size = o.wood + o.stone;
+    assert.strictEqual(o.fame, size === 6 ? 3 : size < 5 ? 1 : size === 5 ? 2 : 4);
+  }
+
+  const V = A.newGame({ seed: 6, humans: [0, 1] }), P = V.players[0];
+  P.gold = 20; P.vouchers.hire = 2; P.vouchers.trade = 1;
+  assert(A.act(V, { type: 'voucher', id: 'staff:schreiner' }) && P.staff.includes('schreiner') && P.vouchers.hire === 1);
+  assert(A.voucherOptions(V, 0).some((o) => o.id.startsWith('hire:')));
+  Object.assign(P, { q: -4, r: 0, cargo: { wood: 1, stone: 0 } });
+  assert(A.act(V, { type: 'pickup', wood: 1 }) && P.vouchers.trade === 0, 'Gutschein trägt die Abholung');
+  console.log('Nr. 25–28 ok');
+}

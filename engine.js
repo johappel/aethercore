@@ -20,6 +20,9 @@
      Das hebt die 50 % auf bis zu 89 %; eventuell sollte die Fahrt ohne Boni bleiben. */
   const RIDE_FAME = 8, RIDE_NEED = 4, RIDE_DMG = 3, RIDE_GAP = 8;
   const REFRESH_FEE = { gold: 1, lore: 1 };               // Auslage der Taverne erneuern
+  /* Nr. 25 und 26, Preise noch zu testen: Abholung je Lieferung, Bestechung je Person */
+  const PICKUP_FEE = 3;
+  const BRIBE_FEE = { gold: 2, fame: 1 };
   /* Rundenenden bis zum Angriff: Bestien jagen Schiffe, der Schlundwyrm die Stadt */
   const FUSE = 3, WYRM_FUSE = 2, WYRM_FORCE = 2;
 
@@ -330,7 +333,7 @@
     const names = [['Dachbalken richten', 'Brunnen flicken', 'Stege erneuern'],
       ['Verstärkung der Stadtmauer', 'Werft ausbauen', 'Speicher anlegen'],
       ['Magnetanker schmieden', 'Halle der Gefallenen', 'Himmelsbrücke']];
-    return { name: pick(G, names[tier]), wood, stone: size - wood, fame: [1, 2, 4][tier], gold: [1, 2, 3][tier] };
+    return { name: pick(G, names[tier]), wood, stone: size - wood, fame: size === 6 ? 3 : [1, 2, 4][tier], gold: [1, 2, 3][tier] };
   }
 
   function newSailor(G) {
@@ -547,7 +550,7 @@
     P.clerks.forEach((v) => P.workers.push({ kind: 'clerk', city: v + intact(P, 'werk'), used: false }));
     P.passed = false;
     P.worked = {};                       // Tagwerk geht je Runde wieder
-    delete P.stuck; delete P.rerolled; delete P.refreshed;
+    delete P.stuck; delete P.rerolled; delete P.refreshed; delete P.picked;
   }
 
   /* Forschung 6: der Anführer hat je Wind zwei Einsätze, Äther oder Stadt */
@@ -1107,7 +1110,7 @@
 
   /* Gutscheine aus Ereignissen: eine Aktion, als stünde das Gebäude, ohne Arbeiter; die Kosten bleiben */
   const VOUCHERS = {
-    hire: { name: 'Anheuern', building: 'taverne', kinds: ['hire'] },
+    hire: { name: 'Anheuern', building: 'taverne', kinds: ['hire', 'staff'] },
     trade: { name: 'Handeln', building: 'handel', kinds: ['cannon', 'hold', 'harpoon', 'swap', 'market', 'steal'] },
   };
   const voucherValue = (P) => Math.max(...P.workers.filter((w) => w.city !== undefined).map((w) => w.city));
@@ -1408,6 +1411,60 @@
     return true;
   }
 
+  /* Nr. 25: Das Flugschiff holt Fracht und Schlepp ab, ohne Arbeiter, einmal je Runde.
+     Ohne Handelshaus braucht es den Gutschein „Handeln“, der damit verbraucht ist. */
+  function pickupOption(G, pi) {
+    const P = G.players[pi], voucher = !works(G, 'handel') && P.vouchers.trade > 0;
+    const missing = [works(G, 'handel') || voucher ? '' : `${PUBLIC.handel.name}${G.broken.handel ? ' (beschädigt)' : ''}`,
+      P.picked ? 'nicht möglich: diese Runde schon abgeholt' : '',
+      inPort(P) ? 'nicht möglich: im Hafen wird ohnehin entladen' : '',
+      !inPort(P) && !cargoUsed(P) && !P.towed.length ? 'nicht möglich: nichts an Bord und nichts im Schlepp' : '',
+      ...lack(P, { gold: PICKUP_FEE })].filter(Boolean);
+    return { id: 'pickup', label: 'Fracht abholen lassen', cost: `${PICKUP_FEE} Gold`,
+      detail: `${PICKUP_FEE} Gold · das Flugschiff bringt Fracht und Bruchstücke heim, kostet keinen Arbeiter${voucher ? ' · 🎟️ mit Gutschein' : ''}`,
+      missing, ok: !missing.length, voucher };
+  }
+  /* what = { wood, stone, towed }: wie viel abgeholt wird */
+  function pickup(G, pi, what) {
+    const P = G.players[pi], o = pickupOption(G, pi);
+    const have = { wood: P.cargo.wood, stone: P.cargo.stone, towed: P.towed.length };
+    const n = Object.fromEntries(Object.keys(have).map((k) => [k, what?.[k] || 0]));
+    if (!o.ok || Object.keys(have).some((k) => !Number.isInteger(n[k]) || n[k] < 0 || n[k] > have[k]) || !(n.wood + n.stone + n.towed)) return false;
+    if (o.voucher) P.vouchers.trade--;
+    P.gold -= PICKUP_FEE; P.picked = true;
+    for (const k of ['wood', 'stone']) { P.cargo[k] -= n[k]; P.stock[k] += n[k]; }
+    P.towed.splice(0, n.towed); P.plots += n.towed;
+    log(G, `✈️ ${P.name} lässt abholen: ${[n.wood && `${n.wood} Holz`, n.stone && `${n.stone} Stein`, n.towed && `${n.towed} Bruchstück(e)`].filter(Boolean).join(', ')} (${PICKUP_FEE} Gold).`);
+    return true;
+  }
+
+  /* Nr. 26: Wer erst im Hafen (Matrose) oder nächste Runde (Angestellter aus neuem Wohnhaus) käme.
+     Ersatz für einen schon eingesetzten Matrosen zählt nicht, sonst gäbe es beliebig viele Einsätze. */
+  function pending(P) {
+    const clerks = P.clerks.slice(P.workers.filter((w) => w.kind === 'clerk').length);
+    return [...P.sailors.filter((s) => s.waiting && !s.tired).map((s) => ({ id: 'bribe:sailor:' + s.name, sailor: s, name: `${s.name} (Matrose)` })),
+      ...clerks.slice(0, 1).map((v) => ({ id: 'bribe:clerk', clerk: v, name: `Neuer Angestellter${clerks.length > 1 ? ` (${clerks.length} warten)` : ''}` }))];
+  }
+  function bribeOptions(G, pi) {
+    const P = G.players[pi], house = works(G, 'taverne') ? '' : `${PUBLIC.taverne.name}${G.broken.taverne ? ' (beschädigt)' : ''}`;
+    const missing = [house, ...lack(P, BRIBE_FEE)].filter(Boolean);
+    const cost = `${BRIBE_FEE.gold} Gold, ${BRIBE_FEE.fame} Ruf`;
+    return pending(P).map(({ id, name }) => ({ id, label: `Sofort holen: ${name}`, cost,
+      detail: `${cost} · Bestechung in der Taverne, ist sofort da, kostet keinen Arbeiter`, missing, ok: !missing.length }));
+  }
+  function bribe(G, pi, id) {
+    const P = G.players[pi];
+    if (!bribeOptions(G, pi).some((o) => o.id === id && o.ok)) return false;
+    const x = pending(P).find((y) => y.id === id);
+    P.gold -= BRIBE_FEE.gold; P.fame -= BRIBE_FEE.fame;
+    if (x.sailor) { delete x.sailor.waiting; P.workers.push(sailorWorker(P, x.sailor)); }
+    else P.workers.push({ kind: 'clerk', city: x.clerk + intact(P, 'werk'), used: false });
+    log(G, `🤝 ${P.name} besticht in der Taverne: ${x.sailor ? x.sailor.name : 'ein Angestellter'} ist sofort da.`);
+    return true;
+  }
+  /* Aktionen ohne Arbeiter, die neben den Stadtaktionen stehen */
+  const extraOptions = (G, pi) => [pickupOption(G, pi), ...bribeOptions(G, pi)];
+
   /* Für den Export: jeder Einsatz als Zeile, auch Flüge, die nicht im Logbuch stehen */
   function record(G, P, w, a) {
     const who = { hero: 'Anführer', sailor: `Matrose ${w.name}`, clerk: 'Angestellter' }[w.kind];
@@ -1419,6 +1476,8 @@
     if (G.over || G.pending) return false;
     const pi = G.current, P = G.players[pi];
     if (a.type === 'refresh') return refresh(G, pi, a.pay);
+    if (a.type === 'pickup') return pickup(G, pi, a);
+    if (a.type === 'bribe') return bribe(G, pi, a.id);
     if (a.type === 'voucher') {
       const o = voucherOptions(G, pi).find((x) => x.id === a.id);
       if (!o || !o.ok) return false;
@@ -1511,7 +1570,7 @@
     return s;
   }
 
-  const api = { isHuman, payRange, guardValue, FLAG_FAME, monumentNeeds, baseValue, riskNeed, hull, stakes, outsider, RANK_GAP, MAX_HOLDS, SKILLS, skillText, boost, TIERS, sailorTotal, STAFF, ERRANDS, FINDS, REQUESTS, SPIKE, fightValue, hasRoom, sailorRoom, hireFee, trackGold, buildCost, prey, canRide, dieBonus, RIDE_FAME, RIDE_NEED, RIDE_DMG, R, HULL, MAX_ROUND, MAX_LEVEL, LEVEL_TEXT, BEASTS, VOUCHERS, voucherOptions, refreshOptions, reward, rewardText, guns, gainLevel, inFinale, lastRound, startSpots, place, spillRange, jettison, log, note, copy, DIRS, DIR_NAMES, LEVELS, HEROES, heroOf, faceOf, EVENTS, BUILDINGS, PUBLIC, TRACKS, ALL,
+  const api = { PICKUP_FEE, BRIBE_FEE, pickupOption, bribeOptions, extraOptions, isHuman, payRange, guardValue, FLAG_FAME, monumentNeeds, baseValue, riskNeed, hull, stakes, outsider, RANK_GAP, MAX_HOLDS, SKILLS, skillText, boost, TIERS, sailorTotal, STAFF, ERRANDS, FINDS, REQUESTS, SPIKE, fightValue, hasRoom, sailorRoom, hireFee, trackGold, buildCost, prey, canRide, dieBonus, RIDE_FAME, RIDE_NEED, RIDE_DMG, R, HULL, MAX_ROUND, MAX_LEVEL, LEVEL_TEXT, BEASTS, VOUCHERS, voucherOptions, refreshOptions, reward, rewardText, guns, gainLevel, inFinale, lastRound, startSpots, place, spillRange, jettison, log, note, copy, DIRS, DIR_NAMES, LEVELS, HEROES, heroOf, faceOf, EVENTS, BUILDINGS, PUBLIC, TRACKS, ALL,
     dist, isCity, inPort, inBoard, newGame, act, odds, resolve, forecast, range, reachable, harvestable, boardable, boardValue, targets,
     workersFor, idle, cityOptions, cargoUsed, cargoFree, score, trackSwing, swingText, CONTEST, intact, works, threats, interceptable, RESCUE_FAME, repairable, shieldLeft, gunLeft, secondWind, again, tableOf, rivals, listText, contestIn, publicCost, pubAt, TRIO_TEXT };
   root.Aether = api;

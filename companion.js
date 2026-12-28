@@ -52,6 +52,8 @@
   function advice(G) {
     const a = AI.choose(G), P = G.players[me];
     if (a.type === 'voucher') return { action: a, text: `Löse deinen Gutschein ein: „${A.voucherOptions(G, me).find((x) => x.id === a.id).label}“.` };
+    if (a.type === 'pickup') return { action: a, text: 'Lass die Fracht vom Flugschiff abholen, dann sparen wir den Rückflug.' };
+    if (a.type === 'bribe') return { action: a, text: 'Bestich in der Taverne: „' + A.bribeOptions(G, me).find((x) => x.id === a.id).label + '“.' };
     if (a.type === 'end') return { action: a, text: 'Mehr lohnt sich in diesem Zug nicht. Du kannst ihn beenden.' };
     if (a.type === 'pass') return { action: a, text: 'Viel bleibt diese Runde nicht zu tun. Du kannst passen.' };
     const w = P.workers[a.worker];
