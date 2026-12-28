@@ -907,6 +907,9 @@
     if (autoReport) showReport();
   }
 
+  /* Bei allem, was man abgibt: was liegt gerade wo? */
+  const stores = (list) => `<p><span class="hold-strip">${list.map(([name, g]) => `<span>${name}: <b>🌲 ${g.wood}</b> · <b>⛰️ ${g.stone}</b></span>`).join('')}</span></p>`;
+
   /* Nach Schaden entscheidet man selbst, was über Bord gegangen ist; false = Partie wurde neu begonnen */
   async function askSpill() {
     const game = G;
@@ -916,9 +919,13 @@
       const mend = !(P.spill && P.mend === undefined) && !P.spill;
       const choices = Array.from({ length: max - min + 1 }, (_, k) => min + k)
         .map((w) => `<button class="opt" data-wood="${w}"><b>${mend ? 'Zahlen' : 'Über Bord'}:</b> ${[w && `−${w} 🌲 Holz`, n - w && `−${n - w} ⛰️ Stein`].filter(Boolean).join(' und ')}</button>`).join('');
+      /* die Maschine hat vorläufig schon abgezogen: für die Anzeige zählt das wieder mit */
+      const s = mend ? P.mend : P.spill, fromStock = mend || s.unloaded, src = fromStock ? P.stock : P.cargo;
+      const full = { wood: src.wood + s.lost.wood, stone: src.stone + s.lost.stone };
+      const have = stores([['Frachtraum', fromStock ? P.cargo : full], ['Lager', fromStock ? full : P.stock]]);
       const title = mend ? '🔧 Reparatur bezahlen' : '🌊 Fracht geht verloren';
       const story = mend ? `Die Werft will ${n} Material. Womit zahlst du?` : `Der beschädigte Frachtraum fasst nicht mehr alles. ${n} ${n > 1 ? 'Plätze sind' : 'Platz ist'} zu viel. Was fliegt raus?`;
-      await new Promise((done) => modal(`<div class="result"><h2>${title}</h2><p class="story">${story}</p><div class="replies">${choices}</div></div>`,
+      await new Promise((done) => modal(`<div class="result"><h2>${title}</h2><p class="story">${story}</p>${have}<div class="replies">${choices}</div></div>`,
         (b) => { if (A.jettison(game, me, +b.dataset.wood)) { dlg.close(); done(); } }, 'event'));
       if (game !== G) return false;
       send(); render();
@@ -1013,8 +1020,9 @@
     const from = take ? G.warehouse : G.players[me].stock, got = { wood: 0, stone: 0 };
     const page = () => {
       const left = n - got.wood - got.stone;
+      const rest = () => ({ wood: from.wood - got.wood, stone: from.stone - got.stone });
       const button = (k, icon, name) => `<button class="opt" data-k="${k}" ${got[k] >= from[k] ? 'disabled' : ''}><b>${take ? '+1' : '−1'} ${icon} ${name}</b><small>${take ? 'im Stadtlager' : 'im Lager'}: ${from[k] - got[k]}</small></button>`;
-      modal(`<h2>${take ? 'Was nimmst du?' : 'Was gibst du ab?'}</h2><p class="dim">Noch ${left} von ${n}.</p><div class="replies">${button('wood', '🌲', 'Holz')}${button('stone', '⛰️', 'Stein')}</div>`, (b) => {
+      modal(`<h2>${take ? 'Was nimmst du?' : 'Was gibst du ab?'}</h2><p class="dim">Noch ${left} von ${n}.</p>${stores([['Frachtraum', G.players[me].cargo], ['Lager', take ? G.players[me].stock : rest()], ...(take ? [['Stadtlager', rest()]] : [])])}<div class="replies">${button('wood', '🌲', 'Holz')}${button('stone', '⛰️', 'Stein')}</div>`, (b) => {
         got[b.dataset.k]++;
         if (got.wood + got.stone < n) return page();
         dlg.close(); doAct({ ...a, give: got.wood });
