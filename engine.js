@@ -23,8 +23,10 @@
   /* Nr. 25 und 26, Preise noch zu testen: Abholung je Lieferung, Bestechung je Person */
   const PICKUP_FEE = 3;
   const BRIBE_FEE = { gold: 2, fame: 1 };
-  /* Rundenenden bis zum Angriff: Bestien jagen Schiffe, der Schlundwyrm die Stadt */
-  const FUSE = 3, WYRM_FUSE = 2, WYRM_FORCE = 2;
+  /* Rundenenden bis zum Angriff: Bestien jagen Schiffe, der Schlundwyrm jede Runde die Stadt */
+  const FUSE = 3, WYRM_FUSE = 1;
+  /* Ruf, den ein beschädigtes Gebäude im eigenen Viertel kostet, bis es repariert oder neu gebaut ist */
+  const BROKEN_FAME = 2;
 
   /* Was von der Zahl der Spieler abhängt. islands/least/green: Inseln beim Start, Mindestzahl, davon grün.
      dear, dearest: Aufschlag auf öffentliche Gebäude und auf das Denkmal, denn mehr Leute füllen dasselbe Stadtlager.
@@ -285,7 +287,8 @@
     G.players = heroes.map((h, i) => ({
       hero: h, look: opts.looks?.[i] || USUAL[h], name: heroOf({ hero: h, look: opts.looks?.[i] }).name + (i === 0 && !opts.online ? ' (Du)' : ''), q: table.ports[i][0], r: table.ports[i][1], level: 1,
       damage: 0, cargo: { wood: 0, stone: 0 }, stock: { wood: 1, stone: 1 }, gold: 2, lore: 0, fame: 0,
-      broken: { haus: 0, werk: 0, labor: 0 }, used: { shield: 0, gun: 0 }, cannons: 0, holds: 0, harpoons: h === 'rox' ? 2 : 1, towed: [], plots: 1, houses: 0, works: 0, labs: 0,
+      broken: { haus: 0, werk: 0, labor: 0 }, ruined: { haus: 0, werk: 0, labor: 0 }, tools: 0,
+      used: { shield: 0, gun: 0 }, spent: { shield: 0, gun: 0 }, cannons: 0, holds: 0, harpoons: h === 'rox' ? 2 : 1, towed: [], plots: 1, houses: 0, works: 0, labs: 0,
       sailors: [{ name: 'Piet', v: 2 }, { name: 'Ysa', v: 3 }], clerks: [2], staff: [], finds: [], errands: [], tracks: { militaer: 0, wirtschaft: 0, forschung: 0 },
       workers: [], passed: false, worked: {}, vouchers: { hire: 0, trade: 0 }, peak: 0,
       deeds: { harvest: 0, high: 0, low: 0, boards: 0, kills: 0, intercepts: 0, orders: 0 },
@@ -372,7 +375,7 @@
     if (!spots.length) return null;
     const p = pick(G, spots), at = { id: G.nextId++, q: p.q, r: p.r };
     const b = boss
-      ? { ...at, level: 1, boss: true, name: 'Schlundwyrm', power: 10, hp: 3, fuse: WYRM_FUSE, aim: wyrmAim(G) }
+      ? { ...at, level: 1, boss: true, name: 'Schlundwyrm', power: 10, hp: 3, fuse: WYRM_FUSE }
       : { ...at, level: near ? near.level : int(G, 3), boss: false, ...newBeast(G, pick(G, Object.keys(BEASTS))) };
     G.beasts.push(b);
     return b;
@@ -393,12 +396,23 @@
     return out.length ? out.reduce((a, i) => (far(i) < far(a) ? i : a)) : null;
   }
 
-  /* Der Wyrm nimmt sich reihum die öffentlichen Gebäude und die Viertel vor (null = öffentlich) */
-  function wyrmAim(G, last) {
-    const order = [null, ...G.players.keys()];
-    let n = last === undefined ? 0 : (order.indexOf(last) + 1) % order.length;
-    if (order[n] === null && !EXPOSED.some((id) => G.built[id])) n++;
-    return order[n];
+  /* Der Wyrm trifft jede Runde bei jedem ein Gebäude im eigenen Viertel. Steht dort keines mehr,
+     nimmt er ein öffentliches. Sind alle Gebäude zerstört, haben alle verloren. */
+  const homeStands = (P) => P.houses + P.works + P.labs > 0;
+  const allRazed = (G) => !!G.razed && !G.players.some(homeStands) && !EXPOSED.some((id) => G.built[id]);
+  function wyrmStrikes(G) {
+    /* erst die Viertel, dann die Treffer auf die Stadt: so deckt das Geschütz zuerst das eigene Haus */
+    const bare = inOrder(G).filter((i) => !homeStands(G.players[i]));
+    for (const i of inOrder(G).filter((i) => !bare.includes(i))) {
+      log(G, `🐉 Der Schlundwyrm peitscht das Viertel von ${G.players[i].name}!`);
+      if (defend(G, i, 1, true)) strike(G, i, 1);
+    }
+    for (const i of bare) {
+      log(G, `🐉 Der Schlundwyrm peitscht die öffentlichen Gebäude (bei ${G.players[i].name} steht nichts mehr)!`);
+      if (!EXPOSED.some((id) => G.built[id])) strike(G, null, 1);     // nichts zu treffen: keine Ladung verschwenden
+      else if (defend(G, null, 1, true)) strike(G, null, 1);
+    }
+    if (allRazed(G)) G.lost = true;
   }
 
   /* Am Rundenende: Uhren laufen ab, wer bei null ist, schlägt zu */
@@ -412,10 +426,8 @@
         continue;
       }
       if (b.boss) {
-        log(G, `🐉 Der Schlundwyrm peitscht ${b.aim === null ? 'die öffentlichen Gebäude' : 'das Viertel von ' + G.players[b.aim].name} (Wucht ${WYRM_FORCE})!`);
-        const rest = defend(G, b.aim, WYRM_FORCE);
-        if (rest) strike(G, b.aim, rest);
-        b.fuse = WYRM_FUSE; b.aim = wyrmAim(G, b.aim);
+        wyrmStrikes(G);
+        b.fuse = WYRM_FUSE;
         continue;
       }
       const i = prey(G, b);
@@ -450,24 +462,51 @@
   const forceOf = (G, isl) => (G.round < 4 || isl.resist <= 2 ? 1 : isl.resist === 3 ? 2 : 3);
 
   /* Ätherschild (heiles Labor) und Stadtgeschütz (Militär 1 und 3, braucht Regierungssitz und heile Werkstatt):
-     Ladungen, die sich mit jedem Wind erneuern */
+     Ladungen, die sich mit jedem Wind erneuern. Nur was gegen den Wyrm verbraucht wurde (spent), bleibt leer,
+     bis man es nachlädt. */
   const guns = (P) => (P.tracks.militaer >= 3 ? 2 : P.tracks.militaer >= 1 ? 1 : 0);
-  const shieldLeft = (P) => Math.max(0, (intact(P, 'labor') > 0 ? 1 : 0) - P.used.shield);
-  const gunLeft = (G, P) => (works(G, 'rat') && intact(P, 'werk') > 0 ? Math.max(0, guns(P) - P.used.gun) : 0);
+  const shieldCap = (P) => (intact(P, 'labor') > 0 ? 1 : 0);
+  const gunCap = (G, P) => (works(G, 'rat') && intact(P, 'werk') > 0 ? guns(P) : 0);
+  const spent = (P, id) => P.spent?.[id] || 0;
+  const shieldLeft = (P) => Math.max(0, shieldCap(P) - P.used.shield - spent(P, 'shield'));
+  const gunLeft = (G, P) => Math.max(0, gunCap(G, P) - P.used.gun - spent(P, 'gun'));
+  const RELOADS = { gun: 'Stadtgeschütz', shield: 'Ätherschild' };
+  function reloadOptions(G, pi) {
+    const P = G.players[pi], cap = { gun: gunCap(G, P), shield: shieldCap(P) };
+    const missing = P.stock.wood + P.stock.stone > 0 ? [] : ['1 Holz oder Stein'];
+    return Object.entries(RELOADS).filter(([id]) => cap[id] > 0 && spent(P, id) > 0).map(([id, name]) => ({
+      id: 'reload:' + id, label: `${name} neu laden`, cost: '1 Holz oder Stein',
+      detail: `1 Holz oder Stein · vom Schlundwyrm leergeschossen, kostet keinen Arbeiter`, missing, ok: !missing.length }));
+  }
+  function reload(G, pi, id, give) {
+    const P = G.players[pi];
+    if (!reloadOptions(G, pi).some((o) => o.id === id && o.ok)) return false;
+    const kind = id.split(':')[1];
+    takeGoods(P.stock, 1, give);
+    P.spent[kind]--;
+    log(G, `${kind === 'gun' ? '💥' : '🔮'} ${P.name} lädt neu: ${RELOADS[kind]}.`);
+    return true;
+  }
 
-  /* Wie viel Wucht nach Geschütz und Schild übrig bleibt */
-  function defend(G, owner, force) {
+  /* Wie viel Wucht nach Geschütz und Schild übrig bleibt. Gegen den Wyrm (wyrm) bleibt die Ladung leer. */
+  function defend(G, owner, force, wyrm) {
     const crew = owner === null ? inOrder(G).map((i) => G.players[i]) : [G.players[owner]];
     for (const P of crew) {
       const n = Math.min(force, gunLeft(G, P));
       if (!n) continue;
-      P.used.gun += n; force -= n;
+      if (wyrm) (P.spent ||= {}).gun = spent(P, 'gun') + n; else P.used.gun += n;
+      force -= n;
       if (owner === null) G.flags[G.players.indexOf(P)]++;
       log(G, `💥 Stadtgeschütz (${P.name}) nimmt dem Einschlag ${n} Wucht.`);
     }
     if (owner !== null) {
       const n = Math.min(force, shieldLeft(G.players[owner]));
-      if (n) { G.players[owner].used.shield += n; force -= n; log(G, `🔮 Ätherschild (${G.players[owner].name}) fängt ${n} Wucht ab.`); }
+      if (n) {
+        const P = G.players[owner];
+        if (wyrm) (P.spent ||= {}).shield = spent(P, 'shield') + n; else P.used.shield += n;
+        force -= n;
+        log(G, `🔮 Ätherschild (${P.name}) fängt ${n} Wucht ab${wyrm ? ' und muss neu geladen werden' : ''}.`);
+      }
     }
     return force;
   }
@@ -481,18 +520,24 @@
         return;
       }
       const id = CIVIC.find((x) => G.broken[x]);
-      if (id) { delete G.built[id]; delete G.broken[id]; log(G, `🔥 ${PUBLIC[id].name} ist zerstört.`); }
+      if (id) { delete G.built[id]; delete G.broken[id]; G.razed = true; log(G, `🔥 ${PUBLIC[id].name} ist zerstört.`); }
       else log(G, '🏰 Die Stadt bebt.');
       return;
     }
     const P = G.players[owner];
     const whole = KINDS.flatMap((k) => Array(intact(P, k)).fill(k));
     if (whole.length) {
-      for (const k of whole.slice(0, force)) { P.broken[k]++; log(G, `🏚️ ${P.name}: ${BUILDINGS[k].name} beschädigt.`); }
+      for (const k of whole.slice(0, force)) { P.broken[k]++; P.fame -= BROKEN_FAME; log(G, `🏚️ ${P.name}: ${BUILDINGS[k].name} beschädigt (−${BROKEN_FAME} Ruf).`); }
+      P.tools = Math.min(P.tools || 0, intact(P, 'werk'));    // der Werkstattbonus fällt sofort weg
+      rate(P);
       return;
     }
     const k = KINDS.find((x) => P.broken[x]);
-    if (k) { P.broken[k]--; P[COUNT[k]]--; P.plots++; log(G, `🔥 ${P.name}: ${BUILDINGS[k].name} ist zerstört, der Bauplatz bleibt.`); }
+    if (k) {
+      P.broken[k]--; P[COUNT[k]]--; P.plots++; G.razed = true;
+      if (P.ruined) P.ruined[k]++;                          // Ruf und Arbeitskraft kommen erst mit dem Neubau zurück
+      log(G, `🔥 ${P.name}: ${BUILDINGS[k].name} ist zerstört, der Bauplatz bleibt.`);
+    }
     else if (P.plots > 0) { P.plots--; log(G, `🏰 ${P.name} verliert ein freies Bruchstück.`); }
     else log(G, '🏰 Die Stadt bebt.');
   }
@@ -518,7 +563,7 @@
   function payRange(G, pi, id) {
     const P = G.players[pi], [kind, arg] = id.split(':');
     const from = kind === 'steal' ? G.warehouse : P.stock;
-    const n = kind === 'market' ? 2 : kind === 'steal' ? Math.min(2, from.wood + from.stone) : kind === 'repair' ? repairable(G, pi, arg === 'own').n : 0;
+    const n = kind === 'reload' ? 1 : kind === 'market' ? 2 : kind === 'steal' ? Math.min(2, from.wood + from.stone) : kind === 'repair' ? repairable(G, pi, arg === 'own').n : 0;
     const min = Math.max(0, n - from.stone), max = Math.min(n, from.wood);
     return max > min ? [min, max, n] : null;
   }
@@ -531,7 +576,18 @@
     }
   }
 
-  const sailorWorker = (P, s) => ({ kind: 'sailor', name: s.name, skill: s.skill, plus: s.plus, ether: s.v + intact(P, 'werk'), fight: s.v, used: !!s.tired });
+  /* Werte aus Grundwert (base) und Werkstattbonus (tools). Je beschädigtem oder zerstörtem Wohnhaus
+     zählt ein Angestellter 0, gibt es keinen mehr, ein Matrose. */
+  function rate(P) {
+    const dull = P.broken.haus + (P.ruined?.haus || 0);
+    const idle = new Set([...P.workers.filter((w) => w.kind === 'clerk'), ...P.workers.filter((w) => w.kind === 'sailor')].slice(0, dull));
+    for (const w of P.workers) {
+      if (!w.base) continue;                                // ältere Spielstände: gilt ab der nächsten Runde
+      for (const [k, v] of Object.entries(w.base)) w[k] = idle.has(w) ? 0 : v + (k === 'fight' ? 0 : P.tools);
+    }
+  }
+  const worker = (kind, base, more) => ({ kind, ...more, base, ...base, used: false });
+  const sailorWorker = (P, s) => ({ ...worker('sailor', { ether: s.v, fight: s.v }, { name: s.name, skill: s.skill, plus: s.plus }), used: !!s.tired });
 
   /* Angeheuerte steigen im Hafen ein und können sofort handeln */
   function embark(G, P) {
@@ -539,15 +595,18 @@
     for (const s of P.sailors.filter((x) => x.waiting)) {
       delete s.waiting;
       P.workers.push(sailorWorker(P, s));
+      rate(P);
       log(G, `⚓ ${s.name} geht bei ${P.name} an Bord.`);
     }
   }
 
   function refreshWorkers(P) {
     const h = HEROES[P.hero];
-    P.workers = [{ kind: 'hero', city: h.city + intact(P, 'werk'), ether: h.ether + intact(P, 'werk'), fight: h.ether, used: false }];
+    P.tools = intact(P, 'werk');
+    P.workers = [worker('hero', { city: h.city, ether: h.ether, fight: h.ether })];
     P.sailors.forEach((s) => { delete s.tired; if (!s.waiting) P.workers.push(sailorWorker(P, s)); });
-    P.clerks.forEach((v) => P.workers.push({ kind: 'clerk', city: v + intact(P, 'werk'), used: false }));
+    P.clerks.forEach((v) => P.workers.push(worker('clerk', { city: v })));
+    rate(P);
     P.passed = false;
     P.worked = {};                       // Tagwerk geht je Runde wieder
     delete P.stuck; delete P.rerolled; delete P.refreshed; delete P.picked;
@@ -565,7 +624,8 @@
     if (id === 'wirtschaft' && n === 4) { P.stock.wood += 3; P.stock.stone += 3; P.gold += 3; }
     if (id === 'wirtschaft' && n === MAX_LEVEL) {
       P.clerks.push(1);
-      P.workers.push({ kind: 'clerk', city: 1 + intact(P, 'werk'), used: false });
+      P.workers.push(worker('clerk', { city: 1 }));
+      rate(P);
     }
     if (id === 'militaer' && n === MAX_LEVEL) {
       const taken = P.sailors.map((s) => s.name);
@@ -1130,12 +1190,15 @@
     });
   }
 
+  /* Nr. 30: nicht bloß zu teuer, sondern gar nicht möglich (Gebäude fehlt oder ist beschädigt, ausgereizt, schon getan) */
+  const isOff = (missing) => missing.some((m) => m.startsWith('nicht möglich') || Object.values(PUBLIC).some((b) => m === b.name || m === `${b.name} (beschädigt)`));
+
   /* Liste aller Stadtaktionen samt Kosten und dem, was fehlt, für UI und KI */
   function cityOptions(G, pi, value, kind, voucher) {
     const P = G.players[pi], out = [];
     const add = (id, label, cost, effect, missing, swap) => {
       const miss = missing.filter(Boolean);
-      out.push({ id, label, cost, detail: `${cost} · ${effect}`, missing: miss, ok: !miss.length, swap: !!(miss.length && swap) });
+      out.push({ id, label, cost, detail: `${cost} · ${effect}`, missing: miss, ok: !miss.length, off: isOff(miss), swap: !!(miss.length && swap) });
     };
     const waived = voucher ? VOUCHERS[voucher].building : null;
     const house = (id) => (id === waived || works(G, id) ? '' : `${PUBLIC[id].name}${G.broken[id] ? ' (beschädigt)' : ''}`);
@@ -1234,7 +1297,14 @@
       takeGoods(P.stock, n, give);
       if (!own) G.flags[pi] += n;
       log(G, `🛠️ ${P.name}: ${n} ${own ? 'Gebäude im eigenen Viertel' : 'öffentliche Gebäude'} repariert.`);
-      if (own) for (const k of ['werk', 'labor', 'haus']) { const m = Math.min(n, P.broken[k]); P.broken[k] -= m; n -= m; }
+      if (own) {
+        for (const k of ['werk', 'labor', 'haus']) {
+          const m = Math.min(n, P.broken[k]);
+          P.broken[k] -= m; n -= m; P.fame += m * BROKEN_FAME;
+          if (k === 'werk') P.tools = (P.tools || 0) + m;       // der Bonus ist sofort wieder da
+        }
+        rate(P);
+      }
       else for (const id of CIVIC) if (n > 0 && G.broken[id]) { delete G.broken[id]; n--; }
     } else if (kind === 'build') {
       const c = buildCost(P, arg, value);
@@ -1248,6 +1318,11 @@
       if (arg === 'werk') P.works++;
       if (arg === 'labor') { P.labs++; P.fame += 3; }
       log(G, `🔨 ${P.name} baut: ${BUILDINGS[arg].name}.`);
+      if (P.ruined?.[arg]) {
+        P.ruined[arg]--; P.fame += BROKEN_FAME;
+        rate(P);
+        log(G, `🌱 Der Neubau bringt ${P.name} ${BROKEN_FAME} Ruf zurück.`);
+      }
     } else if (kind === 'order') {
       const o = G.orders[+arg];
       P.stock.wood -= o.wood; P.stock.stone -= o.stone;
@@ -1299,6 +1374,7 @@
       G.tavern[+arg] = newSailor(G);
       log(G, `🍺 ${P.name} heuert ${s.name} an (${SKILLS[s.skill].name}).`);
       embark(G, P);
+      rate(P);
     }
     else if (kind === 'staff') { P.gold -= STAFF[arg].gold; P.staff.push(arg); log(G, `🤝 ${P.name} stellt an: ${STAFF[arg].name}.`); }
     else if (kind === 'swap') {
@@ -1376,6 +1452,11 @@
     G.tavern.shift(); G.tavern.push(newSailor(G));          // in der Taverne wechselt jede Runde ein Gesicht
     for (const id of CIVIC) if (G.built[id] && G.requests[id] == null) newRequest(G, id);
     beastsAct(G);
+    if (G.lost) {
+      G.over = true;
+      log(G, '🏚️ Alle Gebäude sind zerstört. Die Stadt ist verloren, niemand wird den Rat führen.');
+      return;
+    }
     // Die Welt wächst nach: kahle Ränder werden neu besiedelt
     const green = G.islands.filter((x) => !x.barren).length;
     for (const isl of G.islands.filter((x) => x.barren && dist(x, CENTER) >= 4).slice(0, Math.max(0, tableOf(G).green - green))) isl.barren = false;
@@ -1384,7 +1465,7 @@
       G.islands.push(freshIsland(G, pick(G, spots), int(G, 3)));
     }
     if (G.round % 3 === 0 && G.beasts.filter((b) => !b.boss).length < tableOf(G).beasts) spawnBeast(G, false);
-    if (G.round === 7) { spawnBeast(G, true); log(G, `🐉 Aus dem Abgrund steigt der Schlundwyrm! Drei Treffer bezwingen ihn, jeder schwächt ihn, sonst greift er alle ${WYRM_FUSE} Runden die Stadt an.`); }
+    if (G.round === 7) { spawnBeast(G, true); log(G, '🐉 Aus dem Abgrund steigt der Schlundwyrm! Drei Treffer bezwingen ihn, jeder schwächt ihn, sonst trifft er jede Runde bei jedem ein Gebäude.'); }
     log(G, `— Runde ${G.round} —`);
     if (G.round === G.finale) log(G, `🔔 Das Finale beginnt: noch ${FINALE_ROUNDS} Runden. Der Hafen schützt nicht mehr, Siege über Ranghöhere zählen doppelt, Kanonen gibt es auch ohne Handelshaus.`);
     if (!hasMove(G, G.current)) nextTurn(G);
@@ -1422,7 +1503,7 @@
       ...lack(P, { gold: PICKUP_FEE })].filter(Boolean);
     return { id: 'pickup', label: 'Fracht abholen lassen', cost: `${PICKUP_FEE} Gold`,
       detail: `${PICKUP_FEE} Gold · das Flugschiff bringt Fracht und Bruchstücke heim, kostet keinen Arbeiter${voucher ? ' · 🎟️ mit Gutschein' : ''}`,
-      missing, ok: !missing.length, voucher };
+      missing, ok: !missing.length, off: isOff(missing), voucher };
   }
   /* what = { wood, stone, towed }: wie viel abgeholt wird */
   function pickup(G, pi, what) {
@@ -1450,7 +1531,7 @@
     const missing = [house, ...lack(P, BRIBE_FEE)].filter(Boolean);
     const cost = `${BRIBE_FEE.gold} Gold, ${BRIBE_FEE.fame} Ruf`;
     return pending(P).map(({ id, name }) => ({ id, label: `Sofort holen: ${name}`, cost,
-      detail: `${cost} · Bestechung in der Taverne, ist sofort da, kostet keinen Arbeiter`, missing, ok: !missing.length }));
+      detail: `${cost} · Bestechung in der Taverne, ist sofort da, kostet keinen Arbeiter`, missing, ok: !missing.length, off: isOff(missing) }));
   }
   function bribe(G, pi, id) {
     const P = G.players[pi];
@@ -1458,12 +1539,13 @@
     const x = pending(P).find((y) => y.id === id);
     P.gold -= BRIBE_FEE.gold; P.fame -= BRIBE_FEE.fame;
     if (x.sailor) { delete x.sailor.waiting; P.workers.push(sailorWorker(P, x.sailor)); }
-    else P.workers.push({ kind: 'clerk', city: x.clerk + intact(P, 'werk'), used: false });
+    else P.workers.push(worker('clerk', { city: x.clerk }));
+    rate(P);
     log(G, `🤝 ${P.name} besticht in der Taverne: ${x.sailor ? x.sailor.name : 'ein Angestellter'} ist sofort da.`);
     return true;
   }
   /* Aktionen ohne Arbeiter, die neben den Stadtaktionen stehen */
-  const extraOptions = (G, pi) => [pickupOption(G, pi), ...bribeOptions(G, pi)];
+  const extraOptions = (G, pi) => [pickupOption(G, pi), ...bribeOptions(G, pi), ...reloadOptions(G, pi)];
 
   /* Für den Export: jeder Einsatz als Zeile, auch Flüge, die nicht im Logbuch stehen */
   function record(G, P, w, a) {
@@ -1478,6 +1560,7 @@
     if (a.type === 'refresh') return refresh(G, pi, a.pay);
     if (a.type === 'pickup') return pickup(G, pi, a);
     if (a.type === 'bribe') return bribe(G, pi, a.id);
+    if (a.type === 'reload') return reload(G, pi, a.id, a.give);
     if (a.type === 'voucher') {
       const o = voucherOptions(G, pi).find((x) => x.id === a.id);
       if (!o || !o.ok) return false;
@@ -1570,7 +1653,7 @@
     return s;
   }
 
-  const api = { PICKUP_FEE, BRIBE_FEE, pickupOption, bribeOptions, extraOptions, isHuman, payRange, guardValue, FLAG_FAME, monumentNeeds, baseValue, riskNeed, hull, stakes, outsider, RANK_GAP, MAX_HOLDS, SKILLS, skillText, boost, TIERS, sailorTotal, STAFF, ERRANDS, FINDS, REQUESTS, SPIKE, fightValue, hasRoom, sailorRoom, hireFee, trackGold, buildCost, prey, canRide, dieBonus, RIDE_FAME, RIDE_NEED, RIDE_DMG, R, HULL, MAX_ROUND, MAX_LEVEL, LEVEL_TEXT, BEASTS, VOUCHERS, voucherOptions, refreshOptions, reward, rewardText, guns, gainLevel, inFinale, lastRound, startSpots, place, spillRange, jettison, log, note, copy, DIRS, DIR_NAMES, LEVELS, HEROES, heroOf, faceOf, EVENTS, BUILDINGS, PUBLIC, TRACKS, ALL,
+  const api = { BROKEN_FAME, reloadOptions, PICKUP_FEE, BRIBE_FEE, pickupOption, bribeOptions, extraOptions, isHuman, payRange, guardValue, FLAG_FAME, monumentNeeds, baseValue, riskNeed, hull, stakes, outsider, RANK_GAP, MAX_HOLDS, SKILLS, skillText, boost, TIERS, sailorTotal, STAFF, ERRANDS, FINDS, REQUESTS, SPIKE, fightValue, hasRoom, sailorRoom, hireFee, trackGold, buildCost, prey, canRide, dieBonus, RIDE_FAME, RIDE_NEED, RIDE_DMG, R, HULL, MAX_ROUND, MAX_LEVEL, LEVEL_TEXT, BEASTS, VOUCHERS, voucherOptions, refreshOptions, reward, rewardText, guns, gainLevel, inFinale, lastRound, startSpots, place, spillRange, jettison, log, note, copy, DIRS, DIR_NAMES, LEVELS, HEROES, heroOf, faceOf, EVENTS, BUILDINGS, PUBLIC, TRACKS, ALL,
     dist, isCity, inPort, inBoard, newGame, act, odds, resolve, forecast, range, reachable, harvestable, boardable, boardValue, targets,
     workersFor, idle, cityOptions, cargoUsed, cargoFree, score, trackSwing, swingText, CONTEST, intact, works, threats, interceptable, RESCUE_FAME, repairable, shieldLeft, gunLeft, secondWind, again, tableOf, rivals, listText, contestIn, publicCost, pubAt, TRIO_TEXT };
   root.Aether = api;

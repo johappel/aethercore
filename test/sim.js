@@ -58,7 +58,7 @@ for (let seed = 1; seed <= 300; seed++) {
     }
     assert(G.warehouse.wood >= 0 && G.warehouse.stone >= 0);
   }
-  assert(G.round <= A.MAX_ROUND && G.round === A.lastRound(G), `Ende in Runde ${G.round}, Seed ${seed}`);
+  assert(G.round <= A.MAX_ROUND && (G.lost || G.round === A.lastRound(G)), `Ende in Runde ${G.round}, Seed ${seed}`);
   const s = G.players.map((_, i) => A.score(G, i).total);
   for (const P of G.players) stats.errands += Object.values(P.quests?.step || {}).reduce((a, b) => a + b, 0);
   stats.games++; stats.rounds += G.round; stats.score += s[0] + s[1];
@@ -159,16 +159,63 @@ for (const [pay, gold, lore] of [['gold', 3, 2], ['lore', 5, 1]]) {
   assert.strictEqual(A.dist(b, me), 1);
   assert.strictEqual(b.fuse, 3);
 }
-// Schlundwyrm: trifft die Stadt, danach ist ein anderes Ziel dran
+// Schlundwyrm (Nr. 31–33): jede Runde ein Gebäude je Spieler, Schaden wirkt sofort, Abwehr muss neu geladen werden
 {
-  const F = A.newGame({ seed: 10 });
-  F.islands = [];
-  F.round = 7;
-  F.beasts = [{ id: 999, q: -5, r: 0, level: 1, boss: true, name: 'Schlundwyrm', power: 9, hp: 3, fuse: 1, aim: 0 }];
-  F.players[0].houses = 2;
-  while (F.round === 7) A.act(F, { type: 'pass' });
-  assert.strictEqual(F.players[0].broken.haus, 2, 'Wyrm trifft das Viertel');
-  assert.strictEqual(F.beasts.find((b) => b.boss).aim, 1);
+  const wyrm = () => ({ id: 999, q: -5, r: 0, level: 1, boss: true, name: 'Schlundwyrm', power: 9, hp: 3, fuse: 1 });
+  const game = () => { const F = A.newGame({ seed: 10, humans: [0, 1] }); F.islands = []; F.round = 7; F.beasts = [wyrm()]; return F; };
+  const next = (F) => { const r = F.round; F.players.forEach((P) => { P.passed = false; }); while (F.round === r && !F.over) A.act(F, { type: 'pass' }); };
+  const values = (P, kind) => P.workers.filter((w) => w.kind === kind).map((w) => w.city ?? w.ether);
+
+  let F = game(), me = F.players[0], foe = F.players[1];
+  me.houses = 3; me.clerks = [2, 1]; foe.works = 1; me.fame = foe.fame = 10;
+  next(F);
+  assert.deepStrictEqual([me.broken.haus, foe.broken.werk, me.fame, foe.fame], [1, 1, 8, 8], 'je Spieler ein Gebäude, −2 Ruf');
+  assert.deepStrictEqual(values(me, 'clerk'), [0, 1], 'ein Angestellter zählt 0');
+  assert.deepStrictEqual(values(foe, 'clerk'), [2], 'ohne Werkstatt kein Bonus mehr');
+  next(F);
+  assert.deepStrictEqual([me.broken.haus, foe.works, foe.ruined.werk, foe.fame], [2, 0, 1, 8], 'erst die heilen, dann zerstört');
+  assert.deepStrictEqual(values(me, 'clerk'), [0, 0]);
+  next(F);
+  assert.deepStrictEqual(values(me, 'sailor'), [0, 3], 'ohne Angestellten trifft es einen Matrosen');
+
+  // Reparatur gibt Ruf und Wert sofort zurück, der Neubau nach der Zerstörung ebenso
+  Object.assign(me, { stock: { wood: 5, stone: 5 }, fame: 4 }); F.current = 0; F.done = {};
+  const hero = me.workers.findIndex((w) => w.kind === 'hero');
+  assert(A.act(F, { type: 'city', worker: hero, id: 'repair:own' }));
+  assert.deepStrictEqual([me.broken.haus, me.fame, values(me, 'clerk'), values(me, 'sailor')], [2, 6, [0, 0], [2, 3]]);
+  foe.stock = { wood: 5, stone: 5 }; F.current = 1; F.done = {};
+  const fame = foe.fame;
+  assert(A.act(F, { type: 'city', worker: foe.workers.findIndex((w) => w.kind === 'clerk'), id: 'build:werk' }));
+  assert.deepStrictEqual([foe.fame, foe.ruined.werk, values(foe, 'clerk')], [fame + 2, 0, [2]], 'Bonus der neuen Werkstatt erst nächste Runde');
+
+  // Abwehr: ein Treffer leert die Ladung, auch für das Schiff, bis man nachlädt
+  F = game(); me = F.players[0]; foe = F.players[1];
+  F.built.rat = 1; me.works = me.labs = 1; me.tracks.militaer = 1; me.stock = { wood: 2, stone: 0 };
+  next(F);
+  assert.deepStrictEqual([me.broken, A.gunLeft(F, me), A.shieldLeft(me)], [{ haus: 0, werk: 0, labor: 0 }, 0, 1], 'erst das Geschütz');
+  next(F);
+  assert.deepStrictEqual([me.broken, A.shieldLeft(me)], [{ haus: 0, werk: 0, labor: 0 }, 0], 'dann der Schild');
+  next(F);
+  assert.deepStrictEqual(me.broken, { haus: 0, werk: 0, labor: 1 }, 'leer schützt nicht mehr');
+  me.stock = { wood: 1, stone: 0 }; F.current = 0; F.done = {};
+  const workers = JSON.stringify(me.workers);
+  assert(A.act(F, { type: 'reload', id: 'reload:gun' }));
+  assert.deepStrictEqual([A.gunLeft(F, me), me.stock.wood, JSON.stringify(me.workers)], [1, 0, workers], 'ohne Arbeiter, 1 Material');
+  assert(!A.act(F, { type: 'reload', id: 'reload:gun' }));
+
+  // Leeres Viertel: ein öffentliches Gebäude. Ist alles zerstört, verlieren alle
+  F = game(); F.built = { handel: 1, rat: 1 };
+  next(F);
+  assert(F.over && F.lost && !F.built.handel && F.built.rat, 'zwei Treffer, der Regierungssitz zählt nicht');
+
+  // Nr. 30: gar nicht möglich (off) gegen nur zu teuer
+  F = game(); me = F.players[0]; me.gold = 0;
+  const off = (id) => A.cityOptions(F, 0, 2).find((o) => o.id === id).off;
+  assert(off('cannon') && off('track:militaer:gold'), 'Gebäude fehlt');
+  F.built.handel = F.built.rat = 1;
+  assert(!off('cannon') && !off('track:militaer:gold'), 'nur zu teuer');
+  me.tracks.militaer = 6;
+  assert(off('track:militaer:gold'), 'höchste Stufe');
 }
 assert.strictEqual(A.newGame({ seed: 1 }).beasts.length, 0, 'erste Runde friedlich');
 // Anführer: im Hafen Äther oder Stadt, draußen nur Äther

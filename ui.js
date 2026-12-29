@@ -292,7 +292,7 @@
       const own = all.map((x) => x.missing.filter((m) => !shared.includes(m)).join(', ')).filter(Boolean).join(' oder ');
       const cost = all.map((x) => x.cost).join(' oder ');
       return [{ id: 'track:' + id, label: `Einfluss: ${A.TRACKS[id]}`, cost, detail: cost + o.detail.slice(o.cost.length),
-        missing: ok ? [] : [...shared, own].filter(Boolean), ok }];
+        missing: ok ? [] : [...shared, own].filter(Boolean), ok, off: all.every((x) => x.off) }];
     });
   }
   /* Stadtaktionen samt denen ohne Arbeiter. Ein Gutschein gilt für alles seiner Art und braucht keinen Arbeiter;
@@ -313,6 +313,7 @@
     if (kind === 'track' && id.split(':').length === 2) return askTrack(arg, worker);
     if (kind === 'pickup') return askPickup();
     if (kind === 'bribe') return doAct({ type: 'bribe', id });
+    if (kind === 'reload') return doAct({ type: 'reload', id });
     return doAct(voucher ? { type: 'voucher', id } : { type: 'city', worker, id });
   }
   /* Womit zahlen? Gefragt wird auch bei nur einer Möglichkeit, damit nichts aus Versehen ausgegeben wird */
@@ -505,7 +506,7 @@
   function showCosts(want = tab) {
     const P = G.players[me];
     const value = cityValue(me);
-    const groups = groupsOf(byTrack(byFace([...A.cityOptions(G, me, value), ...A.extraOptions(G, me)]))), open = openGroup(groups, want);
+    const groups = groupsOf(byTrack(byFace([...A.cityOptions(G, me, value), ...A.extraOptions(G, me)])), true), open = openGroup(groups, want);
     const rows = open.list.map((o) => `<tr class="${o.ok ? 'ok' : ''}"><th scope="row">${o.label}</th><td>${o.cost}</td><td>${o.ok ? '✅ bezahlbar' : `${lack(o)}${o.swap ? `<br>⚖️ ${SWAP_HINT}` : ''}`}</td></tr>`).join('');
     modal(`<h2>Kostenübersicht</h2><p class="dim">Lager: 🌲${P.stock.wood} ⛰️${P.stock.stone} · 🪙${P.gold} · 📘${P.lore} · Stadtlager: 🌲${G.warehouse.wood} ⛰️${G.warehouse.stone}<br>Gerechnet mit Stadtwert ${value} (ab 3 spart er beim Bauen 1 Material).</p>
       ${tabBar(groups, open)}
@@ -582,11 +583,14 @@
       <table class="table"><thead><tr><th></th><th>Du</th>${foes().map((i) => `<th>${nameOf(i)}</th>`).join('')}</tr></thead><tbody>${rows}<tr><th scope="row">Gesamt</th>${s.map((x) => `<td><b>${x.total}</b></td>`).join('')}</tr></tbody></table>`, shut, 'report', shut);
   }
 
-  const TABS = [['bauen', 'Bauen', ['build', 'repair', 'public']], ['liefern', 'Arbeit', ['work', 'order', 'request']],
+  const TABS = [['bauen', 'Bauen', ['build', 'repair', 'reload', 'public']], ['liefern', 'Arbeit', ['work', 'order', 'request']],
     ['handel', 'Handel', ['cannon', 'hold', 'harpoon', 'swap', 'market', 'steal', 'pickup']], ['leute', 'Leute', ['hire', 'replace', 'staff', 'bribe']], ['einfluss', 'Einfluss', ['track']]];
   let tab = null;
-  /* Stadtaktionen je Reiter, in der Aktionsleiste und in der Kostenübersicht gleich. Die Zahl sagt, wie viel dort gerade geht */
-  const groupsOf = (opts) => TABS.map(([id, name, kinds]) => ({ id, name, list: opts.filter((o) => kinds.includes(o.id.split(':')[0])) })).filter((g) => g.list.length);
+  /* Stadtaktionen je Reiter, in der Aktionsleiste und in der Kostenübersicht gleich. Die Zahl sagt, wie viel dort gerade geht.
+     Nr. 30: In der Aktionsleiste fehlt ein Reiter, in dem gar nichts möglich ist (zu teuer zählt nicht).
+     Die Kostenübersicht behält alle (all), damit man sieht, was ein Gebäude freischaltet. */
+  const groupsOf = (opts, all) => TABS.map(([id, name, kinds]) => ({ id, name, list: opts.filter((o) => kinds.includes(o.id.split(':')[0])) }))
+    .filter((g) => g.list.length && (all || g.list.some((o) => !o.off || o.voucher)));
   const openGroup = (groups, want) => groups.find((g) => g.id === want) || groups.find((g) => g.list.some((o) => o.ok)) || groups[0];
   const tabBar = (groups, open) => `<div class="tabs" role="tablist">${groups.map((g) => {
     const n = g.list.filter((o) => o.ok).length;
@@ -642,9 +646,9 @@
         }).join('') + '</div>';
     }
     const opts = cityList(city ? sel : undefined);          // ohne Stadtarbeiter nur Gutscheine und Aktionen ohne Arbeiter
-    if (opts.length) {
+    const groups = groupsOf(opts), open = openGroup(groups, tab);
+    if (open) {
       const button = optionButton;
-      const groups = groupsOf(opts), open = openGroup(groups, tab);
       const yes = open.list.filter((o) => o.ok), no = open.list.filter((o) => !o.ok);
       html += tabBar(groups, open) +
         `<div class="choices">${yes.map(button).join('') || '<p class="note none">Hier geht gerade nichts.</p>'}${open.id === 'leute' ? refreshButtons() : ''}</div>` +
@@ -951,10 +955,10 @@
     const s = G.players.map((_, i) => A.score(G, i)), top = Math.max(...s.map((x) => x.total));
     const order = [me, ...foes()], first = order.filter((i) => s[i].total === top);
     const rows = Object.keys(s[me].parts).map((k) => `<tr><th scope="row">${k}</th>${order.map((i) => `<td>${s[i].parts[k]}</td>`).join('')}</tr>`).join('');
-    const title = first.length > 1 ? (first.length === order.length ? 'Unentschieden' : `Geteilter Vorsitz: ${A.listText(first.map((i) => (i === me ? 'du' : nameOf(i))))}`)
+    const title = G.lost ? 'Die Stadt ist verloren' : first.length > 1 ? (first.length === order.length ? 'Unentschieden' : `Geteilter Vorsitz: ${A.listText(first.map((i) => (i === me ? 'du' : nameOf(i))))}`)
       : first[0] === me ? 'Du führst den Stadtrat!' : `${nameOf(first[0])} übernimmt den Vorsitz`;
-    const duel = order.map((i) => `<div class="${s[i].total < top ? 'lost' : ''}">${Card.portrait(A.faceOf(G.players[i]), true)}<span>${i === me ? 'Du' : nameOf(i)}</span><b>${s[i].total}</b></div>`).join('');
-    modal(`<h2>${title}</h2><div class="duel">${duel}</div><table class="table"><thead><tr><th></th>${order.map((i) => `<th>${i === me ? 'Du' : nameOf(i)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>${foot({ more: '<button data-x="export">💾 Export</button>', main: '<button class="primary">Neue Partie</button>' })}`,
+    const duel = order.map((i) => `<div class="${G.lost || s[i].total < top ? 'lost' : ''}">${Card.portrait(A.faceOf(G.players[i]), true)}<span>${i === me ? 'Du' : nameOf(i)}</span><b>${s[i].total}</b></div>`).join('');
+    modal(`<h2>${title}</h2>${G.lost ? '<p class="story">Der Schlundwyrm hat kein Gebäude stehen lassen. Niemand wird den Rat führen.</p>' : ''}<div class="duel">${duel}</div><table class="table"><thead><tr><th></th>${order.map((i) => `<th>${i === me ? 'Du' : nameOf(i)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>${foot({ more: '<button data-x="export">💾 Export</button>', main: '<button class="primary">Neue Partie</button>' })}`,
       (b) => (b.dataset.x === 'export' ? showExport(showEnd) : start()), 'end');
   }
 
@@ -1111,7 +1115,7 @@
 
   function doAct(a) {
     if (!human()) return;
-    if ((a.type === 'city' || a.type === 'voucher') && a.give === undefined && A.payRange(G, me, a.id)) return askPay(a);
+    if (['city', 'voucher', 'reload'].includes(a.type) && a.give === undefined && A.payRange(G, me, a.id)) return askPay(a);
     const last = G.log[G.log.length - 1];
     const beast = a.type === 'fight' && G.beasts.find((b) => b.q === a.q && b.r === a.r), hp = beast && beast.hp;
     const loot = beast && A.rewardText(A.reward(beast));
@@ -1134,13 +1138,14 @@
   /* Nr. 29: Was ein eigener Bau gebracht hat, aus dem Vergleich vorher und nachher */
   function perks() {
     const P = G.players[me];
-    return { clerks: P.clerks.length, houses: A.intact(P, 'haus'), shield: A.shieldLeft(P), gun: A.gunLeft(G, P), fame: P.fame };
+    return { dull: P.broken.haus + (P.ruined?.haus || 0), clerks: P.clerks.length, houses: A.intact(P, 'haus'), shield: A.shieldLeft(P), gun: A.gunLeft(G, P), fame: P.fame };
   }
   function buildNews(kind, had) {
     const now = perks(), fame = now.fame - had.fame, soon = [], at = [];
     if (fame) at.push(`+${fame} ⭐ Ruf`);
     if (kind === 'haus') {
       if (now.clerks > had.clerks) soon.push('hast du einen Angestellten mehr');
+      if (now.dull < had.dull) at.push('wer ohne Dach ausgefallen war, arbeitet wieder');
       if (Math.floor(now.houses / 2) > Math.floor(had.houses / 2)) at.push('du hast einen Matrosenplatz mehr');
     }
     if (kind === 'werk') {
@@ -1497,7 +1502,7 @@
     const t = C.advice(G), a = t.action;
     tipShown = t.text;
     goal = a.q === undefined ? null : { q: a.q, r: a.r, level: a.level ?? [...G.islands, ...G.beasts, ...G.players].find((o) => o.q === a.q && o.r === a.r).level };
-    if (!['pass', 'end', 'voucher', 'pickup', 'bribe'].includes(a.type)) {
+    if (!['pass', 'end', 'voucher', 'pickup', 'bribe', 'reload'].includes(a.type)) {
       sel = a.worker;
       if (a.type !== 'city' && a.type !== 'ride') mode = a.type;
     }
@@ -1529,15 +1534,16 @@
     <details name="rules"><summary>Wind und Einschläge</summary>
     <p>Die Pfeile zeigen, wohin der Wind die Inseln am Rundenende treibt. Rammen sie dein Schiff, gibt es Schaden. In Runde 7 erwacht der Schlundwyrm.</p>
     <p><b>Abfangen:</b> Wer eine Insel zerschießt, die sonst die Stadt träfe, erhält ${A.RESCUE_FAME} Ruf und 1 Fähnchen, auch für ein fremdes Viertel.</p>
-    <p><b>Einschläge:</b> Eine Insel, die in die Stadt treibt, zerbricht dort und beschädigt so viele Gebäude, wie ihre Wucht angibt (Widerstand 1–2: 1, 3: 2, 4: 3; bis Runde 3 immer 1). ${trio ? 'Getroffen wird, was auf dieser Seite des Turms steht: eines der drei Viertel oder die öffentlichen Gebäude.' : 'Je nach Turmseite trifft es dein Viertel, das des Rivalen oder die öffentlichen Gebäude.'} Beschädigte Gebäude wirken und zählen nicht; ein Treffer auf ein Viertel, in dem schon alles beschädigt ist, zerstört eines. <b>Abfangen</b> mit dem Schiff verhindert den Einschlag (Arbeiterwert + Kanonen mindestens Wucht + 1). <b>Reparieren</b> ist eine Stadtaktion: je Gebäude 1 Holz oder Stein, mit jeder heilen Werkstatt eines mehr. Abfangen und öffentliche Reparatur bringen Fähnchen.</p></details>
+    <p><b>Einschläge:</b> Eine Insel, die in die Stadt treibt, zerbricht dort und beschädigt so viele Gebäude, wie ihre Wucht angibt (Widerstand 1–2: 1, 3: 2, 4: 3; bis Runde 3 immer 1). ${trio ? 'Getroffen wird, was auf dieser Seite des Turms steht: eines der drei Viertel oder die öffentlichen Gebäude.' : 'Je nach Turmseite trifft es dein Viertel, das des Rivalen oder die öffentlichen Gebäude.'} Beschädigte Gebäude wirken und zählen nicht; ein Treffer auf ein Viertel, in dem schon alles beschädigt ist, zerstört eines. <b>Abfangen</b> mit dem Schiff verhindert den Einschlag (Arbeiterwert + Kanonen mindestens Wucht + 1). <b>Reparieren</b> ist eine Stadtaktion: je Gebäude 1 Holz oder Stein, mit jeder heilen Werkstatt eines mehr. Abfangen und öffentliche Reparatur bringen Fähnchen.</p>
+    <p><b>Schaden im eigenen Viertel</b> wirkt sofort und kostet je Gebäude ${A.BROKEN_FAME} Ruf. <b>Wohnhaus:</b> Ein Angestellter zählt 0, gibt es keinen mehr, ein Matrose. <b>Werkstatt:</b> Der Bonus von +1 fällt weg. <b>Labor:</b> kein Gold je Runde, kein Ätherschild. Die Reparatur stellt alles sofort wieder her, den Ruf eingeschlossen. Ist ein Gebäude zerstört, bringt das erst der Neubau zurück.</p></details>
     <details name="rules"><summary>Bestien</summary>
     <p>Jede Bestie zeigt, <b>in wie vielen Runden</b> sie angreift. Dann fällt sie über das nächste Schiff außerhalb des Hafens her, egal wie weit es ist. ${Object.values(A.BEASTS).map((k) => `<b>${k.name}:</b> ${k.trait}.`).join(' ')} Der Schatzwal (Stärke 6, 2 Treffer) bringt je Treffer Gold, mit dem letzten auch einen Inselfund. <b>Verlierst du einen Angriff</b> auf eine Bestie, kostet das 3 Schaden (Schlundwyrm 4) und deine Fracht, und dein Schiff flieht in den Hafen. Besiege sie vorher oder liege im Hafen: Dort wartet sie, bis jemand ausläuft. Neue Bestien tauchen regelmäßig auf, und <b>Lärm lockt sie an</b>: beim Ernten (besonders wenn ein Wagnis misslingt), beim Entern und beim Kämpfen.</p>
-    <p>Jeder Treffer schwächt den <b>Schlundwyrm</b>: Seine Stärke sinkt von 10 auf 9, dann auf 8. Jeder Treffer bringt Beute: 3 Ruf, 3 Ruf, dann 4 Ruf, 2 Wissen und 1 Gold. Der <b>Schlundwyrm</b> greift ab seinem Erwachen alle 2 Runden die Stadt an (Wucht 2), reihum die öffentlichen Gebäude und die Viertel. Ätherschild und Stadtgeschütz helfen.</p></details>
+    <p>Jeder Treffer schwächt den <b>Schlundwyrm</b>: Seine Stärke sinkt von 10 auf 9, dann auf 8. Jeder Treffer bringt Beute: 3 Ruf, 3 Ruf, dann 4 Ruf, 2 Wissen und 1 Gold. Ab seinem Erwachen trifft der <b>Schlundwyrm</b> jede Runde bei jedem Spieler ein Gebäude im eigenen Viertel: erst die heilen, dann die beschädigten, die dabei zerstört werden. Steht im Viertel keines mehr, trifft es ein öffentliches Gebäude. <b>Sind alle Gebäude zerstört, haben alle verloren</b> (der Regierungssitz im Turm zählt nicht). Ätherschild und Stadtgeschütz fangen den Treffer ab, müssen danach aber neu geladen werden.</p></details>
     <details name="rules"><summary>Schutz</summary>
     <p><b>Kampf und Abfangen:</b> Werkstätten zählen hier nicht mit. Mehr Stärke bringen Kanonen.</p>
     <p><b>Luftkampf:</b> Der Sieger erbeutet Fracht (sonst 1 Gold) und eine Kanone und bekommt 1 Ruf. Ranghöher ist, wer mindestens 3 Ruf mehr hat. Wer einen Ranghöheren besiegt, bekommt 3 Ruf, der Verlierer verliert 2. Wer als Ranghöherer angreift, wird geächtet: 2 Ruf weg, auch bei einem Sieg. Schicksalsmarken verbessert die Militärleiste.</p>
     <p><b>Schiff reparieren</b> geschieht im Hafen von selbst und kostet 1 Material je Schaden; jede heile Werkstatt macht einen kostenlos. Ohne Material bleiben höchstens 2 Schäden.</p>
-    <p><b>Ätherschild:</b> Mit einem heilen Labor fängt er 1 Schaden am Schiff oder 1 Wucht gegen dein Viertel ab. <b>Stadtgeschütz:</b> Steht der Regierungssitz und hast du eine heile Werkstatt, senkt es die Wucht gegen dein Viertel oder die öffentlichen Gebäude (1 ab Militär 1, 2 ab Militär 3). Beide laden sich mit jedem Wind neu. Beschädigte Gebäude geben keinen Bonus, bis sie repariert sind. Der <b>Regierungssitz</b> wird im Turm wieder aufgebaut, ihn erreicht kein Einschlag.</p></details>
+    <p><b>Ätherschild:</b> Mit einem heilen Labor fängt er 1 Schaden am Schiff oder 1 Wucht gegen dein Viertel ab. <b>Stadtgeschütz:</b> Steht der Regierungssitz und hast du eine heile Werkstatt, senkt es die Wucht gegen dein Viertel oder die öffentlichen Gebäude (1 ab Militär 1, 2 ab Militär 3). Beide laden sich mit jedem Wind neu, außer nach einem Treffer des Schlundwyrms: Dann bleibt die Ladung leer, bis du sie ohne Arbeiter für 1 Holz oder Stein neu lädst (Reiter „Bauen“). Solange der Schild leer ist, ist auch das Schiff ungeschützt. Beschädigte Gebäude geben keinen Bonus, bis sie repariert sind. Der <b>Regierungssitz</b> wird im Turm wieder aufgebaut, ihn erreicht kein Einschlag.</p></details>
     <details name="rules"><summary>Einfluss</summary>
     <p>Drei Leisten mit je ${A.MAX_LEVEL} Stufen. Jede Stufe wirkt sofort und dauerhaft.</p>
     ${Object.entries(A.TRACKS).map(([id, name]) => `<p><b>${name}:</b> ${A.LEVEL_TEXT[id].map((t, i) => `${i + 1}. ${t}`).join(' · ')}</p>`).join('')}</details>

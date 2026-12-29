@@ -117,9 +117,12 @@
     const offer = (v, a) => { if (v > 0) v += lot(G, a); if (v > bestV) { bestV = v; best = a; } };
 
     for (const o of A.voucherOptions(G, pi)) if (o.ok) offer(cityValue(G, pi, o) && cityValue(G, pi, o) + 20, { type: 'voucher', id: o.id });
+    /* Nachladen kostet keinen Arbeiter: solange der Wyrm lebt, zuerst */
+    if (G.beasts.some((b) => b.boss) && P.houses + P.works + P.labs)
+      for (const o of A.reloadOptions(G, pi)) if (o.ok) offer(100, { type: 'reload', id: o.id });
     for (const w of A.workersFor(G, pi, 'city')) {
       const value = P.workers[w].city;
-      for (const o of A.cityOptions(G, pi, value, P.workers[w].kind)) if (o.ok) offer(cityValue(G, pi, o), { type: 'city', worker: w, id: o.id });
+      for (const o of A.cityOptions(G, pi, value, P.workers[w].kind)) if (o.ok && (value > 0 || !o.id.startsWith('work:'))) offer(cityValue(G, pi, o), { type: 'city', worker: w, id: o.id });
     }
     /* Abholen lassen, wenn sonst der Rückflug anstünde; bestechen, solange der Geholte noch in diesem Zug handeln kann */
     if (!A.inPort(P) && (A.cargoUsed(P) >= 3 || P.towed.length) && A.pickupOption(G, pi).ok)

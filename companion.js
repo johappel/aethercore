@@ -28,7 +28,7 @@
   function threat(G, b) {
     if (A.BEASTS[b.kind]?.calm) return `greift nicht an und taucht ${b.fuse > 1 ? `in ${b.fuse} Runden` : 'am Ende dieser Runde'} ab`;
     const when = b.fuse > 1 ? `in ${b.fuse} Runden` : 'am Ende dieser Runde';
-    if (b.boss) return `greift ${when} ${b.aim === null ? 'die öffentlichen Gebäude' : b.aim === me ? 'dein Viertel' : 'das Viertel von ' + G.players[b.aim].name} an`;
+    if (b.boss) return `greift ${when} an und trifft bei jedem ein Gebäude`;
     const i = A.prey(G, b);
     return `greift ${when} an: ${i === null ? 'alle Schiffe liegen sicher im Hafen' : i === me ? 'dein Schiff ist am nächsten' : `${G.players[i].name} ist am nächsten`}`;
   }
@@ -40,8 +40,10 @@
     if (hit) return `⚠️ Beim nächsten Wind trifft eine Insel (Wucht ${hit.city.force}) ${hit.city.owner === me ? 'unser Viertel' : 'die öffentlichen Gebäude'}. Fangen wir sie ab?`;
     const hunter = G.beasts.find((b) => !b.boss && !A.BEASTS[b.kind]?.calm && b.fuse <= 1 && A.prey(next, b) === me);
     if (hunter) return `⚠️ ${hunter.name} greift am Ende der Runde unser Schiff an! Besiegen oder in den Hafen.`;
-    const wyrm = G.beasts.find((b) => b.boss && b.fuse <= 1 && [null, me].includes(b.aim));
-    if (wyrm) return `⚠️ Der Schlundwyrm greift am Ende der Runde ${wyrm.aim === me ? 'unser Viertel' : 'die öffentlichen Gebäude'} an!`;
+    const wyrm = G.beasts.some((b) => b.boss && b.fuse <= 1);
+    if (wyrm && !A.gunLeft(G, P) && !A.shieldLeft(P)) {
+      return `⚠️ Am Ende der Runde trifft der Schlundwyrm ${P.houses + P.works + P.labs ? 'unser Viertel' : 'die öffentlichen Gebäude'}!${A.reloadOptions(G, me).length ? ' Laden wir die Abwehr neu.' : ''}`;
+    }
     if (P.damage >= 3) return '⚠️ Der Rumpf ächzt. Ab in den Hafen und reparieren, das kostet Material.';
     if (!A.cargoFree(P)) return 'Der Frachtraum ist voll. Entladen können wir nur im Hafen.';
     if (P.towed.length) return 'Wir haben ein Bruchstück im Schlepp. Erst im Hafen gehört es uns.';
@@ -54,6 +56,7 @@
     if (a.type === 'voucher') return { action: a, text: `Löse deinen Gutschein ein: „${A.voucherOptions(G, me).find((x) => x.id === a.id).label}“.` };
     if (a.type === 'pickup') return { action: a, text: 'Lass die Fracht vom Flugschiff abholen, dann sparen wir den Rückflug.' };
     if (a.type === 'bribe') return { action: a, text: 'Bestich in der Taverne: „' + A.bribeOptions(G, me).find((x) => x.id === a.id).label + '“.' };
+    if (a.type === 'reload') return { action: a, text: 'Lade die Abwehr neu: „' + A.reloadOptions(G, me).find((x) => x.id === a.id).label + '“. Sonst trifft der Wyrm.' };
     if (a.type === 'end') return { action: a, text: 'Mehr lohnt sich in diesem Zug nicht. Du kannst ihn beenden.' };
     if (a.type === 'pass') return { action: a, text: 'Viel bleibt diese Runde nicht zu tun. Du kannst passen.' };
     const w = P.workers[a.worker];

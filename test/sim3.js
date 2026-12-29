@@ -100,16 +100,13 @@ function rules() {
     assert(!F.broken.rat);
   }
 
-  // Der Wyrm nimmt sich reihum die Stadt und alle drei Viertel vor
-  G = fresh(3); G.islands = []; G.built = { handel: 1 };
-  G.beasts = [{ id: 999, q: -5, r: 0, level: 1, boss: true, name: 'Schlundwyrm', power: 99, hp: 3, fuse: 1, aim: null }];
-  const aims = [];
-  while (aims.length < 5) {
-    const r = G.round, w = G.beasts.find((b) => b.boss); w.fuse = 1; aims.push(w.aim);
-    while (G.round === r) A.act(G, { type: 'pass' });
-    G.built = { handel: 1 }; G.broken = {};
-  }
-  assert.deepStrictEqual(aims, [null, 0, 1, 2, null]);
+  // Der Wyrm trifft jede Runde alle drei Viertel
+  G = fresh(3); G.islands = [];
+  G.players.forEach((P) => { P.houses = 2; });
+  G.beasts = [{ id: 999, q: -5, r: 0, level: 1, boss: true, name: 'Schlundwyrm', power: 99, hp: 3, fuse: 1 }];
+  const round = G.round;
+  while (G.round === round) A.act(G, { type: 'pass' });
+  assert.deepStrictEqual(G.players.map((P) => P.broken.haus), [1, 1, 1]);
 
   // Startspieler und Zug wechseln reihum
   G = fresh(4);
