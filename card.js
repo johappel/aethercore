@@ -287,7 +287,7 @@
       const n = P.tracks[id];
       const done = n ? ` Du hast: ${A.LEVEL_TEXT[id].slice(0, n).map((t, k) => `${k + 1}. ${t}`).join(' · ')}.` : '';
       const next = n < A.MAX_LEVEL ? ` Nächste Stufe: ${A.LEVEL_TEXT[id][n]} (${A.swingText(G, A.trackSwing(G, at, id))}).` : '';
-      const now = id === 'militaer' && n ? ` Stadtgeschütz (braucht Regierungssitz und Werkstatt): ${A.gunLeft(G, P)} Ladung.` : '';
+      const now = id === 'militaer' && n ? ` ${A.gunStatus(G, P)}` : '';
       return slot(n ? 'full' : G.built.rat ? 'open' : 'locked', icons[id], `${name}<em class="pips">${Array.from({ length: A.MAX_LEVEL }, (_, k) => `<b class="${k < n ? 'on' : ''}"></b>`).join('')}</em><em class="val">${points[name]} P.</em>`, `Einfluss: ${name}`,
         `Endwertung: Stufe ${n} gegen ${A.listText(foes.map((R) => R.tracks[id]))} = ${points[name]} Punkte (${foes.length > 1 ? A.TRIO_TEXT : `höhere Stufe ${A.CONTEST}, Gleichstand ${A.CONTEST / 2}`}).${next}${done}${now}`,
         n >= A.MAX_LEVEL ? [] : [has(G.built.rat, 'Der Regierungssitz steht'), has(P.gold >= A.trackGold(P) || P.lore >= 1, `${A.trackGold(P)} Gold oder 1 Wissen`), has(false, `Stadtaktion „Einfluss: ${name}“`)]);

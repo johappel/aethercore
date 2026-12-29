@@ -195,7 +195,7 @@
   const FLAG_FAME = 3;                                      // je Fähnchen, das am Ende noch steht
   /* Was jede der sechs Stufen bringt */
   const LEVEL_TEXT = {
-    militaer: ['Abwehrgeschütz +1', 'Schicksalsmarken: aus −2 wird 0', 'Abwehrgeschütz +1', 'Schicksalsmarken: aus einer −1 wird +2', '+3 Ruf', '+1 Matrose, +3 Ruf'],
+    militaer: ['Stadtgeschütz +1 (braucht Regierungssitz und heile Werkstatt)', 'Schicksalsmarken: aus −2 wird 0', 'Stadtgeschütz +1 (braucht Regierungssitz und heile Werkstatt)', 'Schicksalsmarken: aus einer −1 wird +2', '+3 Ruf', '+1 Matrose, +3 Ruf'],
     wirtschaft: ['+1 Holz je Runde', '+1 Stein je Runde', '+1 Gold je Runde', 'sofort +3 Holz, Stein und Gold', '+3 Ruf', '+1 Angestellter, +3 Ruf'],
     forschung: ['+1 Wissen je Runde', 'Auslage 1× je Runde kostenlos erneuern', '1× je Runde den Würfel neu werfen', '+1 auf den Würfel bei Wagnissen', '+3 Ruf', 'Anführer +1 Einsatz, +3 Ruf'],
   };
@@ -470,6 +470,16 @@
   const spent = (P, id) => P.spent?.[id] || 0;
   const shieldLeft = (P) => Math.max(0, shieldCap(P) - P.used.shield - spent(P, 'shield'));
   const gunLeft = (G, P) => Math.max(0, gunCap(G, P) - P.used.gun - spent(P, 'gun'));
+  /* Nr. 34: wie viele Ladungen bereit sind, und sonst warum nicht */
+  function gunStatus(G, P) {
+    if (!guns(P)) return '';
+    const missing = [!works(G, 'rat') && 'Es fehlt der Regierungssitz.', !intact(P, 'werk') && 'Es fehlt eine heile Werkstatt im Viertel.'].filter(Boolean);
+    if (missing.length) return `Stadtgeschütz: ${missing.join(' ')}`;
+    const used = P.used.gun, empty = spent(P, 'gun');
+    return [`Stadtgeschütz: ${gunLeft(G, P)} von ${guns(P)} Ladung bereit.`,
+      used && `${used} verschossen, beim nächsten Wind wieder bereit.`,
+      empty && `${empty} vom Schlundwyrm leergeschossen: für 1 Holz oder Stein neu laden.`].filter(Boolean).join(' ');
+  }
   const RELOADS = { gun: 'Stadtgeschütz', shield: 'Ätherschild' };
   function reloadOptions(G, pi) {
     const P = G.players[pi], cap = { gun: gunCap(G, P), shield: shieldCap(P) };
@@ -1655,7 +1665,7 @@
 
   const api = { BROKEN_FAME, reloadOptions, PICKUP_FEE, BRIBE_FEE, pickupOption, bribeOptions, extraOptions, isHuman, payRange, guardValue, FLAG_FAME, monumentNeeds, baseValue, riskNeed, hull, stakes, outsider, RANK_GAP, MAX_HOLDS, SKILLS, skillText, boost, TIERS, sailorTotal, STAFF, ERRANDS, FINDS, REQUESTS, SPIKE, fightValue, hasRoom, sailorRoom, hireFee, trackGold, buildCost, prey, canRide, dieBonus, RIDE_FAME, RIDE_NEED, RIDE_DMG, R, HULL, MAX_ROUND, MAX_LEVEL, LEVEL_TEXT, BEASTS, VOUCHERS, voucherOptions, refreshOptions, reward, rewardText, guns, gainLevel, inFinale, lastRound, startSpots, place, spillRange, jettison, log, note, copy, DIRS, DIR_NAMES, LEVELS, HEROES, heroOf, faceOf, EVENTS, BUILDINGS, PUBLIC, TRACKS, ALL,
     dist, isCity, inPort, inBoard, newGame, act, odds, resolve, forecast, range, reachable, harvestable, boardable, boardValue, targets,
-    workersFor, idle, cityOptions, cargoUsed, cargoFree, score, trackSwing, swingText, CONTEST, intact, works, threats, interceptable, RESCUE_FAME, repairable, shieldLeft, gunLeft, secondWind, again, tableOf, rivals, listText, contestIn, publicCost, pubAt, TRIO_TEXT };
+    workersFor, idle, cityOptions, cargoUsed, cargoFree, score, trackSwing, swingText, CONTEST, intact, works, threats, interceptable, RESCUE_FAME, repairable, shieldLeft, gunLeft, gunStatus, secondWind, again, tableOf, rivals, listText, contestIn, publicCost, pubAt, TRIO_TEXT };
   root.Aether = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

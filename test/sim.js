@@ -249,6 +249,12 @@ assert.strictEqual(A.newGame({ seed: 1 }).beasts.length, 0, 'erste Runde friedli
   assert.strictEqual(A.gunLeft(F, me), 2);
   me.broken.werk = 1;
   assert.strictEqual(A.gunLeft(F, me), 0, 'beschädigte Werkstatt');
+  // Nr. 34: der Grund steht dabei
+  assert.strictEqual(A.gunStatus(F, me), 'Stadtgeschütz: Es fehlt eine heile Werkstatt im Viertel.');
+  F.built = {};
+  assert(A.gunStatus(F, me).includes('Regierungssitz. Es fehlt eine heile Werkstatt'), 'beides nennen');
+  F.built.rat = 1; me.broken.werk = 0; me.used.gun = 1; me.spent.gun = 1;
+  assert.strictEqual(A.gunStatus(F, me), 'Stadtgeschütz: 0 von 2 Ladung bereit. 1 verschossen, beim nächsten Wind wieder bereit. 1 vom Schlundwyrm leergeschossen: für 1 Holz oder Stein neu laden.');
 }
 // Mannschaft: anheuern, ersetzen, Fähigkeiten, Fachleute und Tausch
 {

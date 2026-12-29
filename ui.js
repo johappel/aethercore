@@ -614,6 +614,8 @@
     if (G.over) { box.innerHTML = '<div class="card"><b>Partie beendet.</b></div>'; return; }
     if (online && !online.link.ready()) { box.innerHTML = '<div class="card">Keine Verbindung zum Spielraum, sie wird neu aufgebaut …</div>'; return; }
     if (placing()) { box.innerHTML = `<div class="card start"><h3>Wähle deinen Startpunkt</h3><p class="dim">Tippe ein markiertes Hafenfeld an oder bleib, wo du bist.</p>${levelBar('Startebene', P.level)}<div class="bar"><button data-go="1" class="pill primary">Hier starten</button></div></div>`; return; }
+    /* Nr. 35: die KI hat den eigenen Platz: sagen und den Rückweg anbieten */
+    if (online && online.room.seats[me].kind === 'ai') { box.innerHTML = '<div class="card">🤖 Die KI spielt gerade für dich.<div class="bar"><button data-back="1" class="pill primary">Ich spiele wieder selbst</button></div></div>'; return; }
     const waitFor = online && !online.turn.includes(me) ? online.turn.filter((i) => !isAI(i)) : [];
     if (waitFor.length && !busy) {
       const [i] = waitFor;
@@ -1190,6 +1192,15 @@
       <p class="sum">Aus dem Stadtlager: ${price(A.publicCost(G, id))}<br>${mine}</p>`, next('Verstanden')), () => { dlg.close(); done(); }, 'event'));
   }
 
+  /* Nr. 35: die KI übernimmt erst nach einer Rückfrage */
+  function askYield(seat) {
+    const name = nameOf(seat);
+    modal(`<h2>KI für ${name} spielen lassen?</h2><p>Die KI macht dann die Züge von ${name}.</p><p class="dim">Zurück geht es mit „Ich spiele wieder selbst“ oder durch Neuladen der Seite, auf demselben Gerät und im selben Browser.</p>${foot({ back: '<button data-x="no" class="quiet">Abbrechen</button>', main: '<button data-x="yes" class="primary">🤖 KI übernimmt</button>' })}`, (b) => {
+      dlg.close();
+      if (b.dataset.x === 'yes') online.link.send({ t: 'ai', seat, on: true });
+    }, 'ask', shut);
+  }
+
   $('actions').addEventListener('change', (e) => {
     if (!e.target.matches('[data-level]')) return;
     setLevel(e.target.value === '' ? null : +e.target.value);
@@ -1202,7 +1213,8 @@
     if (d.go) return begin();
     if (d.lv) return setLevel(+d.lv);
     if (d.nudge) return share('Du bist dran bei Aethercore:', linkOf(online.code), b);
-    if (d.yield) return online.link.send({ t: 'ai', seat: +d.yield, on: true });
+    if (d.yield) return askYield(+d.yield);
+    if (d.back) return online.link.send({ t: 'ai', seat: me, on: false });
     if (d.fast) { fast = true; b.disabled = true; return skip(); }
     if (d.cancel) { replacing = null; return render(); }
     if (d.out) {
