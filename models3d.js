@@ -354,16 +354,21 @@ function publicBuilding(pub, p, top) {
   house(0, top, 0, 0.8, 0.62, 0.7, wall, roof, turn);
   house(Math.cos(turn) * 0.5, top, -Math.sin(turn) * 0.5, 0.34, 0.4, 0.42, wall, roof, turn);
 }
-/* Ratssaal am Fuß des Turms: Säulenvorbau mit blauem Giebel, schräg vorn links */
+/* Ratssaal am Fuß des Turms: Säulenvorbau mit blauem Satteldach, mittig vor der Turmseite schräg vorn links.
+   Die Rückwand steckt im Turm, die Stufen enden vor dem Messingrand des Feldes. */
+const HALL_TURN = -Math.PI / 8;
 function councilHall(top) {
-  const wall = mat('#d6d2e4'), roof = mat('#3d55a5', { flatShading: true });
-  const g = new T.Group(); g.rotation.y = -0.45; g.scale.set(1.15, 1.2, 1.05); g.position.y = -top * 0.2; into.add(g);
-  box(0.56, 0.38, 0.26, wall, 0, top + 0.19, 0.7, g);
-  const gable = add(new T.ConeGeometry(0.42, 0.24, 4), roof, 0, top + 0.5, 0.72, g);
-  gable.rotation.y = Math.PI / 4; gable.scale.z = 0.6;
-  [-0.22, -0.08, 0.08, 0.22].forEach((x) => cyl(0.025, 0.03, 0.34, wall, x, top + 0.17, 0.87, g, 8));
-  box(0.1, 0.2, 0.02, glow, 0, top + 0.11, 0.84, g);
-  box(0.6, 0.04, 0.12, mat('#aaa6b8'), 0, top + 0.02, 0.89, g);
+  const wall = mat('#d6d2e4'), step = mat('#aaa6b8'), roof = mat('#3d55a5', { flatShading: true });
+  const g = new T.Group(); g.position.y = top; g.rotation.y = HALL_TURN; into.add(g);
+  box(0.64, 0.04, 0.3, step, 0, 0.02, 0.65, g);
+  box(0.6, 0.04, 0.275, step, 0, 0.06, 0.6375, g);
+  box(0.54, 0.34, 0.16, wall, 0, 0.25, 0.58, g);
+  box(0.11, 0.24, 0.02, glow, 0, 0.2, 0.662, g);
+  [-0.24, -0.09, 0.09, 0.24].forEach((x) => cyl(0.022, 0.027, 0.34, wall, x, 0.25, 0.74, g, 8));
+  box(0.58, 0.05, 0.28, wall, 0, 0.445, 0.635, g);
+  add(roofGeo(0.68, 0.2, 0.31), roof, 0, 0.47, 0.64, g);
+  add(roofGeo(0.5, 0.14, 0.012), wall, 0, 0.485, 0.797, g);          // Giebelfeld
+  ball(0.03, brass, 0, 0.535, 0.803, g);
 }
 /* Der Turm als Ruine: Stein für Stein gemauert, zur Kamera hin aufgerissen. Hinten links steht die Wand noch fast in
    alter Höhe, vorn rechts ist sie bis zum Boden weggebrochen; davor liegen Schutt und das abgestürzte Dach. */
@@ -442,10 +447,10 @@ function tower(top, whole) {
   const stone = mat('#cbb893', { flatShading: true });
   cyl(0.6, 0.75, 1.5, stone, 0, top + 0.75, 0, into, 8);
   torus(0.62, 0.05, brass, 0, top + 1.5, 0, into, 8).rotation.x = Math.PI / 2;
-  const windows = [[0.66, 0.55], [0.63, 1.05], [0.47, 2.05]];
+  const windows = [[0.66, 0.55], [0.63, 1.05], [0.47, 2.05]];       // unten an Seite 7 steht der Ratssaal
   for (let k = 0; k < 8; k++) {
     const a = k * Math.PI / 4 + Math.PI / 8;
-    windows.forEach(([r, y]) => { box(0.1, 0.2, 0.04, glow, Math.sin(a) * r, top + y, Math.cos(a) * r).rotation.y = a; });
+    windows.forEach(([r, y], n) => { if (k !== 7 || n) box(0.1, 0.2, 0.04, glow, Math.sin(a) * r, top + y, Math.cos(a) * r).rotation.y = a; });
   }
   cyl(0.42, 0.55, 1.2, mat('#d9c9a0', { flatShading: true }), 0, top + 2.1, 0, into, 8);
   torus(0.44, 0.05, brass, 0, top + 2.7, 0, into, 8).rotation.x = Math.PI / 2;
