@@ -111,6 +111,13 @@ button.x { display: grid; place-items: center; width: var(--ctl-x); height: var(
 .stat.counting { animation: counting .5s 3 alternate; }
 @keyframes counting { to { border-color: var(--gold); box-shadow: 0 0 10px var(--gold); } }
 
+/* Nr. 39: Aufträge erfüllt = goldene Marke, jetzt abgebbar = ruhiges Leuchten dazu */
+#errands[data-ready] { position: relative; }
+#errands[data-ready]::after { content: attr(data-ready); position: absolute; right: -6px; top: -6px; min-width: 18px; height: 18px; padding: 0 4px; box-sizing: border-box; border-radius: 9px; background: var(--gold); color: #241a08; font: 700 12px/18px system-ui, sans-serif; text-align: center; pointer-events: none; }
+#errands.now { border-color: var(--gold); box-shadow: 0 0 10px var(--gold); animation: errand 2s ease-in-out infinite; }
+@keyframes errand { 50% { box-shadow: 0 0 2px var(--gold); } }
+@media (prefers-reduced-motion: reduce) { #errands.now { animation: none; } }
+
 /* Stadtausbau: Stadtlager und Baukosten liegen immer offen, wie auf dem Spieltisch */
 .plates-city { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s1); }
 .plate { padding: var(--s1); background: var(--inset); border: 1px solid var(--line); border-radius: var(--r-s); text-align: center; font-size: var(--fs-xs); line-height: 1.3; }

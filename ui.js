@@ -218,6 +218,17 @@
     sheet.onclick = (e) => { const x = slotOf(e); pinned = x === pinned ? null : x; show(pinned); };
   }
 
+  /* Nr. 39: erfüllte Aufträge am Knopf zählen; er leuchtet, wenn man sie jetzt abgeben kann */
+  function errandMark() {
+    const button = $('errands'), P = G.players[me];
+    const n = G.over ? 0 : St.PLACES.filter((p) => St.status(quests, P, p) === 'ready').length;
+    const now = n > 0 && human() && A.inPort(P);
+    if (n) button.dataset.ready = n; else delete button.dataset.ready;
+    button.classList.toggle('now', now);
+    button.title = n ? `${n === 1 ? 'Ein Auftrag ist' : `${n} Aufträge sind`} erfüllt${now ? ', jetzt abgeben' : ''}` : 'Menschen der Stadt und ihre Anliegen';
+    button.setAttribute('aria-label', n ? `Aufträge: ${button.title}` : 'Menschen der Stadt und ihre Anliegen');
+  }
+
   /* Orte der Stadt mit Stand der Aufgaben */
   function questCard() {
     const P = G.players[me];
@@ -827,6 +838,7 @@
     $('people').innerHTML = questCard();
     renderTown();
     renderActions();
+    errandMark();
     companion();
     $('log').innerHTML = [...G.log].reverse().map((l) => `<div>${l}</div>`).join('');
     $('hint').textContent = hint();
