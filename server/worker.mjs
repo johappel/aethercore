@@ -64,17 +64,31 @@ export class Room extends DurableObject {
       if (seat < 0) return ws.close(4001, 'unbekannter Platz');
       ws.serializeAttachment({ seat });
       await this.keep();
-      return ws.send(JSON.stringify(await this.logic.welcome(seat)));
+      ws.send(JSON.stringify(await this.logic.welcome(seat)));
+      return this.sendWaits();
     }
     const out = await this.logic.message(me.seat, msg);
     if (out.reply) ws.send(JSON.stringify(out.reply));
     if (out.others) { this.send(out.others, ws); await this.keep(); }
     if (out.all) this.send(out.all);
+    if (out.others || out.all) await this.sendWaits();
   }
 
-  webSocketClose(ws, code) {
-    try { ws.close(code); } catch { /* schon zu */ }
+  async sendWaits() { this.send({ t: 'wait', wait: await this.logic.waits() }); }
+
+  /* War das die letzte offene Verbindung des Platzes, gilt er als weg */
+  async drop(ws) {
+    const seat = ws.deserializeAttachment()?.seat;
+    if (seat === undefined || this.ctx.getWebSockets().some((o) => o !== ws && o.readyState === 1 && o.deserializeAttachment()?.seat === seat)) return;
+    await this.logic.gone(seat);
+    await this.sendWaits();
   }
+
+  async webSocketClose(ws, code) {
+    try { ws.close(code); } catch { /* schon zu */ }
+    await this.drop(ws);
+  }
+  async webSocketError(ws) { await this.drop(ws); }
 }
 
 export default {

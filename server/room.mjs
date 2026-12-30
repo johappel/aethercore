@@ -8,6 +8,10 @@ const TRACKS = ['militaer', 'wirtschaft', 'forschung'];
 export const MAX_BYTES = 300_000;                       // gemessen: ein Stand samt Verlauf bleibt unter 60.000
 export const KEEP_DAYS = 60;                            // so lange bleibt ein verlassener Raum bestehen
 
+/* Nr. 36: so lange muss jemand weg bzw. untätig sein, bevor der Einlader an die KI übergeben darf */
+export const AWAY_MS = 2 * 60_000;
+export const IDLE_MS = 5 * 60_000;
+
 const fail = (status, error) => ({ status, body: { error } });
 
 function seatFrom(data) {
@@ -18,9 +22,10 @@ function seatFrom(data) {
 
 export class RoomLogic {
   /* store: { get(key), put(key, value), deleteAll() } wie ctx.storage */
-  constructor(store, token = () => crypto.randomUUID()) {
+  constructor(store, token = () => crypto.randomUUID(), now = () => Date.now()) {
     this.store = store;
     this.token = token;
+    this.now = now;
   }
 
   async room() { return (await this.store.get('room')) || null; }
@@ -80,8 +85,38 @@ export class RoomLogic {
     return { status: 200, body: {} };
   }
 
+  /* Wer seit wann weg (away) oder wieder da (back) ist */
+  async seen() { return (await this.store.get('seen')) || { away: {}, back: {} }; }
+  async here(seat) {
+    const seen = await this.seen();
+    delete seen.away[seat];
+    seen.back[seat] = this.now();
+    await this.store.put('seen', seen);
+  }
+  /* Die letzte Verbindung eines Platzes ist zu */
+  async gone(seat) {
+    if (!await this.room()) return;                     // gelöschte Räume nicht wiederbeleben
+    const seen = await this.seen();
+    seen.away[seat] = this.now();
+    await this.store.put('seen', seen);
+  }
+
+  /* Je Mensch, auf den gewartet wird: Millisekunden, bis die KI ihn ablösen darf.
+     Als Dauer statt Uhrzeit, damit falsch gehende Geräteuhren nicht stören */
+  async waits() {
+    const room = await this.room(), cur = await this.state(), seen = await this.seen(), now = this.now(), out = {};
+    for (const i of room && cur.n ? cur.turn : []) {
+      if (room.seats[i]?.kind !== 'human') continue;
+      const idle = Math.max(cur.at || 0, seen.back[i] || 0) + IDLE_MS;
+      const away = seen.away[i] === undefined ? Infinity : seen.away[i] + AWAY_MS;
+      out[i] = Math.max(0, Math.min(idle, away) - now);
+    }
+    return out;
+  }
+
   /* Erste Nachricht nach dem Verbinden */
   async welcome(seat) {
+    await this.here(seat);
     return { t: 'welcome', seat, room: this.view(await this.room()), ...(await this.state()) };
   }
 
@@ -98,7 +133,7 @@ export class RoomLogic {
       if (!msg.G || typeof msg.G !== 'object' || !Array.isArray(msg.turn)) return {};
       const turn = msg.turn.filter((i) => Number.isInteger(i) && room.seats[i]?.kind === 'human');
       const actor = room.seats[msg.actor] ? msg.actor : null;   // wessen Entscheidung ansteht
-      const next = { n: msg.n, G: msg.G, turn, actor, round: msg.G.round, over: !!msg.G.over };
+      const next = { n: msg.n, G: msg.G, turn, actor, round: msg.G.round, over: !!msg.G.over, at: this.now() };
       await this.store.put('state', next);
       return { reply: { t: 'ok', n: next.n }, others: { t: 'state', from: seat, ...next } };
     }
@@ -113,6 +148,8 @@ export class RoomLogic {
       } else {                                          // einen Platz übergeben (Einlader) oder zurückholen (selbst)
         if (!target.token) return {};                   // von Anfang an KI: bleibt KI
         if (msg.on ? !room.seats[seat].host || msg.seat === seat : msg.seat !== seat) return {};
+        if (msg.on && cur.n && (await this.waits())[msg.seat] !== 0) return {};   // Nr. 36: noch zu früh oder gar nicht dran
+        if (!msg.on) await this.here(seat);
         target.kind = msg.on ? 'ai' : 'human';
       }
       await this.store.put('room', room);

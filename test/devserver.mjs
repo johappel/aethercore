@@ -18,6 +18,8 @@ function makeRoom() {
 }
 const broadcast = (room, msg, except) => { for (const s of room.sockets) if (s !== except) s.send(msg); };
 
+const sendWaits = async (room) => broadcast(room, { t: 'wait', wait: await room.logic.waits() });
+
 const server = createServer(async (req, res) => {
   const path = new URL(req.url, 'http://x').pathname;
   const reply = ({ status, body }) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(body)); };
@@ -73,13 +75,15 @@ server.on('upgrade', (req, socket) => {
     if (seat === null) {
       const at = await room.logic.seatOf(msg.token);
       if (at < 0) return client.close(4001);
-      seat = at; room.sockets.add(client);
-      return client.send(await room.logic.welcome(seat));
+      seat = client.seat = at; room.sockets.add(client);
+      client.send(await room.logic.welcome(seat));
+      return sendWaits(room);
     }
     const out = await room.logic.message(seat, msg);
     if (out.reply) client.send(out.reply);
     if (out.others) broadcast(room, out.others, client);
     if (out.all) broadcast(room, out.all);
+    if (out.others || out.all) await sendWaits(room);
   };
   socket.on('data', (chunk) => {
     buffer = Buffer.concat([buffer, chunk]);
@@ -96,7 +100,10 @@ server.on('upgrade', (req, socket) => {
       if (opcode === 1) queue = queue.then(() => receive(JSON.parse(data.toString()))).catch((e) => console.error(e));
     }
   });
-  const drop = () => room.sockets.delete(client);
+  const drop = () => {
+    if (!room.sockets.delete(client) || [...room.sockets].some((s) => s.seat === seat)) return;
+    queue = queue.then(async () => { await room.logic.gone(seat); await sendWaits(room); }).catch((e) => console.error(e));
+  };
   socket.on('close', drop);
   socket.on('error', drop);
 });

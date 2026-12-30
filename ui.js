@@ -619,7 +619,7 @@
     const waitFor = online && !online.turn.includes(me) ? online.turn.filter((i) => !isAI(i)) : [];
     if (waitFor.length && !busy) {
       const [i] = waitFor;
-      box.innerHTML = `<div class="card">${A.listText(waitFor.map(nameOf))} ${waitFor.length > 1 ? 'sind' : 'ist'} am Zug …<div class="bar"><button data-nudge="1" class="pill">📤 Bescheid geben</button>${online.room.seats[me].host ? `<button data-yield="${i}" class="pill">🤖 KI übernimmt</button>` : ''}</div></div>`;
+      box.innerHTML = `<div class="card">${A.listText(waitFor.map(nameOf))} ${waitFor.length > 1 ? 'sind' : 'ist'} am Zug …<div class="bar"><button data-nudge="1" class="pill">📤 Bescheid geben</button>${online.room.seats[me].host && online.yieldAt[i] <= Date.now() ? `<button data-yield="${i}" class="pill">🤖 KI übernimmt</button>` : ''}</div></div>`;
       return;
     }
     if (!human() && !acting && !G.pending && G.current === me) { box.innerHTML = '<div class="card">…</div>'; return; }
@@ -1768,12 +1768,13 @@
     }
     remember(code, { ...mine, at: Date.now() });
     localStorage.setItem('aether.last', code);
-    const room = { code, n: 0, turn: [], room: null, saved: s, unsent: null, own };
+    const room = { code, n: 0, turn: [], room: null, saved: s, unsent: null, own, yieldAt: {}, timers: [] };
     online = room;
     modal(`<h2>Spielraum</h2><p>Verbinde …</p>${foot({ back: '<button class="quiet">Zum Startbildschirm</button>' })}`, start, 'lobby');
     room.link = Net.connect(code, mine.token,
       (msg) => {
         if (online !== room) return;
+        if (msg.t === 'wait') return waits(room, msg.wait);
         /* Wer wo sitzt, gilt sofort: auch eine gerade laufende KI-Folge muss dann anhalten */
         if (msg.t === 'room' && room.n) { room.room = msg.room; if (msg.turn) room.turn = msg.turn; }
         run(() => (online === room ? receive(msg) : null));
@@ -1787,6 +1788,15 @@
         }
         render();
       });
+  }
+
+  /* Nr. 36: ab wann der Einlader an die KI übergeben darf; zum Zeitpunkt selbst neu zeichnen */
+  function waits(room, wait) {
+    const redraw = () => { if (online === room && G && !busy) renderActions(); };
+    room.timers.forEach(clearTimeout);
+    room.yieldAt = Object.fromEntries(Object.entries(wait).map(([i, ms]) => [i, Date.now() + ms]));
+    room.timers = Object.values(wait).filter(Boolean).map((ms) => setTimeout(redraw, ms + 100));
+    redraw();
   }
 
   const humans = () => online.room.seats.flatMap((s, i) => (s?.kind === 'human' ? [i] : []));
