@@ -256,8 +256,8 @@
     for (let k = P.sailors.length; k < maxSailors; k++) crew.push(slot(G.built.taverne ? 'open' : 'locked', '⚓', 'Matrose', 'Platz für einen Matrosen',
       `Ein weiterer Arbeiter für den Äther mit Fähigkeit. In der Taverne warten: ${G.tavern.map((s) => `${s.name} (Wert ${s.v} +${s.plus} ${A.SKILLS[s.skill].name})`).join(', ')}.`,
       [has(G.built.taverne, 'Die Taverne steht'), has(P.gold >= hire, `ab ${hire} Gold, je nach Wert deines Arbeiters und Art des Matrosen (du hast ${P.gold})`), has(false, 'Stadtaktion „Matrosen anheuern“')]));
-    crew.push(slot(P.plots > 0 ? 'open' : 'locked', '👥', 'mehr Leute', 'Noch mehr Personal',
-      'Das 1., 3. und 5. Wohnhaus bringt einen Angestellten, das 2., 4. und 6. Platz für einen weiteren Matrosen.', [has(P.plots > 0, 'Ein freier Bauplatz'), has(false, 'Wohnhaus bauen')]));
+    if (!A.crewFull(P)) crew.push(slot(P.plots > 0 ? 'open' : 'locked', '👥', 'mehr Leute', 'Noch mehr Personal',
+      'Das 1., 3. und 5. Wohnhaus bringt einen Angestellten, das 2., 4. und 6. Platz für einen weiteren Matrosen. Höchstens 8 Leute samt Anführer.', [has(P.plots > 0, 'Ein freier Bauplatz'), has(false, 'Wohnhaus bauen')]));
     const open = Object.entries(A.STAFF).filter(([id]) => !P.staff.includes(id));
     if (open.length) crew.push(slot(G.built.taverne ? 'open' : 'locked', '🤝', 'Fachleute', 'Fachleute anstellen',
       open.map(([, s]) => `${s.icon} ${s.name} (${s.gold} Gold): ${s.text}.`).join(' '),
@@ -290,7 +290,7 @@
       const now = id === 'militaer' && n ? ` ${A.gunStatus(G, P)}` : '';
       return slot(n ? 'full' : G.built.rat ? 'open' : 'locked', icons[id], `${name}<em class="pips">${Array.from({ length: A.MAX_LEVEL }, (_, k) => `<b class="${k < n ? 'on' : ''}"></b>`).join('')}</em><em class="val">${points[name]} P.</em>`, `Einfluss: ${name}`,
         `Endwertung: Stufe ${n} gegen ${A.listText(foes.map((R) => R.tracks[id]))} = ${points[name]} Punkte (${foes.length > 1 ? A.TRIO_TEXT : `höhere Stufe ${A.CONTEST}, Gleichstand ${A.CONTEST / 2}`}).${next}${done}${now}`,
-        n >= A.MAX_LEVEL ? [] : [has(G.built.rat, 'Der Regierungssitz steht'), has(P.gold >= A.trackGold(P) || P.lore >= 1, `${A.trackGold(P)} Gold oder 1 Wissen`), has(false, `Stadtaktion „Einfluss: ${name}“`)]);
+        n >= A.MAX_LEVEL ? [] : [has(G.built.rat, 'Der Regierungssitz steht'), has(P.gold >= A.trackGold(P, id) || P.lore >= A.trackLore(P, id), `${A.trackGold(P, id)} Gold oder ${A.trackLore(P, id)} Wissen`), has(false, `Stadtaktion „Einfluss: ${name}“`)]);
     });
 
     const html = `<div class="sheet" style="--who:${h.color}">

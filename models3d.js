@@ -270,6 +270,136 @@ function ship(livery) {
   });
 }
 
+/* Schäden am Schiff, in denselben Maßen wie ship(): 1 = angeschlagen (Flicken), 2 = schwer (Löcher, Risse, verkohlt) */
+function wounds(stage) {
+  return build(() => {
+    const patch = mat('#d8c08e', { roughness: 0.95 }), plank = mat('#c79a62', { roughness: 0.9 }), char = mat('#1c1410', { roughness: 1 });
+    const skin = (x, a, w, h, m, tilt) => {                         // Flicken auf der Ballonhaut
+      const r = 1.45 * Math.pow(1 - Math.pow(Math.abs(x / 3.5), 2.4), 0.56) + 0.02, g = new T.Group();
+      g.position.set(x, 3.55 + r * Math.sin(a), r * Math.cos(a)); g.rotation.x = -a; into.add(g);
+      box(w, h, 0.07, m, 0, 0, 0, g).rotation.z = tilt;
+      return g;
+    };
+    const leak = (x, s, r) => {                                     // Loch im Rumpf, mit Brettern vernagelt
+      const g = new T.Group(); g.position.set(x, 0.5, s * 0.96); into.add(g);
+      cyl(r, r, 0.16, char, 0, 0, 0, g, 7).rotation.x = Math.PI / 2;
+      [[0.5, 0.07], [-0.35, -0.09]].forEach(([t, y]) => { box(r * 3, 0.13, 0.05, plank, 0, y, s * 0.1, g).rotation.z = t; });
+    };
+    [-1, 1].forEach((s) => {
+      skin(1.1 * s, s > 0 ? 0.5 : Math.PI - 0.5, 0.75, 0.6, patch, 0.2);
+      skin(-0.9 * s, s > 0 ? 0.15 : Math.PI - 0.15, 0.55, 0.55, patch, -0.3);
+      leak(-0.35, s, 0.2);
+    });
+    if (stage < 2) return;
+    [-1, 1].forEach((s) => {
+      const a = s > 0 ? 0.75 : Math.PI - 0.75, g = skin(-0.1, a, 0.95, 0.6, char, 0.15);
+      [-0.35, 0, 0.32].forEach((x, n) => { box(0.2, 0.34, 0.03, patch, x, -0.38, 0.05 + n * 0.02, g).rotation.set(0.35, 0, n * 0.3 - 0.3); });   // Fetzen
+      skin(2.1, s > 0 ? 0.2 : Math.PI - 0.2, 0.5, 0.45, char, 0.5);
+      leak(0.95, s, 0.27); leak(-1.5, s, 0.2);
+      strut(V(-1.9, 1.0, s * 0.8), V(-1.2, 1.75, s * 1.25), 0.05, char);        // geborstene Reling
+    });
+    strut(V(0.4, 0.9, 0.2), V(1.0, 1.9, -0.5), 0.07, char);
+  });
+}
+/* Rauch: ein paar Ballen, die render() aufsteigen lässt; am Handy stehen sie still */
+const SMOKE = new T.MeshStandardMaterial({ color: lin('#4d4650'), roughness: 1, transparent: true, opacity: 0.5, depthWrite: false });
+function smoke() {
+  const g = new T.Group();
+  for (let n = 0; n < 4; n++) { const o = ball(1, SMOKE, 0, 0, 0, g); o.userData.solid = SMOKE; }
+  return g;
+}
+function drift(g, size, time, seed) {
+  g.children.forEach((o, n) => {
+    const k = ((time / 3200 + n / 4 + seed * 0.37) % 1 + 1) % 1;
+    o.position.set(Math.sin(n * 2.1 + k * 2 + seed) * size * 0.5 * (0.3 + k), k * size * 4, Math.cos(n * 1.7 + k) * size * 0.4 * k);
+    o.scale.setScalar(size * (0.35 + 0.65 * Math.sin(Math.PI * Math.min(1, k * 0.9 + 0.08))));
+  });
+}
+
+/* ---------- Bestien (Blick nach +z) ---------- */
+function beast(b) {
+  return build(() => {
+    const eye = mat('#ffe95c', { emissive: '#d99a10' }), flatM = (c, o) => mat(c, { flatShading: true, ...o });
+    const oval = (m, x, y, z, a, h, l, p) => { const o = add(new T.SphereGeometry(1, 14, 10), m, x, y, z, p); o.scale.set(a, h, l); return o; };
+    if (b.boss) {                                                   // Schlundwyrm: Schlangenleib in zwei Bögen, aufgerissenes Maul
+      const hide = flatM('#5a2a6e', { metalness: 0.25 }), belly = flatM('#b06a8c'), horn = mat('#e8dcc0'), maw = mat('#ff5a2c', { emissive: '#b3260a' });
+      const path = new T.CatmullRomCurve3([V(0.5, -0.45, -0.95), V(0.62, 0.05, -0.55), V(0.15, 0.5, -0.45), V(-0.5, 0.1, -0.2), V(-0.35, -0.35, 0.2), V(0.15, -0.1, 0.35), V(0.12, 0.5, 0.25), V(0, 0.85, 0.45)]);
+      const N = 30;
+      for (let n = 0; n <= N; n++) {
+        const t = n / N, p = path.getPoint(t), d = path.getTangent(t), r = 0.05 + 0.17 * Math.pow(Math.sin(Math.PI * Math.min(1, t * 0.62 + 0.03)), 0.8);
+        const s = add(new T.DodecahedronGeometry(r * 1.12), n % 4 === 3 ? belly : hide, p.x, p.y, p.z); s.rotation.set(n, n * 0.7, 0);
+        if (n % 2 && n > 3) { const c = add(new T.ConeGeometry(r * 0.32, r * 1.1, 5), horn, p.x - d.x * 0.02, p.y + r * 1.15, p.z - d.z * 0.02); c.rotation.x = -0.35; }
+      }
+      const head = new T.Group(); head.position.set(0, 0.92, 0.55); head.rotation.x = 0.2; into.add(head);
+      oval(hide, 0, 0.06, 0.05, 0.22, 0.15, 0.3, head).rotation.x = -0.25;
+      oval(hide, 0, -0.13, 0.08, 0.17, 0.07, 0.25, head).rotation.x = 0.35;
+      oval(maw, 0, -0.04, 0.12, 0.13, 0.07, 0.18, head);
+      [-1, 1].forEach((s) => {
+        ball(0.045, eye, s * 0.15, 0.13, 0.17, head);
+        const h = add(new T.ConeGeometry(0.05, 0.42, 6), horn, s * 0.15, 0.25, -0.18, head); h.rotation.set(-0.9, 0, -s * 0.35);
+        [0.12, 0.2, 0.28].forEach((z) => { add(new T.ConeGeometry(0.02, 0.09, 5), horn, s * 0.1, -0.01, z, head).rotation.x = Math.PI; });
+      });
+      return;
+    }
+    if (b.kind === 'wal') {                                         // Schatzwal: Gold und Kristalle auf dem Rücken
+      const hide = flatM('#3f6f9e'), belly = mat('#d5e3ea'), gold = mat('#ffd15c', { metalness: 0.9, roughness: 0.25, emissive: '#6a4a00' });
+      oval(hide, 0, 0.12, 0.08, 0.36, 0.32, 0.62); oval(belly, 0, 0.02, 0.14, 0.31, 0.26, 0.54);
+      oval(hide, 0, 0.16, -0.58, 0.13, 0.12, 0.32).rotation.x = 0.25;
+      [-1, 1].forEach((s) => {
+        const f = oval(hide, s * 0.2, 0.27, -0.86, 0.22, 0.03, 0.12); f.rotation.y = s * 0.5;
+        const w = oval(hide, s * 0.42, -0.06, 0.2, 0.24, 0.03, 0.11); w.rotation.set(0, s * 0.5, -s * 0.45);
+        ball(0.035, mat('#12161c'), s * 0.32, 0.12, 0.43);
+      });
+      box(0.24, 0.13, 0.17, mat('#7a4a26'), 0, 0.47, 0.0); box(0.26, 0.03, 0.19, gold, 0, 0.5, 0);
+      [[-0.17, 0.41, 0.13], [0.16, 0.42, 0.16], [0.05, 0.44, 0.2], [-0.12, 0.42, -0.17], [0.14, 0.41, -0.16]].forEach(([x, y, z]) => ball(0.05, gold, x, y, z));
+      return;
+    }
+    if (b.kind === 'rochen') {                                      // Sturmrochen: breite Schwingen, Peitschenschwanz
+      const hide = flatM('#34508c', { side: T.DoubleSide }), spark = mat('#8fe8ff', { emissive: '#2fa9d0' });
+      oval(hide, 0, 0.1, 0.05, 0.24, 0.11, 0.42);
+      [-1, 1].forEach((s) => {
+        const pts = [[0, 0.02, 0.42], [s * 0.45, 0.16, 0.2], [s * 0.88, 0.34, -0.12], [s * 0.42, 0.12, -0.18], [0, 0.04, -0.4]].map(([x, y, z]) => V(x, y + 0.08, z));
+        const pos = [], tri = (a, c, d) => [a, c, d].forEach((p) => pos.push(p.x, p.y, p.z));
+        tri(pts[0], pts[1], pts[4]); tri(pts[1], pts[3], pts[4]); tri(pts[1], pts[2], pts[3]);
+        const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(new Array(pos.length / 3 * 2).fill(0), 2)); g.computeVertexNormals(); add(g, hide);
+        strut(pts[0], pts[2], 0.022, spark); ball(0.04, eye, s * 0.12, 0.17, 0.37);
+        add(new T.ConeGeometry(0.035, 0.2, 5), hide, s * 0.11, 0.08, 0.5).rotation.x = Math.PI / 2;
+      });
+      tube([V(0, 0.1, -0.35), V(0.06, 0.14, -0.6), V(-0.06, 0.24, -0.82), V(0.03, 0.4, -0.95)], 0.025, hide, 14);
+      ball(0.05, spark, 0.03, 0.42, -0.95);
+      return;
+    }
+    if (b.kind === 'harpyie') {                                     // Rostharpyie: Vogel aus rostigem Blech
+      const rust = flatM('#a4532f', { metalness: 0.5, roughness: 0.6 }), dark = flatM('#5e3420', { metalness: 0.5 }), steel = mat('#b9bfc8', { metalness: 0.9, roughness: 0.35 });
+      oval(rust, 0, 0.1, 0, 0.2, 0.26, 0.24).rotation.x = 0.5;
+      oval(rust, 0, 0.42, 0.16, 0.13, 0.13, 0.14);
+      add(new T.ConeGeometry(0.055, 0.22, 6), steel, 0, 0.4, 0.36).rotation.x = Math.PI / 2 + 0.25;
+      [0, 1, 2].forEach((n) => { add(new T.ConeGeometry(0.03, 0.2, 4), dark, 0, 0.55, 0.1 - n * 0.07).rotation.x = -0.5 - n * 0.25; });
+      [-1, 1].forEach((s) => {
+        ball(0.032, eye, s * 0.09, 0.46, 0.25);
+        const w = new T.Group(); w.position.set(s * 0.14, 0.24, -0.02); w.rotation.z = s * 0.4; into.add(w);
+        box(0.62, 0.05, 0.07, steel, s * 0.32, 0, 0.05, w);
+        for (let k = 0; k < 6; k++) box(0.1, 0.025, 0.24 + k * 0.05, k % 2 ? rust : dark, s * (0.1 + k * 0.11), -0.01, -0.09 - k * 0.025, w).rotation.y = -s * k * 0.09;
+        strut(V(s * 0.09, -0.08, 0), V(s * 0.1, -0.3, 0.08), 0.02, steel);
+        [-0.05, 0, 0.05].forEach((x) => strut(V(s * 0.1, -0.3, 0.08), V(s * 0.1 + x, -0.37, 0.16), 0.012, steel));
+      });
+      [-0.1, 0, 0.1].forEach((x) => { box(0.08, 0.02, 0.32, dark, x, -0.03, -0.32).rotation.set(0.35, -x * 3, 0); });
+      return;
+    }
+    /* Ätherqualle: leuchtender Schirm mit Fangarmen */
+    const bell = mat('#c77dff', { emissive: '#5b1f9c', roughness: 0.25 }), rimM = mat('#ff9de2', { emissive: '#8c2f78' }), arm = mat('#e3b5ff', { emissive: '#6a35a0' });
+    add(new T.SphereGeometry(0.42, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), bell, 0, 0.12, 0).scale.y = 0.95;
+    cyl(0.42, 0.34, 0.08, bell, 0, 0.09, 0, into, 20);
+    torus(0.41, 0.035, rimM, 0, 0.12, 0, into, 24).rotation.x = Math.PI / 2;
+    for (let k = 0; k < 9; k++) {
+      const a = k * Math.PI * 2 / 9, r = k % 3 ? 0.31 : 0.14, len = k % 3 ? 0.55 : 0.8, x = Math.sin(a) * r, z = Math.cos(a) * r;
+      tube([V(x, 0.08, z), V(x * 1.35, 0.08 - len * 0.35, z * 1.2), V(x * 0.8, 0.08 - len * 0.7, z * 1.3), V(x * 1.2, 0.08 - len, z)], 0.022, k % 3 ? arm : rimM, 10);
+      ball(0.05, rimM, Math.sin(a) * 0.29, 0.4, Math.cos(a) * 0.29);
+    }
+    [-1, 1].forEach((s) => ball(0.045, eye, s * 0.13, 0.2, 0.38));
+  });
+}
+
 /* ---------- Inseln ---------- */
 function island(i) {
   return build(() => {
@@ -338,7 +468,93 @@ function house(x, y, z, w, h, d, wall, roof, turn) {
   });
   box(w * 0.14, h * 0.55, w * 0.14, mat('#7d5446'), w * 0.25, h * 1.45, -d * 0.2, g);
 }
-/* Öffentliches Gebäude; noch nicht errichtet erscheint es durchscheinend als Geist */
+/* Beschädigtes Haus: vorn eingestürzt, das halbe Dach hängt schief, Balken und Schutt davor */
+function wreck(x, y, z, w, h, d, wall, roof, turn) {
+  const g = new T.Group(); g.position.set(x, y, z); g.rotation.y = turn; into.add(g);
+  const stone = mat(wall, { flatShading: true, roughness: 0.95 }), char = mat('#2a1d15', { roughness: 1 }), tile = mat(roof, { flatShading: true, roughness: 0.9, side: T.DoubleSide });
+  box(w, 0.02, d, char, 0, 0.01, 0, g);
+  box(w, h, d * 0.1, stone, 0, h / 2, -d * 0.45, g);
+  box(w * 0.09, h * 0.9, d * 0.9, stone, -w * 0.45, h * 0.45, 0, g);
+  box(w * 0.09, h * 0.45, d * 0.55, stone, w * 0.45, h * 0.22, -d * 0.2, g);
+  box(w * 0.3, h * 0.4, d * 0.1, stone, -w * 0.33, h * 0.2, d * 0.45, g);
+  const slab = box(w * 0.68, h * 0.06, d * 1.05, tile, -w * 0.24, h * 1.13, -d * 0.03, g); slab.rotation.z = 0.75;   // stehende Dachhälfte
+  const fallen = box(w * 0.62, h * 0.06, d * 0.8, tile, w * 0.26, h * 0.42, d * 0.12, g); fallen.rotation.set(0.35, 0.2, -0.7);
+  [[-0.42, 0.95, -0.4, 0.4, 0.5, 0.35], [-0.3, 1.0, 0.1, 0.35, 0.1, 0.45], [0, 1.45, -0.42, 0.42, 0.5, -0.35]]
+    .forEach(([a, b, c, e, f, k]) => strut(V(a * w, b * h, c * d), V(e * w, f * h, k * d), w * 0.035, char, g));
+  for (let k = 0; k < 11; k++) {
+    const s = w * (0.07 + (k % 4) * 0.025), o = box(s * 1.3, s, s, k % 3 ? stone : k % 2 ? tile : char, w * (((k * 37) % 23) / 23 * 1.1 - 0.4), s * 0.4, d * (0.42 + ((k * 17) % 11) / 11 * 0.28), g);
+    o.rotation.set(k, k * 2, k * 0.7);
+  }
+}
+/* Nr. 44: Baustelle eines noch nicht errichteten Gebäudes: Grundmauern in seinem Umriss, Pfähle mit Schnur,
+   Holz und Stein auf Stapeln, dazu eine Tafel in der Farbe des späteren Dachs */
+const SITE_COLOR = { handel: '#2f7d6d', taverne: '#8c2f2f', rat: '#3d55a5', denkmal: '#ffd15c' };
+function site(pub, p, top) {
+  const stone = mat('#a39a8a', { flatShading: true, roughness: 0.95 }), stone2 = mat('#8a8172', { flatShading: true, roughness: 0.95 }), earth = mat('#5c4632', { roughness: 1 });
+  const wood = mat('#8a5f38'), g = new T.Group(); g.position.y = top; into.add(g);
+  const wallRow = (x0, z0, x1, z1, h) => {                          // eine Mauer aus einzelnen Steinen, oben unregelmäßig
+    const len = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(len / 0.11)), turn = Math.atan2(-(z1 - z0), x1 - x0);
+    for (let k = 0; k < n; k++) {
+      const t = (k + 0.5) / n, y = h * (0.75 + ((k * 7 + n) % 5) * 0.11);
+      box(len / n * 0.96, y, 0.075, k % 3 ? stone : stone2, x0 + (x1 - x0) * t, y / 2, z0 + (z1 - z0) * t, g).rotation.y = turn;
+    }
+  };
+  const room = (x, z, w, d, h) => {                                  // Umriss mit Türlücke vorn
+    box(w, 0.015, d, earth, x, 0.008, z, g);
+    const a = x - w / 2, b = x + w / 2, c = z - d / 2, e = z + d / 2;
+    wallRow(a, c, b, c, h); wallRow(a, c, a, e, h); wallRow(b, c, b, e, h);
+    wallRow(a, e, x - w * 0.14, e, h); wallRow(x + w * 0.14, e, b, e, h);
+  };
+  const pegs = (list) => list.forEach(([x, z], k) => {
+    const [x2, z2] = list[(k + 1) % list.length];
+    cyl(0.014, 0.018, 0.24, wood, x, 0.12, z, g, 6);
+    strut(V(x, 0.2, z), V(x2, 0.2, z2), 0.005, rope, g);
+  });
+  const stacks = (x, z, s) => {
+    [[0, 0], [0.06, 0], [0.03, 0.05]].forEach(([dx, y]) => { cyl(0.028 * s, 0.028 * s, 0.3 * s, wood, x + dx * s, 0.03 * s + y * s, z, g, 8).rotation.x = Math.PI / 2; });
+    [[0, 0], [0.09, 0], [0.045, 0.06]].forEach(([dx, y]) => box(0.08 * s, 0.055 * s, 0.09 * s, stone, x + (dx - 0.19) * s, 0.03 * s + y * s, z + 0.05 * s, g));
+  };
+  const board = (x, z) => {
+    cyl(0.014, 0.014, 0.34, wood, x, 0.17, z, g, 6);
+    box(0.2, 0.12, 0.02, wood, x, 0.34, z, g); box(0.16, 0.08, 0.025, mat(SITE_COLOR[pub]), x, 0.34, z, g);
+  };
+  if (pub === 'rat') {                                               // Ratssaal: davor bleibt die Turmruine, wie sie ist
+    g.rotation.y = HALL_TURN;
+    box(0.62, 0.03, 0.28, stone2, 0, 0.015, 0.65, g);
+    wallRow(-0.27, 0.56, -0.27, 0.72, 0.13); wallRow(0.27, 0.56, 0.27, 0.72, 0.13);
+    [-0.24, -0.09, 0.09, 0.24].forEach((x, k) => cyl(0.03, 0.034, 0.07 + (k % 2) * 0.05, stone, x, 0.06, 0.76, g, 8));
+    board(0.4, 0.72);
+    return;
+  }
+  if (pub === 'denkmal') {
+    cyl(0.62, 0.62, 0.02, earth, 0, 0.01, 0, g, 8);
+    for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4, b = a + Math.PI / 4; if (k !== 1) wallRow(Math.sin(a) * 0.52, Math.cos(a) * 0.52, Math.sin(b) * 0.52, Math.cos(b) * 0.52, 0.12); }
+    cyl(0.2, 0.22, 0.1, stone, 0, 0.05, 0, g, 4);
+    pegs([[-0.55, -0.4], [0.55, -0.4], [0.55, 0.4], [-0.55, 0.4]]);
+    stacks(0.12, 0.3, 0.8); board(-0.3, 0.62);
+    return;
+  }
+  g.rotation.y = Math.atan2(world(p).x, world(p).z);
+  room(-0.05, 0, 0.78, 0.68, 0.14); room(0.5, 0, 0.3, 0.42, 0.1);
+  pegs([[-0.52, -0.42], [0.7, -0.42], [0.7, 0.42], [-0.52, 0.42]]);
+  stacks(0.05, -0.05, 1); board(-0.36, 0.52);
+}
+/* Öffentliches Gebäude, heil oder beschädigt */
+function brokenBuilding(pub, p, top) {
+  if (pub === 'denkmal') {                                           // die Säule ist abgebrochen, ihre Spitze liegt davor
+    const pale = mat('#e9e4f5', { flatShading: true });
+    cyl(0.5, 0.62, 0.18, mat('#aaa6b8'), 0, top + 0.09, 0, into, 8);
+    cyl(0.35, 0.42, 0.18, mat('#c3bfd0'), 0, top + 0.27, 0, into, 8);
+    cyl(0.16, 0.2, 0.5, pale, 0, top + 0.6, 0, into, 4).rotation.z = 0.06;
+    const tip = cyl(0.12, 0.16, 0.7, pale, 0.38, top + 0.3, 0.3, into, 4); tip.rotation.set(0.5, 0.4, -1.25);
+    ball(0.15, mat('#ffd15c', { metalness: 0.9, roughness: 0.4 }), 0.62, top + 0.14, 0.42);
+    for (let k = 0; k < 8; k++) box(0.09, 0.07, 0.08, pale, Math.sin(k * 2.4) * 0.45, top + 0.2, Math.cos(k * 2.4) * 0.45).rotation.set(k, k * 2, k);
+    return;
+  }
+  const wall = { handel: '#a98247', taverne: '#8f5a3a' }[pub], roof = SITE_COLOR[pub], turn = Math.atan2(world(p).x, world(p).z);
+  wreck(0, top, 0, 0.8, 0.62, 0.7, wall, roof, turn);
+  wreck(Math.cos(turn) * 0.5, top, -Math.sin(turn) * 0.5, 0.34, 0.4, 0.42, wall, roof, turn);
+}
 function publicBuilding(pub, p, top) {
   if (pub === 'denkmal') {
     cyl(0.5, 0.62, 0.18, mat('#aaa6b8'), 0, top + 0.09, 0, into, 8);
@@ -478,7 +694,7 @@ function square(top) {
 function cityTile(G, p) {
   const slot = A.DIRS.findIndex((d) => d[0] === p.q && d[1] === p.r);
   const pub = A.pubAt(G, slot);
-  const key = `city|${G.players.length}|${slot}|${pub ? !!G.built[pub] : ''}`;
+  const key = `city|${G.players.length}|${slot}|${pub ? !!G.built[pub] : ''}|${pub ? !!G.broken[pub] : ''}`;
   return [key, () => build(() => {
     cyl(0.98, 0.55, 1.25, mat('#6f5a44', { flatShading: true }), 0, -0.3, 0, into, 6);
     cyl(0.95, 0.97, 0.08, mat('#8d8272', { flatShading: true }), 0, 0.33, 0, into, 6);
@@ -486,7 +702,8 @@ function cityTile(G, p) {
     const top = 0.36;
     if (slot < 0) tower(top, !!G.built.rat);
     if (slot === 3 && !pub) square(top);                 // Duell: hier stand früher der Regierungssitz
-    if (pub && G.built[pub]) publicBuilding(pub, p, top);
+    if (pub && pub !== 'rat' && G.broken[pub]) brokenBuilding(pub, p, top);
+    else if (pub && G.built[pub]) publicBuilding(pub, p, top);
                                              // Spielerviertel: die Bauten stehen auf den Plattformen (docks)
   })];
 }
@@ -495,9 +712,16 @@ function cityTile(G, p) {
    Im Duell je drei Buchten pro Spieler; was nicht passt, kommt in eine zweite, tiefere Reihe.
    Zu dritt hat jeder ein Drittel vor seinem Viertel: zwei Buchten, dahinter Reihen zu vier. Der Weg zum Steg bleibt frei. */
 const DOCKS = [[-30, 30], [-15, 15, -45, 45], [-15, 15, -45, 45]].flatMap((list, row) => list.map((deg) => [row, deg * Math.PI / 180]));
+/* Was auf den Plattformen steht; ein ! heißt beschädigt */
+const dockItems = (P) => [['haus', P.houses], ['werk', P.works], ['labor', P.labs]]
+  .flatMap(([kind, n]) => Array.from({ length: n }, (_, i) => kind + (i >= n - (P.broken?.[kind] || 0) ? '!' : ''))).concat(Array(P.plots).fill('frei')).slice(0, 9);
+const homeOf = (k, trio) => { const q = A.DIRS[trio ? trio[k] : k ? 1 : 4], c = world({ q: q[0], r: q[1] }); return Math.atan2(c.x, c.z); };
+function dockAt(k, trio, n) {
+  const row = trio ? DOCKS[n][0] : Math.floor(n / 3), a = homeOf(k, trio) + (trio ? DOCKS[n][1] : [-1, 1, 3][n % 3] * Math.PI / 6), r = 2.3 + row * 0.62;
+  return { a, x: Math.sin(a) * r, y: 0.12 - row * 0.28, z: Math.cos(a) * r };
+}
 function docks(P, k, trio, flags) {
-  const items = [...Array(P.houses).fill('haus'), ...Array(P.works).fill('werk'), ...Array(P.labs).fill('labor'), ...Array(P.plots).fill('frei')];
-  const q = A.DIRS[trio ? trio[k] : k ? 1 : 4], home = Math.atan2(world({ q: q[0], r: q[1] }).x, world({ q: q[0], r: q[1] }).z);
+  const items = dockItems(P), home = homeOf(k, trio);
   const own = mat(['#b5862f', '#7c3aa8', '#2f6fc8'][k]), rock = mat('#6b4f3a', { flatShading: true });
   /* Wimpelkette zwischen zwei Masten vor dem Viertel: je Fähnchen ein Wimpel */
   const garland = () => {
@@ -513,9 +737,8 @@ function docks(P, k, trio, flags) {
       tip.rotation.set(Math.PI, home, 0);
     }
   };
-  return build(() => { garland(); items.slice(0, 9).forEach((kind, n) => {
-    const row = trio ? DOCKS[n][0] : Math.floor(n / 3), a = home + (trio ? DOCKS[n][1] : [-1, 1, 3][n % 3] * Math.PI / 6), r = 2.3 + row * 0.62;
-    const g = new T.Group(); g.position.set(Math.sin(a) * r, 0.12 - row * 0.28, Math.cos(a) * r); g.rotation.y = a; into.add(g);
+  return build(() => { garland(); items.forEach((kind, n) => {
+    const at = dockAt(k, trio, n), g = new T.Group(); g.position.set(at.x, at.y, at.z); g.rotation.y = at.a; into.add(g);
     cyl(0.42, 0.14, 0.5, rock, 0, -0.29, 0, g, 6);
     cyl(0.45, 0.42, 0.08, mat('#8d8272', { flatShading: true }), 0, 0, 0, g, 6);
     torus(0.45, 0.028, own, 0, 0.04, 0, g, 6).rotation.set(Math.PI / 2, 0, Math.PI / 6);
@@ -527,6 +750,9 @@ function docks(P, k, trio, flags) {
     }
     const outer = into; into = g;
     if (kind === 'haus') house(0, 0.04, 0, 0.4, 0.3, 0.36, '#f0e0c0', '#b8432f', 0);
+    else if (kind === 'haus!') wreck(0, 0.04, 0, 0.4, 0.3, 0.36, '#c4b391', '#8f3a2a', 0);
+    else if (kind === 'werk!') { wreck(0.03, 0.04, 0, 0.5, 0.24, 0.36, '#8a4a2d', '#3a3230', 0); brokenChimney(); }
+    else if (kind === 'labor!') brokenLab();
     else if (kind === 'werk') workshop();
     else laboratory();
     into = outer;
@@ -544,6 +770,19 @@ function workshop() {
   torus(0.11, 0.032, brass, 0, 0, 0, gear, 20);
   for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; box(0.045, 0.045, 0.04, brass, Math.cos(a) * 0.155, Math.sin(a) * 0.155, 0, gear).rotation.z = a; }
   ball(0.035, iron, 0, 0, 0.01, gear);
+}
+function brokenChimney() {
+  const brick = mat('#8a4a2d', { flatShading: true });
+  cyl(0.075, 0.085, 0.3, brick, -0.17, 0.35, -0.1, into, 8);
+  const top = cyl(0.065, 0.07, 0.26, brick, 0.2, 0.12, 0.27, into, 8); top.rotation.set(0.2, 0.5, 1.45);
+}
+function brokenLab() {                                               // die Kuppel ist geborsten, die Antenne geknickt
+  const wall = mat('#bdb8c8', { flatShading: true }), char = mat('#2a1d15', { roughness: 1 });
+  add(new T.CylinderGeometry(0.21, 0.24, 0.28, 12, 1, true, 0.9, Math.PI * 1.5), mat('#bdb8c8', { side: T.DoubleSide }), 0, 0.18, 0);
+  cyl(0.2, 0.2, 0.02, char, 0, 0.06, 0, into, 12);
+  add(new T.SphereGeometry(0.2, 12, 6, 2.2, Math.PI * 0.95, 0, Math.PI / 2), mat('#3a9c90', { roughness: 0.3, side: T.DoubleSide }), 0, 0.32, 0);
+  strut(V(-0.05, 0.3, 0), V(0.16, 0.5, 0.1), 0.012, iron); strut(V(0.16, 0.5, 0.1), V(0.27, 0.36, 0.14), 0.012, iron);
+  for (let k = 0; k < 9; k++) box(0.06, 0.045, 0.05, k % 3 ? wall : mat('#4fe3d0', { emissive: '#157a70' }), 0.05 + Math.sin(k * 1.9) * 0.18, 0.06, 0.25 + Math.cos(k * 2.7) * 0.07).rotation.set(k, k * 2, k);
 }
 /* Labor: weißer Rundbau mit leuchtender Glaskuppel und Antenne */
 function laboratory() {
@@ -609,9 +848,15 @@ function place(n, p, y, alpha) {
   n.position.set(c.x, y, c.z); fade(n, alpha);
 }
 
-let width = 0, height = 0;
+let width = 0, height = 0, clock = 0;
+function puff(id, x, y, z, size, seed, alpha = 1) {
+  const n = node(id, 'smoke', smoke);
+  n.position.set(x, y, z); fade(n, alpha); drift(n, size, clock, seed);
+  n.children.forEach((o) => { o.castShadow = false; });
+}
 /* G: Spielstand, cam: wie in view3d, alphaOf(o): Deckkraft, ghost: Feld des Geisterschiffs oder null */
-function render(G, cam, w, h, alphaOf, ghost, folk, me = 0) {
+/* time: Uhr für Schweben und Rauch, 0 = alles steht still */
+function render(G, cam, w, h, alphaOf, ghost, folk, me = 0, time = 0) {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   if (w !== width || h !== height) { width = w; height = h; renderer.setPixelRatio(dpr); renderer.setSize(w, h, false); }
   const focal = Math.min(w, h * 1.45) * 1.18;
@@ -621,21 +866,43 @@ function render(G, cam, w, h, alphaOf, ghost, folk, me = 0) {
   camera.position.set(cam.x + cam.dist * cp * Math.sin(cam.yaw), cam.y + cam.dist * Math.sin(cam.pitch), cam.z + cam.dist * cp * Math.cos(cam.yaw));
   camera.lookAt(cam.x, cam.y, cam.z);
 
-  used = new Set();
+  used = new Set(); clock = time;
   A.ALL.filter(A.isCity).forEach((p) => {
     const [key, make] = cityTile(G, p);
     place(node(`c${p.q},${p.r}`, key, make), p, 0, 1);
     const pub = A.pubAt(G, A.DIRS.findIndex((d) => d[0] === p.q && d[1] === p.r));
-    if (pub && !G.built[pub]) place(node('g' + pub, `ghost-${pub}-${p.q},${p.r}`, () => build(() => publicBuilding(pub, p, 0.36))), p, 0, 0.42);
+    if (pub && !G.built[pub]) place(node('g' + pub, `site-${pub}-${p.q},${p.r}`, () => build(() => site(pub, p, 0.36))), p, 0, 1);
+    if (pub && pub !== 'rat' && G.broken[pub]) { const c = world(p); puff('qc' + pub, c.x, 1.0, c.z, 0.2, p.q * 2 + p.r); }
   });
-  G.players.forEach((s, k) => { node('d' + k, `docks|${G.players.length}|${[s.houses, s.works, s.labs, s.plots, G.flags[k]].join()}`, () => docks(s, k, G.players.length > 2 && A.tableOf(G).homes, G.flags[k])).position.y = -(s.rise || 0); });
+  G.players.forEach((s, k) => {
+    const trio = G.players.length > 2 && A.tableOf(G).homes, items = dockItems(s);
+    node('d' + k, `docks|${G.players.length}|${items.join()}|${G.flags[k]}`, () => docks(s, k, trio, G.flags[k])).position.y = -(s.rise || 0);
+    items.flatMap((kind, n) => (kind.endsWith('!') ? [n] : [])).slice(0, 3).forEach((n) => {     // höchstens drei Rauchsäulen je Viertel
+      const at = dockAt(k, trio, n); puff(`qd${k}-${n}`, at.x, at.y + 0.3 - (s.rise || 0), at.z, 0.11, n + k * 3);
+    });
+  });
   A.DIRS.forEach((d, k) => { const n = node('p' + k, 'pier', () => pier(d)); fade(n, 1); });
   G.islands.forEach((i) => place(node('i' + i.id, `${i.type}|${i.barren}|${i.level}`, () => island(i)), i, high(i), alphaOf(i)));
   G.players.forEach((s, k) => {
     const n = node('s' + k, 'ship', () => ship(k));
     n.scale.setScalar(SHIP); n.rotation.y = k * 2 * Math.PI / G.players.length;
-    place(n, s, high(s) - 0.25, alphaOf(s));
+    /* Schaden: ab 1 Flicken, ab 3 Löcher, Schlagseite und Rauch */
+    const stage = s.damage >= 3 ? 2 : s.damage ? 1 : 0, alpha = alphaOf(s);
+    n.rotation.order = 'YXZ'; n.rotation.x = [0, 0.05, 0.2][stage]; n.rotation.z = [0, 0, -0.07][stage];
+    place(n, s, high(s) - 0.25, alpha);
+    if (stage) {
+      const m = node('w' + k, 'wounds' + stage, () => wounds(stage));
+      m.scale.setScalar(SHIP); m.rotation.copy(n.rotation); place(m, s, high(s) - 0.25, alpha);
+      if (stage > 1) { const c = world(s); puff('qs' + k, c.x, high(s) + 0.15, c.z, 0.17, k, alpha); }
+    }
     if (s.towed.length) { const at = s.towAt || s; place(node('t' + k, `tow|${s.towed.length}`, () => tow(s.towed.length)), at, high(at) - 0.25, alphaOf(s)); }
+  });
+  G.beasts.forEach((b) => {
+    const c = world(b), to = b.face ? world(b.face) : { x: 0, z: 0 }, n = node('b' + b.id, `beast|${b.boss ? 'wyrm' : b.kind}`, () => beast(b));
+    n.scale.setScalar(b.boss ? 1.15 : 0.95);
+    n.rotation.set(0, Math.atan2(to.x - c.x, to.z - c.z), (b.fall || 0) * 1.4);
+    if (time && !b.fall) { n.rotation.z = Math.sin(time / 900 + b.id) * 0.05; n.rotation.x = Math.sin(time / 1300 + b.id) * 0.04; }
+    place(n, b, high(b) + (time ? Math.sin(time / 700 + b.id * 1.7) * 0.06 : 0) - (b.fall || 0) * 2.2, alphaOf(b));
   });
   if (ghost) {
     const n = node('ghost', 'ship' + me, () => ship(me));

@@ -89,7 +89,7 @@
     if (mode === 'harvest') return A.cargoFree(G.players[me]) ? A.harvestable(G, me) : [];
     if (mode === 'board') return A.boardable(G, me, sel);
     if (mode === 'intercept') return A.interceptable(G, me, sel);
-    return A.targets(G, me).map((t) => ({ ...t, level: t.type === 'ship' ? G.players[t.index].level : G.beasts.find((b) => b.q === t.q && b.r === t.r).level }));
+    return A.foes(G, me, sel).map((t) => ({ ...t, level: t.type === 'ship' ? G.players[t.index].level : G.beasts.find((b) => b.q === t.q && b.r === t.r).level }));
   }
 
   /* Beim Fliegen wählt das Spiel die Ebene selbst: erst Pixels Ziel, dann wo es etwas zu tun gibt */
@@ -126,7 +126,7 @@
 
   function draw() {
     if (!G) return;
-    view.set({ G: staged || G, me, blowing, folk: St.PLACES.map((p) => ({ id: p.id, slot: slotOf(p),
+    view.set({ G: staged || G, me, blowing, quick: fast, folk: St.PLACES.map((p) => ({ id: p.id, slot: slotOf(p),
         mark: A.inPort(G.players[me]) ? { active: '#ffcc33', ready: '#4dff7a' }[St.status(quests, G.players[me], p)] : undefined })), marks: view.town() ? [] : marks(), mode, hover, citySlot, ground, reach, focus, goal, next: G.over || calmWind || view.town() ? null : A.forecast(staged || G),
       signs: !A.inPort(G.players[me]) ? [] : St.PLACES.map((p) => ({ slot: slotOf(p), mark: { active: '⏳', ready: '✔' }[St.status(quests, G.players[me], p)] })).filter((s) => s.mark) });
   }
@@ -399,8 +399,8 @@
     if (spot.person || !spot.pub) return `${who}\n${spot.place.place}\n${talk}`;
     const b = A.PUBLIC[spot.pub];
     if (G.built[spot.pub]) return `${b.name}\n${b.text}\nKlicken zum Betreten`;
-    const c = A.publicCost(G, spot.pub), needs = spot.pub === 'denkmal' ? A.monumentNeeds(G) : [];
-    return `${b.name} (noch nicht errichtet)${needs.length ? `\nErst müssen stehen: ${needs.join(', ')}` : ''}\nKosten aus dem Stadtlager: ${c.wood} Holz, ${c.stone} Stein\n${who}: ${talk}`;
+    const c = A.publicCost(G, spot.pub), needs = A.publicNeeds(G, spot.pub);
+    return `${b.name} (noch nicht errichtet)${needs.length ? `\nVorher nötig: ${needs.join(', ')}` : ''}\nKosten aus dem Stadtlager: ${c.wood} Holz, ${c.stone} Stein\n${who}: ${talk}`;
   }
   /* Errichtetes Gebäude: seine Stadtaktionen, dazu die Person davor */
   function enter(spot) {
@@ -438,12 +438,12 @@
       intercept: 'Nichts abzufangen: Die Insel muss beim nächsten Wind die Stadt treffen, neben dir liegen, und Arbeiterwert (ohne Werkstätten) + Kanonen müssen Wucht + 1 erreichen.' }[mode]}</div>`;
     return list.map((t) => {
       const d = [t.q - P.q, t.r - P.r];
-      const where = A.DIR_NAMES[A.DIRS.findIndex((x) => x[0] === d[0] && x[1] === d[1])];
+      const where = t.land ? `Anflug, ${t.land.cost} ${t.land.cost > 1 ? 'Schritte' : 'Schritt'}` : A.DIR_NAMES[A.DIRS.findIndex((x) => x[0] === d[0] && x[1] === d[1])];
       const isl = G.islands.find((i) => i.q === t.q && i.r === t.r);
       const what = mode === 'harvest' ? `${isl.type === 'wood' ? 'Waldinsel' : 'Felsinsel'} abernten`
         : mode === 'board' ? `Bruchstück ⬡${isl.resist} entern`
         : mode === 'intercept' ? `Insel abfangen (Wucht ${t.force}, ${t.owner === null ? 'zielt auf die Stadtgebäude' : t.owner === me ? 'zielt auf dein Viertel' : 'zielt auf das Viertel von ' + G.players[t.owner].name})`
-        : `${t.type === 'ship' ? G.players[t.index].name : G.beasts.find((b) => b.q === t.q && b.r === t.r).name} angreifen`;
+        : `${t.type === 'ship' ? G.players[t.index].name : G.beasts.find((b) => b.q === t.q && b.r === t.r).name} ${t.land ? 'anfliegen und ' : ''}angreifen`;
       let odds = '';
       if (mode === 'fight') {
         const p = C.preview(G, t, A.fightValue(P.workers[sel]));
@@ -475,9 +475,9 @@
     const plates = Object.entries(A.PUBLIC).map(([id, b]) => {
       const built = G.built[id], broken = G.broken[id], o = !built && need(me, 'public:' + id);
       const c = A.publicCost(G, id), short = { wood: Math.max(0, c.wood - G.warehouse.wood), stone: Math.max(0, c.stone - G.warehouse.stone) };
-      const locked = id === 'denkmal' && A.monumentNeeds(G).length;
-      const state = broken ? '⚠️ beschädigt' : built ? '✅ steht' : locked ? '🔒 als Letztes' : o.ok ? '<span class="ok-text">🔨 jetzt baubar!</span>' : `Fehlt: ${price(short)}`;
-      return `<div class="plate ${broken ? 'broken' : built ? 'built' : o.ok ? 'ready' : ''}" title="${b.text}${locked ? `. Erst müssen stehen: ${A.monumentNeeds(G).join(', ')}` : ''}"><b>${b.name}</b><span class="price">${price(c)}</span>${state}</div>`;
+      const needs = built ? [] : A.publicNeeds(G, id), locked = needs.length;
+      const state = broken ? '⚠️ beschädigt' : built ? '✅ steht' : locked ? (id === 'denkmal' ? '🔒 als Letztes' : '🔒 nicht als Erstes') : o.ok ? '<span class="ok-text">🔨 jetzt baubar!</span>' : `Fehlt: ${price(short)}`;
+      return `<div class="plate ${broken ? 'broken' : built ? 'built' : o.ok ? 'ready' : ''}" title="${b.text}${locked ? `. Vorher nötig: ${needs.join(', ')}` : ''}"><b>${b.name}</b><span class="price">${price(c)}</span>${state}</div>`;
     }).join('');
     const can = (i, id) => {
       const o = need(i, 'build:' + id);
@@ -649,7 +649,7 @@
     let html = '', aimed = false;               // aimed: ein einzelnes Ziel ist schon die Hauptaktion
     if (ether && A.canRide(G, me)) html += '<button class="opt" data-ride="1">🐉 <b>Letzte Fahrt</b><small>Einmal je Partie: alles auf einen Wurf</small></button>';
     if (ether) {
-      const counts = { harvest: A.cargoFree(P) ? A.harvestable(G, me).length : 0, board: A.boardable(G, me, sel).length, fight: A.targets(G, me).length, intercept: A.interceptable(G, me, sel).length };
+      const counts = { harvest: A.cargoFree(P) ? A.harvestable(G, me).length : 0, board: A.boardable(G, me, sel).length, fight: A.foes(G, me, sel).length, intercept: A.interceptable(G, me, sel).length };
       if (mode !== 'fly') { html += targetButtons(P); aimed = marks().length === 1; }
       /* nur zeigen, was gerade geht (und was gewählt ist) */
       html += '<div class="bar modes">' + [['fly', '✈ Fliegen'], ['harvest', '🌿 Ernten'], ['board', '🪝 Entern'], ['fight', '⚔ Kämpfen'], ['intercept', '🛡 Abfangen']]
@@ -697,7 +697,7 @@
     return both + { fly: coarse() ? 'Tippe auf Feld, Insel oder Bestie. Die Ebene wählst du am Ziel.' : `Zielebene: ${forced === null ? 'automatisch' : A.LEVELS[forced]} (Tasten O, M, U). Klick auf Feld, Insel oder Bestie.`,
       harvest: 'Ernten: bewachsene Insel direkt neben dir auf derselben Ebene.',
       board: 'Entern: kahle Insel neben dir, Arbeiterwert mindestens so hoch wie ihr Widerstand ⬡ (Enterspezialist +2).',
-      fight: 'Kämpfen: Bestie oder Rivalenschiff auf einem Nachbarfeld.',
+      fight: A.raids(G, me, sel).length ? 'Kämpfen: Du liegst weit zurück und darfst den Führenden in einem Einsatz anfliegen und angreifen.' : 'Kämpfen: Bestie oder Rivalenschiff auf einem Nachbarfeld.',
       intercept: 'Abfangen: eine Insel neben dir zerschießen, die sonst beim nächsten Wind die Stadt trifft. Bringt ' + A.RESCUE_FAME + ' Ruf und 1 Fähnchen.' }[mode];
   }
 
@@ -1153,7 +1153,7 @@
   /* Nr. 29: Was ein eigener Bau gebracht hat, aus dem Vergleich vorher und nachher */
   function perks() {
     const P = G.players[me];
-    return { dull: P.broken.haus + (P.ruined?.haus || 0), clerks: P.clerks.length, houses: A.intact(P, 'haus'), shield: A.shieldLeft(P), gun: A.gunLeft(G, P), fame: P.fame };
+    return { dull: P.broken.haus + (P.ruined?.haus || 0), clerks: P.clerks.length, room: A.sailorRoom(P), full: A.crewFull(P), shield: A.shieldLeft(P), gun: A.gunLeft(G, P), fame: P.fame };
   }
   function buildNews(kind, had) {
     const now = perks(), fame = now.fame - had.fame, soon = [], at = [];
@@ -1161,7 +1161,8 @@
     if (kind === 'haus') {
       if (now.clerks > had.clerks) soon.push('hast du einen Angestellten mehr');
       if (now.dull < had.dull) at.push('wer ohne Dach ausgefallen war, arbeitet wieder');
-      if (Math.floor(now.houses / 2) > Math.floor(had.houses / 2)) at.push('du hast einen Matrosenplatz mehr');
+      if (now.room > had.room) at.push('du hast einen Matrosenplatz mehr');
+      if (had.full) at.push(`mehr als ${A.MAX_CREW} Leute hast du nicht, es kommt niemand dazu`);
     }
     if (kind === 'werk') {
       soon.push('haben deine Leute eine stärkere Grundstufe (+1), außer beim Kämpfen und Abfangen');
@@ -1284,9 +1285,9 @@
     const b = G.beasts.find((x) => x.q === p.q && x.r === p.r);
     const i = G.players.findIndex((x, n) => n !== me && x.q === p.q && x.r === p.r && (A.inFinale(G) || !A.inPort(x)));
     if (!b && i < 0) return '';
-    const next = A.dist(p, G.players[me]) === 1;
-    const t = b ? { type: 'beast', q: p.q, r: p.r } : { type: 'ship', q: p.q, r: p.r, index: i };
-    return `\n\n${next ? 'Angriff' : 'Von hier aus gerechnet'}: ${C.preview(G, t, A.fightValue(G.players[me].workers[sel])).text}`;
+    const next = A.dist(p, G.players[me]) === 1, raid = !b && A.raids(G, me, sel).find((x) => x.index === i);
+    const t = b ? { type: 'beast', q: p.q, r: p.r } : raid || { type: 'ship', q: p.q, r: p.r, index: i };
+    return `\n\n${next ? 'Angriff' : raid ? 'Anflug und Angriff in einem Einsatz („Kämpfen“)' : 'Von hier aus gerechnet'}: ${C.preview(G, t, A.fightValue(G.players[me].workers[sel])).text}`;
   }
 
   // Nur Zielfelder zählen: getroffen wird der angehobene Punkt oder, bei sichtbarem Gitter, das Bodenfeld
@@ -1553,11 +1554,11 @@
     <p>Mit Holz und Stein baust du privat oder erfüllst <b>Stadtlieferungen</b> (Reiter „Arbeit“). Nur sie füllen das Stadtlager und bringen ein Fähnchen. Fünf Aufträge hängen aus, jede Runde wird der älteste durch einen neuen ersetzt. Was du für Aufträge von Personen oder Gebäuden abgibst, ist verbraucht. Wird ein öffentliches Gebäude errichtet, kassieren Bauherr und alle Fähnchen. Was am Ende noch steht, zählt je Fähnchen ${A.FLAG_FAME} Punkte. Wo Holz oder Stein gezahlt wird, wählst du selbst.${trio ? ' Zu dritt kosten Handelshaus, Taverne und Regierungssitz anderthalbmal so viel wie im Duell, das Denkmal doppelt so viel.' : ''}</p></details>
     <details name="rules"><summary>Mannschaft und Tausch</summary>
     <p><b>Matrosen:</b> In der Taverne liegen fünf zur Auswahl, für alle dieselben, jede Runde wechselt ein Gesicht. 🗡️ Raufbold: Kampf +1. 🧺 Sammler: Ernte +1. 🍀 Glückspilz: Wagnisse gelingen eine Augenzahl früher. 🪝 Enterspezialist: überwindet beim Entern mehr Widerstand. 🧭 Steuermann: fliegt weiter. 🔧 Zimmermann: repariert beim Ernten Schaden. 🎯 Kanonier: fängt stärkere Inseln ab und bekommt 1 Gold. Sein Wert ist Grundwert plus Verstärkung: normal zusammen 3 (häufig), stark 4 (selten, +2 Gold), Veteran 5 (sehr selten, +4 Gold). Die Auslage lässt sich ohne Arbeiter für 1 Gold oder 1 Wissen erneuern. Die Fähigkeit wirkt nur, wenn dieser Matrose handelt. Jedes zweite Wohnhaus (2., 4., 6.) schafft einen Platz mehr; ist alles besetzt, ersetzt der neue einen alten: erst in der Auslage <b>Ersetzen</b> wählen, dann den Matrosen antippen, der gehen soll. Der neue geht im Hafen an Bord und kann sofort handeln; liegt dein Schiff draußen, wartet er, bis du einläufst. <b>Bestechen:</b> In der Taverne holst du wartende Matrosen und Angestellte aus neuen Wohnhäusern für ${A.BRIBE_FEE.gold} Gold und ${A.BRIBE_FEE.fame} Ruf je Person sofort, ohne Arbeiter, so oft du willst. Ersetzt er jemanden, der in dieser Runde schon dran war, ist er erst nächste Runde wieder frei.</p>
-    <p><b>Fachleute</b> (in der Taverne, je einmal, einmalig bezahlt, ohne eigenen Zug): 🪚 Schreiner und 🧱 Maurer sparen beim Bauen 1 Holz bzw. 1 Stein, 🔭 Wissenschaftler bringt in geraden Runden 1 Wissen, 🎩 Politiker (braucht den Regierungssitz) senkt Einfluss auf 1 Gold.</p>
+    <p><b>Fachleute</b> (in der Taverne, je einmal, einmalig bezahlt, ohne eigenen Zug): 🪚 Schreiner und 🧱 Maurer sparen beim Bauen 1 Holz bzw. 1 Stein, 🔭 Wissenschaftler bringt in geraden Runden 1 Wissen, 🎩 Politiker (braucht den Regierungssitz) halbiert die Goldkosten für Einfluss.</p>
     <p><b>Tausch:</b> Im Handelshaus 2 Holz gegen 1 Stein oder umgekehrt, als Stadtaktion.</p>
     <p><b>Abholen lassen:</b> Im Handelshaus bringt ein Flugschiff Fracht und geschleppte Bruchstücke für ${A.PICKUP_FEE} Gold heim, während du draußen bist. Du wählst, was mitkommt; einmal je Runde, ohne Arbeiter, auch im Finale.</p>
     <p><b>Gutscheine:</b> Manche Ereignisse schenken einmal „Anheuern“ (Matrose oder Fachleute) oder „Handeln“, auch ohne Taverne oder Handelshaus. Solange du einen hast, ist der Reiter „Leute“ bzw. „Handel“ offen und mit 🎟️ markiert. Die nächste Aktion dort braucht keinen Arbeiter und verbraucht den Gutschein; die Kosten fallen an.</p>
-    <p><b>Wohnhäuser:</b> Das 1., 3. und 5. bringt einen Angestellten, das 2., 4. und 6. einen Matrosenplatz.</p>
+    <p><b>Wohnhäuser:</b> Das 1., 3. und 5. bringt einen Angestellten, das 2., 4. und 6. einen Matrosenplatz. <b>Höchstens ${A.MAX_CREW} Leute</b> samt Anführer: Wer voll ist, bekommt niemanden mehr dazu, kann aber noch Matrosen gegen bessere tauschen.</p>
     <p>Wer was kann, zeigt die große Charakterkarte: Person unter „Personal“ antippen.</p></details>
     <details name="rules"><summary>Funde und Gebäudeaufträge</summary>
     <p><b>Inselfunde:</b> Manchmal liegt beim Ernten etwas zwischen den Wurzeln. Du nimmst es <b>statt</b> der Ressourcen mit. ${Object.values(A.FINDS).map((f) => `${f.icon} ${f.name}: ${f.text}.`).join(' ')}</p>
@@ -1569,7 +1570,7 @@
     <p>Die Pfeile zeigen, wohin der Wind die Inseln am Rundenende treibt. Rammen sie dein Schiff, gibt es Schaden. In Runde 7 erwacht der Schlundwyrm.</p>
     <p><b>Abfangen:</b> Wer eine Insel zerschießt, die sonst die Stadt träfe, erhält ${A.RESCUE_FAME} Ruf und 1 Fähnchen, auch für ein fremdes Viertel.</p>
     <p><b>Einschläge:</b> Eine Insel, die in die Stadt treibt, zerbricht dort und beschädigt so viele Gebäude, wie ihre Wucht angibt (Widerstand 1–2: 1, 3: 2, 4: 3; bis Runde 3 immer 1). ${trio ? 'Getroffen wird, was auf dieser Seite des Turms steht: eines der drei Viertel oder die öffentlichen Gebäude.' : 'Je nach Turmseite trifft es dein Viertel, das des Rivalen oder die öffentlichen Gebäude.'} Beschädigte Gebäude wirken und zählen nicht; ein Treffer auf ein Viertel, in dem schon alles beschädigt ist, zerstört eines. <b>Abfangen</b> mit dem Schiff verhindert den Einschlag (Arbeiterwert + Kanonen mindestens Wucht + 1). <b>Reparieren</b> ist eine Stadtaktion: je Gebäude 1 Holz oder Stein, mit jeder heilen Werkstatt eines mehr. Abfangen und öffentliche Reparatur bringen Fähnchen.</p>
-    <p><b>Schaden im eigenen Viertel</b> wirkt sofort und kostet je Gebäude ${A.BROKEN_FAME} Ruf. <b>Wohnhaus:</b> Ein Angestellter zählt 0, gibt es keinen mehr, ein Matrose. <b>Werkstatt:</b> Der Bonus von +1 fällt weg. <b>Labor:</b> kein Gold je Runde, kein Ätherschild. Die Reparatur stellt alles sofort wieder her, den Ruf eingeschlossen. Ist ein Gebäude zerstört, bringt das erst der Neubau zurück.</p></details>
+    <p><b>Schaden im eigenen Viertel</b> wirkt sofort und kostet je Gebäude ${A.BROKEN_FAME} Ruf. <b>Wohnhaus:</b> Ein Angestellter zählt nur noch ${A.DULL_VALUE}, gibt es keinen mehr, ein Matrose. <b>Werkstatt:</b> Der Bonus von +1 fällt weg. <b>Labor:</b> kein Gold je Runde, kein Ätherschild. Die Reparatur stellt alles sofort wieder her, den Ruf eingeschlossen. Ist ein Gebäude zerstört, bringt das erst der Neubau zurück.</p></details>
     <details name="rules"><summary>Bestien</summary>
     <p>Jede Bestie zeigt, <b>in wie vielen Runden</b> sie angreift. Dann fällt sie über das nächste Schiff außerhalb des Hafens her, egal wie weit es ist. ${Object.values(A.BEASTS).map((k) => `<b>${k.name}:</b> ${k.trait}.`).join(' ')} Der Schatzwal (Stärke 6, 2 Treffer) bringt je Treffer Gold, mit dem letzten auch einen Inselfund. <b>Verlierst du einen Angriff</b> auf eine Bestie, kostet das 3 Schaden (Schlundwyrm 4) und deine Fracht, und dein Schiff flieht in den Hafen. Besiege sie vorher oder liege im Hafen: Dort wartet sie, bis jemand ausläuft. Neue Bestien tauchen regelmäßig auf, und <b>Lärm lockt sie an</b>: beim Ernten (besonders wenn ein Wagnis misslingt), beim Entern und beim Kämpfen.</p>
     <p>Jeder Treffer schwächt den <b>Schlundwyrm</b>: Seine Stärke sinkt von 10 auf 9, dann auf 8. Jeder Treffer bringt Beute: 3 Ruf, 3 Ruf, dann 4 Ruf, 2 Wissen und 1 Gold. Ab seinem Erwachen trifft der <b>Schlundwyrm</b> jede Runde bei jedem Spieler ein Gebäude im eigenen Viertel: erst die heilen, dann die beschädigten, die dabei zerstört werden. Steht im Viertel keines mehr, trifft es ein öffentliches Gebäude. <b>Sind alle Gebäude zerstört, haben alle verloren</b> (der Regierungssitz im Turm zählt nicht). Ätherschild und Stadtgeschütz fangen den Treffer ab, müssen danach aber neu geladen werden.</p></details>
@@ -1579,11 +1580,13 @@
     <p><b>Schiff reparieren</b> geschieht im Hafen von selbst und kostet 1 Material je Schaden; jede heile Werkstatt macht einen kostenlos. Ohne Material bleiben höchstens 2 Schäden.</p>
     <p><b>Ätherschild:</b> Mit einem heilen Labor fängt er 1 Schaden am Schiff oder 1 Wucht gegen dein Viertel ab. <b>Stadtgeschütz:</b> Steht der Regierungssitz und hast du eine heile Werkstatt, senkt es die Wucht gegen dein Viertel oder die öffentlichen Gebäude (1 ab Militär 1, 2 ab Militär 3). Beide laden sich mit jedem Wind neu, außer nach einem Treffer des Schlundwyrms: Dann bleibt die Ladung leer, bis du sie ohne Arbeiter für 1 Holz oder Stein neu lädst (Reiter „Bauen“). Solange der Schild leer ist, ist auch das Schiff ungeschützt. Beschädigte Gebäude geben keinen Bonus, bis sie repariert sind. Der <b>Regierungssitz</b> wird im Turm wieder aufgebaut, ihn erreicht kein Einschlag.</p></details>
     <details name="rules"><summary>Einfluss</summary>
-    <p>Drei Leisten mit je ${A.MAX_LEVEL} Stufen. Jede Stufe wirkt sofort und dauerhaft.</p>
+    <p>Drei Leisten mit je ${A.MAX_LEVEL} Stufen. Jede Stufe wirkt sofort und dauerhaft. <b>Kosten:</b> Stufe 1 und 2 je 1 Wissen oder 2 Gold, Stufe 3 und 4 das Doppelte, Stufe 5 und 6 das Dreifache. Der Politiker halbiert das Gold. Altes Siegel und Gebäudeaufträge bringen eine Stufe ohne diese Kosten.</p>
     ${Object.entries(A.TRACKS).map(([id, name]) => `<p><b>${name}:</b> ${A.LEVEL_TEXT[id].map((t, i) => `${i + 1}. ${t}`).join(' · ')}</p>`).join('')}</details>
     <details name="rules"><summary>Ende und Finale</summary>
+    <p><b>Reihenfolge:</b> Den Regierungssitz kann man erst errichten, wenn Handelshaus oder Taverne steht.</p>
     <p><b>Ende:</b> Das Kriegsdenkmal lässt sich erst errichten, wenn Handelshaus, Taverne und Regierungssitz stehen. Steht es, folgen noch genau 3 Runden. Steht es bis Runde 10 nicht, sind die Runden 10 bis ${A.MAX_ROUND} das Finale.</p>
     <p><b>Im Finale</b> schützt der Hafen nicht vor Angriffen. Ein Sieg über Ranghöhere bringt 6 Ruf, der Verlierer verliert 4. Wer Ranghöhere angreift, kämpft mit +1, ab 8 Ruf Rückstand mit +2. Kanonen gibt es auch ohne Handelshaus (Schwarzmarkt, 3 Gold).</p>
+    <p><b>Anflug mit Angriff:</b> Liegst du im Finale (frühestens ab Runde 7) mindestens ${A.RAID_GAP} Punkte hinter dem Führenden, darfst du sein Schiff in einem Einsatz anfliegen und angreifen, so weit dein Arbeiter fliegen kann. Er steht dann unter „Kämpfen“ zur Wahl.</p>
     <p><b>Letzte Fahrt</b> (experimentell): Liegst du im Finale mindestens 8 Ruf zurück, ${trio ? ' (gemessen am Führenden)' : ''} darfst du einmal je Partie mit einem Äther-Einsatz alles wagen. Würfel 4–6: +${A.RIDE_FAME} Ruf. Sonst ist die Fracht weg und das Schiff nimmt ${A.RIDE_DMG} Schaden. Die Forschungsboni (Neuwurf und +1) zählen mit.</p>
     <p><b>Sieg:</b> Die meisten Punkte: Ruf + 2 je heilem Wohnhaus + Einfluss. <b>Einfluss ist ein Wettstreit:</b> Wer in Militär, Wirtschaft oder Forschung die höhere Stufe hat, ${trio ? 'bekommt 6 Punkte, der Zweite 3, der Dritte nichts. Teilen sich zwei die Spitze, bekommen sie je 4. Liegen zwei gleichauf hinter einem, je 1. Stehen alle gleich, je 3. Stufe 0 bringt nie Punkte.' : `bekommt ${A.CONTEST} Punkte, bei Gleichstand beide ${A.CONTEST / 2}.`} Der Punktestand oben zeigt die Rechnung.</p></details>`;
 

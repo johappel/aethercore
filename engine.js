@@ -27,6 +27,10 @@
   const FUSE = 3, WYRM_FUSE = 1;
   /* Ruf, den ein beschädigtes Gebäude im eigenen Viertel kostet, bis es repariert oder neu gebaut ist */
   const BROKEN_FAME = 2;
+  /* Nr. 50: höchstens so viele Leute samt Anführer; wer ohne heiles Dach ist, zählt so viel */
+  const MAX_CREW = 8, DULL_VALUE = 1;
+  /* Nr. 47: ab so viel Punkten Rückstand darf man im Finale in einem Einsatz anfliegen und angreifen */
+  const RAID_GAP = 30, RAID_ROUND = 7;
 
   /* Was von der Zahl der Spieler abhängt. islands/least/green: Inseln beim Start, Mindestzahl, davon grün.
      dear, dearest: Aufschlag auf öffentliche Gebäude und auf das Denkmal, denn mehr Leute füllen dasselbe Stadtlager.
@@ -160,7 +164,7 @@
     schreiner: { icon: '🪚', name: 'Schreiner', gold: 4, text: 'Bauen im Viertel kostet 1 Holz weniger' },
     maurer: { icon: '🧱', name: 'Maurer', gold: 4, text: 'Bauen im Viertel kostet 1 Stein weniger' },
     gelehrte: { icon: '🔭', name: 'Wissenschaftler', gold: 5, text: '+1 Wissen in jeder geraden Runde' },
-    politiker: { icon: '🎩', name: 'Politiker', gold: 4, needs: 'rat', text: 'Einfluss mit Gold kostet nur 1 Gold' },
+    politiker: { icon: '🎩', name: 'Politiker', gold: 4, needs: 'rat', text: 'Einfluss mit Gold kostet nur die Hälfte' },
   };
   /* Kampf und Abfangen zählen ohne Werkstätten, sonst lohnen sich Kanonen nicht */
   const baseValue = (w) => w.fight ?? w.ether;
@@ -188,6 +192,10 @@
     const b = PUBLIC[id], f = id === 'denkmal' ? tableOf(G).dearest : tableOf(G).dear;
     return { wood: Math.round(b.wood * f), stone: Math.round(b.stone * f) };
   }
+  /* Nr. 51: Der Regierungssitz ist nie das erste Gebäude */
+  const COUNCIL_NEEDS = `${PUBLIC.handel.name} oder ${PUBLIC.taverne.name}`;
+  const councilNeeds = (G) => (G.built.handel || G.built.taverne ? [] : [COUNCIL_NEEDS]);
+  const publicNeeds = (G, id) => (id === 'denkmal' ? monumentNeeds(G) : id === 'rat' ? councilNeeds(G) : []);
   const monumentNeeds = (G) => BEFORE_MONUMENT.filter((id) => !G.built[id]).map((id) => PUBLIC[id].name);
   const TRACKS = { militaer: 'Militär', wirtschaft: 'Wirtschaft', forschung: 'Forschung' };
   /* Endwertung je Bereich: Die höhere Stufe bekommt CONTEST Punkte, bei Gleichstand beide die Hälfte */
@@ -195,8 +203,8 @@
   const FLAG_FAME = 3;                                      // je Fähnchen, das am Ende noch steht
   /* Was jede der sechs Stufen bringt */
   const LEVEL_TEXT = {
-    militaer: ['Stadtgeschütz +1 (braucht Regierungssitz und heile Werkstatt)', 'Schicksalsmarken: aus −2 wird 0', 'Stadtgeschütz +1 (braucht Regierungssitz und heile Werkstatt)', 'Schicksalsmarken: aus einer −1 wird +2', '+3 Ruf', '+1 Matrose, +3 Ruf'],
-    wirtschaft: ['+1 Holz je Runde', '+1 Stein je Runde', '+1 Gold je Runde', 'sofort +3 Holz, Stein und Gold', '+3 Ruf', '+1 Angestellter, +3 Ruf'],
+    militaer: ['Stadtgeschütz +1 (braucht Regierungssitz und heile Werkstatt)', 'Schicksalsmarken: aus −2 wird 0', 'Stadtgeschütz +1 (braucht Regierungssitz und heile Werkstatt)', 'Schicksalsmarken: aus einer −1 wird +2', '+3 Ruf', '+1 Matrose (höchstens 8 Leute), +3 Ruf'],
+    wirtschaft: ['+1 Holz je Runde', '+1 Stein je Runde', '+1 Gold je Runde', 'sofort +3 Holz, Stein und Gold', '+3 Ruf', '+1 Angestellter (höchstens 8 Leute), +3 Ruf'],
     forschung: ['+1 Wissen je Runde', 'Auslage 1× je Runde kostenlos erneuern', '1× je Runde den Würfel neu werfen', '+1 auf den Würfel bei Wagnissen', '+3 Ruf', 'Anführer +1 Einsatz, +3 Ruf'],
   };
   function contest(mine, others) {
@@ -587,13 +595,13 @@
   }
 
   /* Werte aus Grundwert (base) und Werkstattbonus (tools). Je beschädigtem oder zerstörtem Wohnhaus
-     zählt ein Angestellter 0, gibt es keinen mehr, ein Matrose. */
+     zählt ein Angestellter nur noch 1, gibt es keinen mehr, ein Matrose. */
   function rate(P) {
     const dull = P.broken.haus + (P.ruined?.haus || 0);
     const idle = new Set([...P.workers.filter((w) => w.kind === 'clerk'), ...P.workers.filter((w) => w.kind === 'sailor')].slice(0, dull));
     for (const w of P.workers) {
       if (!w.base) continue;                                // ältere Spielstände: gilt ab der nächsten Runde
-      for (const [k, v] of Object.entries(w.base)) w[k] = idle.has(w) ? 0 : v + (k === 'fight' ? 0 : P.tools);
+      for (const [k, v] of Object.entries(w.base)) w[k] = idle.has(w) ? DULL_VALUE : v + (k === 'fight' ? 0 : P.tools);
     }
   }
   const worker = (kind, base, more) => ({ kind, ...more, base, ...base, used: false });
@@ -625,6 +633,11 @@
   /* Forschung 6: der Anführer hat je Wind zwei Einsätze, Äther oder Stadt */
   const secondWind = (P) => P.tracks.forschung >= MAX_LEVEL;
 
+  /* Nr. 50: alle Leute samt Anführer, auch wer noch nicht eingestiegen oder erst nächste Runde da ist */
+  const crewSize = (P) => 1 + P.sailors.length + P.clerks.length;
+  const crewFull = (P) => crewSize(P) >= MAX_CREW;
+  const turnedAway = (G, P, who) => log(G, `👥 ${P.name} hat schon ${MAX_CREW} Leute: Der neue ${who} zieht weiter.`);
+
   /* Eine Stufe Einfluss gewinnen, samt allem, was sie sofort bringt */
   function gainLevel(G, pi, id) {
     const P = G.players[pi];
@@ -632,12 +645,14 @@
     const n = ++P.tracks[id];
     if (n >= 5) P.fame += 3;
     if (id === 'wirtschaft' && n === 4) { P.stock.wood += 3; P.stock.stone += 3; P.gold += 3; }
-    if (id === 'wirtschaft' && n === MAX_LEVEL) {
+    const full = crewFull(P);
+    if (n === MAX_LEVEL && full && id !== 'forschung') turnedAway(G, P, id === 'wirtschaft' ? 'Angestellte' : 'Matrose');
+    if (id === 'wirtschaft' && n === MAX_LEVEL && !full) {
       P.clerks.push(1);
       P.workers.push(worker('clerk', { city: 1 }));
       rate(P);
     }
-    if (id === 'militaer' && n === MAX_LEVEL) {
+    if (id === 'militaer' && n === MAX_LEVEL && !full) {
       const taken = P.sailors.map((s) => s.name);
       P.sailors.push({ name: pick(G, SAILOR_NAMES.filter((x) => !taken.includes(x))), v: 2, waiting: true });
       embark(G, P);
@@ -912,6 +927,22 @@
     return out;
   };
 
+  /* Nr. 47: Wer weit zurückliegt, darf im Finale in einem Einsatz zum Führenden fliegen und ihn angreifen.
+     land: das Feld neben ihm, möglichst über ihm, sonst auf kürzestem Weg */
+  function raids(G, pi, wi) {
+    if (!inFinale(G) || G.round < RAID_ROUND) return [];
+    const points = G.players.map((_, i) => score(G, i).total), top = Math.max(...points);
+    if (top - points[pi] < RAID_GAP) return [];
+    const near = targets(G, pi), spots = reachable(G, pi, wi);
+    return rivals(G, pi).filter((i) => points[i] === top && !near.some((t) => t.index === i)).flatMap((i) => {
+      const O = G.players[i], high = (n) => Math.sign(n.level - O.level);
+      const land = spots.filter((n) => dist(n, O) === 1).sort((a, b) => high(b) - high(a) || a.cost - b.cost)[0];
+      return land ? [{ type: 'ship', q: O.q, r: O.r, index: i, land }] : [];
+    });
+  }
+  /* Alles, was dieser Arbeiter jetzt angreifen kann */
+  const foes = (G, pi, wi) => [...targets(G, pi), ...raids(G, pi, wi)];
+
   const BAG = [-2, -1, -1, 0, 0, 1, 1, 2, 2, 3];
 
   /* Militär 2 und 4 verbessern den eigenen Beutel */
@@ -968,20 +999,26 @@
 
   /* Kampfvorschau: exakte Siegchance und Einsatz, ohne den Zustand oder den Zufall zu verändern */
   function odds(G, pi, t, value) {
-    const P = G.players[pi], mine = fateSums(P);
+    const P = G.players[pi], mine = fateSums(P), level = t.land?.level ?? P.level;
     if (t.type === 'beast') {
       const b = beastAt(G, t);
-      const base = value + P.cannons + (P.level > b.level ? 1 : 0) + spike(P, b);
-      const sum = sumText(value, P.cannons, P.level > b.level, spike(P, b));
+      const base = value + P.cannons + (level > b.level ? 1 : 0) + spike(P, b);
+      const sum = sumText(value, P.cannons, level > b.level, spike(P, b));
       const chance = mine.filter((s) => base + s >= b.power).length / mine.length;
       return { chance, base, sum, foe: b.power, name: b.name, hp: b.hp, reward: rewardText(reward(b)), dmg: Math.max(0, (b.boss ? WYRM_DMG : BEAST_DMG) - shieldLeft(P)) };
     }
     const O = G.players[t.index], theirs = fateSums(O), edge = outsider(G, pi, t.index);
-    const base = value + P.cannons + (P.level > O.level ? 1 : 0) + edge;
-    const foe = 2 + O.cannons + (O.level > P.level ? 1 : 0);
+    const base = value + P.cannons + (level > O.level ? 1 : 0) + edge;
+    const foe = 2 + O.cannons + (O.level > level ? 1 : 0);
     let wins = 0;
     for (const a of mine) for (const d of theirs) if (base + a > foe + d) wins++;
-    return { chance: wins / (mine.length * theirs.length), base, foe, sum: sumText(value, P.cannons, P.level > O.level, 0, edge), foeSum: `2 Grundwert + ${O.cannons} Kanonen + ${O.level > P.level ? 1 : 0} Höhe`, name: O.name, stakes: stakes(G, pi, t.index), cannon: O.cannons > 0 && P.cannons < 3, dmg: Math.max(0, 1 - shieldLeft(P)) };
+    return { chance: wins / (mine.length * theirs.length), base, foe, sum: sumText(value, P.cannons, level > O.level, 0, edge), foeSum: `2 Grundwert + ${O.cannons} Kanonen + ${O.level > level ? 1 : 0} Höhe`, name: O.name, stakes: stakes(G, pi, t.index), cannon: O.cannons > 0 && P.cannons < 3, dmg: Math.max(0, 1 - shieldLeft(P)) };
+  }
+
+  /* Der letzte Kampf, nur für die Darstellung: wer von wo gegen wen, und ob der Angriff saß */
+  function clash(G, pi, foe, won) {
+    const { q, r, level } = G.players[pi], n = (G.clash?.n || 0) + 1;
+    G.clash = { n, by: pi, at: { q, r, level }, foe: JSON.parse(JSON.stringify(foe)), won };
   }
 
   function fight(G, pi, t, value) {
@@ -992,6 +1029,7 @@
       const atk = value + P.cannons + (P.level > b.level ? 1 : 0) + spike(P, b) + mine.sum;
       const text = sumText(value, P.cannons, P.level > b.level, spike(P, b));
       const marks = mine.drawn.map((x) => (x > 0 ? '+' : '') + x).join(' ');
+      clash(G, pi, b, atk >= b.power);
       if (atk >= b.power) {
         const won = reward(b);
         b.hp--;
@@ -1016,6 +1054,7 @@
     const theirs = fate(G, O);
     const atk = value + P.cannons + (P.level > O.level ? 1 : 0) + outsider(G, pi, oi) + mine.sum;
     const def = 2 + O.cannons + (O.level > P.level ? 1 : 0) + theirs.sum;
+    clash(G, pi, { ship: oi, q: O.q, r: O.r, level: O.level }, atk > def);
     const [wi, li] = atk > def ? [pi, oi] : [oi, pi];
     const W = G.players[wi], L = G.players[li];
     let loot;
@@ -1159,7 +1198,10 @@
   const lack = (have, need, where = '') => Object.keys(NEED).filter((k) => (need[k] || 0) > have[k])
     .map((k) => `${need[k] - have[k]} ${NEED[k]}${where}`);
 
-  const trackGold = (P) => (P.staff.includes('politiker') ? 1 : 2);
+  /* Nr. 46: Stufe 1–2 einfach, 3–4 doppelt, 5–6 dreifach. Ohne Leiste gilt der einfache Preis. */
+  const trackTimes = (P, id) => 1 + Math.floor(Math.min(P.tracks[id] || 0, MAX_LEVEL - 1) / 2);
+  const trackGold = (P, id) => (P.staff.includes('politiker') ? 1 : 2) * trackTimes(P, id);
+  const trackLore = (P, id) => trackTimes(P, id);
 
   const TRIO_TEXT = 'Rang 6, 3, 0; zwei vorn je 4; zwei hinter einem je 1; alle gleich je 3';
   /* Endwertung eines Bereichs, wenn die Stufen so stünden */
@@ -1174,7 +1216,8 @@
     .filter(Boolean).join(', ') || 'Punkte unverändert';
 
   const hireFee = (value, P, s) => Math.max(2, 6 - value) + TIERS[s?.tier || 0].fee;
-  const sailorRoom = (P) => 2 + Math.floor(intact(P, 'haus') / 2) + (P.tracks.militaer >= MAX_LEVEL ? 1 : 0);
+  /* Matrosenplätze, höchstens so viele, wie der Arbeiterdeckel neben den Angestellten zulässt */
+  const sailorRoom = (P) => Math.min(MAX_CREW - 1 - P.clerks.length, 2 + Math.floor(intact(P, 'haus') / 2) + (P.tracks.militaer >= MAX_LEVEL ? 1 : 0));
   const hasRoom = (P) => P.sailors.length < sailorRoom(P);
   const sailorText = (s) => `${s.name} (Äther ${s.v}${s.skill ? ` +${boost(s)} ${SKILLS[s.skill].name}` : ''}${s.tier ? `, ${TIERS[s.tier].name}` : ''})`;
 
@@ -1201,7 +1244,7 @@
   }
 
   /* Nr. 30: nicht bloß zu teuer, sondern gar nicht möglich (Gebäude fehlt oder ist beschädigt, ausgereizt, schon getan) */
-  const isOff = (missing) => missing.some((m) => m.startsWith('nicht möglich') || Object.values(PUBLIC).some((b) => m === b.name || m === `${b.name} (beschädigt)`));
+  const isOff = (missing) => missing.some((m) => m.startsWith('nicht möglich') || m === COUNCIL_NEEDS || Object.values(PUBLIC).some((b) => m === b.name || m === `${b.name} (beschädigt)`));
 
   /* Liste aller Stadtaktionen samt Kosten und dem, was fehlt, für UI und KI */
   function cityOptions(G, pi, value, kind, voucher) {
@@ -1214,7 +1257,7 @@
     const house = (id) => (id === waived || works(G, id) ? '' : `${PUBLIC[id].name}${G.broken[id] ? ' (beschädigt)' : ''}`);
     for (const [id, b] of Object.entries(BUILDINGS)) {
       const c = buildCost(P, id, value);
-      add('build:' + id, `${b.name} bauen`, `${c.wood} Holz, ${c.stone} Stein${c.lore ? `, ${c.lore} Wissen` : ''}`, `${b.text}${holds(P, 'plan') ? ' · mit Baumeisterplan' : ''}`,
+      add('build:' + id, `${b.name} bauen`, `${c.wood} Holz, ${c.stone} Stein${c.lore ? `, ${c.lore} Wissen` : ''}`, `${b.text}${id === 'haus' && crewFull(P) ? ` · Du hast schon ${MAX_CREW} Leute: Es kommt niemand dazu` : ''}${holds(P, 'plan') ? ' · mit Baumeisterplan' : ''}`,
         [...lack({ ...P.stock, lore: P.lore }, c), P.plots > 0 ? '' : '1 freier Bauplatz',
           id === 'werk' && P.works >= 2 ? 'nicht möglich: höchstens 2 Werkstätten' : ''],
         swappable(G, P, c) && P.plots > 0 && P.lore >= c.lore && !(id === 'werk' && P.works >= 2));
@@ -1243,7 +1286,7 @@
       if (G.built[id]) continue;
       const c = publicCost(G, id);
       add('public:' + id, `${b.name} errichten`, `Stadtlager: ${c.wood} Holz, ${c.stone} Stein`,
-        `${b.fame} Ruf je Bauherr und Fähnchen · ${b.text}`, [...(id === 'denkmal' ? monumentNeeds(G) : []), ...lack(G.warehouse, c, ' im Stadtlager')]);
+        `${b.fame} Ruf je Bauherr und Fähnchen · ${b.text}`, [...publicNeeds(G, id), ...lack(G.warehouse, c, ' im Stadtlager')]);
     }
     const blackMarket = inFinale(G) && !works(G, 'handel');
     add('cannon', 'Kanone kaufen', '3 Gold', `Kampfkraft +1${blackMarket ? ' · vom Schwarzmarkt' : ''}`,
@@ -1281,9 +1324,10 @@
         if (!P.staff.includes(id)) add('staff:' + id, `${s.name} anstellen`, `${s.gold} Gold`, s.text,
           [s.needs ? house(s.needs) : '', ...lack(P, { gold: s.gold })]);
     }
-    const pays = [['lore', { lore: 1 }, '1 Wissen'], ['gold', { gold: trackGold(P) }, `${trackGold(P)} Gold`],
-      ...(holds(P, 'siegel') ? [['siegel', {}, 'dem Alten Siegel']] : [])];
-    for (const [id, name] of Object.entries(TRACKS))
+    for (const [id, name] of Object.entries(TRACKS)) {
+      const lore = trackLore(P, id), gold = trackGold(P, id);
+      const pays = [['lore', { lore }, `${lore} Wissen`], ['gold', { gold }, `${gold} Gold`],
+        ...(holds(P, 'siegel') ? [['siegel', {}, 'dem Alten Siegel']] : [])];
       for (const [pay, price, label] of pays) {
         const missing = [pay === 'siegel' ? '' : house('rat'), ...lack(P, price), P.tracks[id] < MAX_LEVEL ? '' : 'nicht möglich: höchste Stufe erreicht'];
         const gain = P.tracks[id] < MAX_LEVEL ? ` · ${LEVEL_TEXT[id][P.tracks[id]]} · ${swingText(G, trackSwing(G, pi, id))}` : '';
@@ -1291,6 +1335,7 @@
           `Stufe ${P.tracks[id]} → ${Math.min(MAX_LEVEL, P.tracks[id] + 1)}${gain}`,
           missing);
       }
+    }
     return out;
   }
 
@@ -1323,7 +1368,10 @@
       if (arg === 'haus') {
         P.houses++; P.fame += 2;
         // jedes ungerade Haus bringt einen Angestellten; ein neu gebautes nach Zerstörung nicht noch einmal
-        if (P.houses > P.peak) { P.peak = P.houses; if (P.houses % 2) P.clerks.push(1); }
+        if (P.houses > P.peak) {
+          P.peak = P.houses;
+          if (P.houses % 2) { if (crewFull(P)) turnedAway(G, P, 'Angestellte'); else P.clerks.push(1); }
+        }
       }
       if (arg === 'werk') P.works++;
       if (arg === 'labor') { P.labs++; P.fame += 3; }
@@ -1393,7 +1441,7 @@
       log(G, `⚖️ ${P.name} tauscht 2 ${NEED[arg]} gegen 1 ${NEED[to]}.`);
     }
     else if (kind === 'track') {
-      if (pay === 'siegel') spend(P, 'siegel'); else if (pay === 'lore') P.lore--; else P.gold -= trackGold(P);
+      if (pay === 'siegel') spend(P, 'siegel'); else if (pay === 'lore') P.lore -= trackLore(P, arg); else P.gold -= trackGold(P, arg);
       gainLevel(G, pi, arg);
     }
   }
@@ -1629,8 +1677,13 @@
       G.tales.push({ n: (G.taleNo = (G.taleNo || 0) + 1), player: pi, icon: '🛡️', ...RESCUES[t.owner === null ? 'city' : t.owner === pi ? 'own' : 'rival'], summary, sound: 'crash' });
       log(G, `🛡️ ${P.name}: Insel (Wucht ${t.force}) vor der Stadt abgefangen, ${summary}.`);
     } else if (a.type === 'fight') {
-      const t = targets(G, pi).find((x) => x.q === a.q && x.r === a.r);
+      const t = foes(G, pi, a.worker).find((x) => x.q === a.q && x.r === a.r);
       if (!t) return false;
+      if (t.land) {                                       // Nr. 47: hinfliegen und angreifen in einem Einsatz
+        P.q = t.land.q; P.r = t.land.r; P.level = t.land.level;
+        log(G, `✈️ ${P.name} stürmt heran und greift ${G.players[t.index].name} an.`);
+        arrive(G, pi);
+      }
       fight(G, pi, t, fightValue(w));
     } else if (a.type === 'ride') {
       if (!canRide(G, pi)) return false;
@@ -1663,7 +1716,7 @@
     return s;
   }
 
-  const api = { BROKEN_FAME, reloadOptions, PICKUP_FEE, BRIBE_FEE, pickupOption, bribeOptions, extraOptions, isHuman, payRange, guardValue, FLAG_FAME, monumentNeeds, baseValue, riskNeed, hull, stakes, outsider, RANK_GAP, MAX_HOLDS, SKILLS, skillText, boost, TIERS, sailorTotal, STAFF, ERRANDS, FINDS, REQUESTS, SPIKE, fightValue, hasRoom, sailorRoom, hireFee, trackGold, buildCost, prey, canRide, dieBonus, RIDE_FAME, RIDE_NEED, RIDE_DMG, R, HULL, MAX_ROUND, MAX_LEVEL, LEVEL_TEXT, BEASTS, VOUCHERS, voucherOptions, refreshOptions, reward, rewardText, guns, gainLevel, inFinale, lastRound, startSpots, place, spillRange, jettison, log, note, copy, DIRS, DIR_NAMES, LEVELS, HEROES, heroOf, faceOf, EVENTS, BUILDINGS, PUBLIC, TRACKS, ALL,
+  const api = { MAX_CREW, DULL_VALUE, RAID_GAP, crewSize, crewFull, publicNeeds, raids, foes, trackLore, BROKEN_FAME, reloadOptions, PICKUP_FEE, BRIBE_FEE, pickupOption, bribeOptions, extraOptions, isHuman, payRange, guardValue, FLAG_FAME, monumentNeeds, baseValue, riskNeed, hull, stakes, outsider, RANK_GAP, MAX_HOLDS, SKILLS, skillText, boost, TIERS, sailorTotal, STAFF, ERRANDS, FINDS, REQUESTS, SPIKE, fightValue, hasRoom, sailorRoom, hireFee, trackGold, buildCost, prey, canRide, dieBonus, RIDE_FAME, RIDE_NEED, RIDE_DMG, R, HULL, MAX_ROUND, MAX_LEVEL, LEVEL_TEXT, BEASTS, VOUCHERS, voucherOptions, refreshOptions, reward, rewardText, guns, gainLevel, inFinale, lastRound, startSpots, place, spillRange, jettison, log, note, copy, DIRS, DIR_NAMES, LEVELS, HEROES, heroOf, faceOf, EVENTS, BUILDINGS, PUBLIC, TRACKS, ALL,
     dist, isCity, inPort, inBoard, newGame, act, odds, resolve, forecast, range, reachable, harvestable, boardable, boardValue, targets,
     workersFor, idle, cityOptions, cargoUsed, cargoFree, score, trackSwing, swingText, CONTEST, intact, works, threats, interceptable, RESCUE_FAME, repairable, shieldLeft, gunLeft, gunStatus, secondWind, again, tableOf, rivals, listText, contestIn, publicCost, pubAt, TRIO_TEXT };
   root.Aether = api;

@@ -43,6 +43,7 @@
       tone(c, to, t, 120, 35, 0.6, 0.9, 'sine');
       [0.12, 0.23, 0.31, 0.45].forEach((d, i) => hiss(c, to, t + d, 0.09, 0.3 - i * 0.05, 'bandpass', 1400 - i * 200, 900, 700));
     },
+    cannon: (c, to, t) => { hiss(c, to, t, 0.22, 0.6, 'lowpass', 2600, 500, 120, 0.003); tone(c, to, t, 150, 45, 0.25, 0.6, 'sine', 0.003); },
     damage: (c, to, t) => { tone(c, to, t, 220, 60, 0.45, 0.4, 'sawtooth'); hiss(c, to, t, 0.3, 0.35, 'lowpass', 1800, 700, 200); },
     fly: (c, to, t) => hiss(c, to, t, 1.6, 0.3, 'bandpass', 300, 1500, 350, 0.6),
     dock: (c, to, t) => { bell(c, to, t, 620, 0.3, 1.8); bell(c, to, t + 0.45, 620, 0.2, 1.8); },

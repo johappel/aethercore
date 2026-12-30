@@ -140,6 +140,8 @@
       out.push(`🏛️ ${b.name} errichten: +${b.fame * Math.min(1 + G.flags[me], 3)} Ruf für dich` +
         (flagged(G).length ? `, aber auch ${A.listText(flagged(G).map((i) => G.players[i].name))} ${flagged(G).length > 1 ? 'kassieren' : 'kassiert'}` : ''));
     }
+    const raid = ether.flatMap(({ w, i }) => A.raids(G, me, i).map((t) => ({ t, p: preview(G, t, A.fightValue(w)) }))).sort((a, b) => b.p.chance - a.p.chance)[0];
+    if (raid) out.push(`✈️ ${G.players[raid.t.index].name} in einem Einsatz anfliegen und angreifen: ${raid.p.chance} % auf ${raid.p.win}`);
     const order = list.filter((o) => o.id.startsWith('order:')).map((o) => G.orders[+o.id.split(':')[1]]).sort((a, b) => b.fame - a.fame)[0];
     if (order) out.push(`📦 „${order.name}“ liefern: +${order.fame} Ruf, ${order.gold} Gold, 1 Fähnchen. Sicher.`);
     const request = list.find((o) => o.id.startsWith('request:'));

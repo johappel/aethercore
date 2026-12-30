@@ -47,13 +47,13 @@
       return 20 + mine * 8 - theirs * 4;
     }
     if (kind === 'order') return 14 + G.orders[+arg].fame * 4 + (A.inFinale(G) ? 10 : 0);      // am Ende zählt jedes Fähnchen
-    if (kind === 'build') return arg === 'haus' ? 24 : arg === 'werk' ? 26 : 22;
+    if (kind === 'build') return arg === 'haus' ? (A.crewFull(P) ? 16 : 24) : arg === 'werk' ? 26 : 22;
     if (kind === 'request') {
       const r = A.REQUESTS[arg][G.requests[arg]];
       return 6 + r.fame * 2 + (r.track && P.tracks[r.track] < A.MAX_LEVEL ? levelValue(G, pi, r.track) : 0);
     }
     if (kind === 'track' && o.id.endsWith(':siegel')) return 28 + levelValue(G, pi, arg);
-    if (kind === 'track') { const v = levelValue(G, pi, arg); return v ? 4 + v + (G.round > 8 ? 6 : 0) : 1; }
+    if (kind === 'track') { const v = levelValue(G, pi, arg); return v ? 4 + v + (G.round > 8 ? 6 : 0) - (A.trackLore(P, arg) - 1) * 2 : 1; }
     if (kind === 'cannon') return G.beasts.some((b) => b.boss) ? 22 : 14;
     if (kind === 'hold') return G.round > 9 ? 0 : 9;
     if (kind === 'harpoon') return 10;
@@ -142,7 +142,7 @@
     // schwache Arbeiter zuerst fürs Fliegen, starke für Kampf und Entern
     for (const w of ether) {
       const value = P.workers[w].ether;
-      for (const t of A.targets(G, pi)) {
+      for (const t of A.foes(G, pi, w)) {
         const target = t.type === 'beast' ? G.beasts.find((b) => b.q === t.q && b.r === t.r) : null;
         const need = target ? target.power : 3 + G.players[t.index].cannons;
         const edge = A.fightValue(P.workers[w]) + P.cannons + (target && target.boss && P.finds.includes('stachel') ? A.SPIKE : 0) + (target ? 0 : A.outsider(G, pi, t.index)) + 1.5 - need;

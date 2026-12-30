@@ -170,19 +170,19 @@ for (const [pay, gold, lore] of [['gold', 3, 2], ['lore', 5, 1]]) {
   me.houses = 3; me.clerks = [2, 1]; foe.works = 1; me.fame = foe.fame = 10;
   next(F);
   assert.deepStrictEqual([me.broken.haus, foe.broken.werk, me.fame, foe.fame], [1, 1, 8, 8], 'je Spieler ein Gebäude, −2 Ruf');
-  assert.deepStrictEqual(values(me, 'clerk'), [0, 1], 'ein Angestellter zählt 0');
+  assert.deepStrictEqual(values(me, 'clerk'), [1, 1], 'ein Angestellter zählt nur noch 1');
   assert.deepStrictEqual(values(foe, 'clerk'), [2], 'ohne Werkstatt kein Bonus mehr');
   next(F);
   assert.deepStrictEqual([me.broken.haus, foe.works, foe.ruined.werk, foe.fame], [2, 0, 1, 8], 'erst die heilen, dann zerstört');
-  assert.deepStrictEqual(values(me, 'clerk'), [0, 0]);
+  assert.deepStrictEqual(values(me, 'clerk'), [1, 1]);
   next(F);
-  assert.deepStrictEqual(values(me, 'sailor'), [0, 3], 'ohne Angestellten trifft es einen Matrosen');
+  assert.deepStrictEqual(values(me, 'sailor'), [1, 3], 'ohne Angestellten trifft es einen Matrosen');
 
   // Reparatur gibt Ruf und Wert sofort zurück, der Neubau nach der Zerstörung ebenso
   Object.assign(me, { stock: { wood: 5, stone: 5 }, fame: 4 }); F.current = 0; F.done = {};
   const hero = me.workers.findIndex((w) => w.kind === 'hero');
   assert(A.act(F, { type: 'city', worker: hero, id: 'repair:own' }));
-  assert.deepStrictEqual([me.broken.haus, me.fame, values(me, 'clerk'), values(me, 'sailor')], [2, 6, [0, 0], [2, 3]]);
+  assert.deepStrictEqual([me.broken.haus, me.fame, values(me, 'clerk'), values(me, 'sailor')], [2, 6, [1, 1], [2, 3]]);
   foe.stock = { wood: 5, stone: 5 }; F.current = 1; F.done = {};
   const fame = foe.fame;
   assert(A.act(F, { type: 'city', worker: foe.workers.findIndex((w) => w.kind === 'clerk'), id: 'build:werk' }));
@@ -817,4 +817,75 @@ console.log({ ...stats, rounds: stats.rounds / stats.games, score: stats.score /
   Object.assign(P, { q: -4, r: 0, cargo: { wood: 1, stone: 0 } });
   assert(A.act(V, { type: 'pickup', wood: 1 }) && P.vouchers.trade === 0, 'Gutschein trägt die Abholung');
   console.log('Nr. 25–28 ok');
+}
+
+/* Nr. 46, 47, 50, 51: teurer Einfluss, Anflug mit Angriff, Arbeiterdeckel, Regierungssitz nie zuerst */
+{
+  const city = (F, id) => {
+    const me = F.players[0];
+    me.workers.forEach((w) => { w.used = false; delete w.twice; }); me.passed = false; F.current = 0; F.done = {};
+    return A.act(F, { type: 'city', worker: A.workersFor(F, 0, 'city').pop(), id });
+  };
+  // 46: je zwei Stufen einfach, doppelt, dreifach; Politiker halbiert, Siegel bleibt gratis
+  let F = A.newGame({ seed: 61, humans: [0, 1] }), me = F.players[0];
+  F.built = { handel: 1, rat: 1 };
+  const paid = [];
+  for (let n = 0; n < 6; n++) { me.lore = 9; assert(city(F, 'track:forschung:lore')); paid.push(9 - me.lore); }
+  assert.deepStrictEqual(paid, [1, 1, 2, 2, 3, 3]);
+  const gold = (staff) => [0, 1, 2, 3, 4, 5].map((n) => { me.staff = staff; me.tracks.militaer = n; me.gold = 9; assert(city(F, 'track:militaer:gold')); return 9 - me.gold; });
+  assert.deepStrictEqual(gold([]), [2, 2, 4, 4, 6, 6]);
+  assert.deepStrictEqual(gold(['politiker']), [1, 1, 2, 2, 3, 3]);
+  me.tracks.militaer = 4; me.gold = me.lore = 0; me.finds = ['siegel'];
+  assert(!city(F, 'track:militaer:lore') && city(F, 'track:militaer:siegel') && me.tracks.militaer === 5);
+
+  // 50: höchstens 8 Leute; das Haus bringt weiter Ruf, tauschen geht noch, wer mehr hat, behält sie
+  F = A.newGame({ seed: 62, humans: [0, 1] }); me = F.players[0]; F.built = { taverne: 1 };
+  me.houses = me.peak = 4; me.clerks = [2, 1, 1]; me.sailors = ['A', 'B', 'C', 'D'].map((name) => ({ name, v: 1 }));
+  me.sailors[3].waiting = true;
+  assert(A.crewSize(me) === 8 && A.crewFull(me) && !A.hasRoom(me), 'wer noch wartet, zählt mit');
+  me.plots = 1; me.stock = { wood: 9, stone: 9 }; me.gold = 90; me.fame = 0;
+  assert(A.cityOptions(F, 0, 2).find((o) => o.id === 'build:haus').detail.includes('niemand dazu'));
+  assert(city(F, 'build:haus') && me.houses === 5 && me.clerks.length === 3 && me.fame === 2);
+  me.tracks.wirtschaft = me.tracks.militaer = 5;
+  A.gainLevel(F, 0, 'wirtschaft'); A.gainLevel(F, 0, 'militaer');
+  assert.deepStrictEqual([A.crewSize(me), me.tracks.wirtschaft, me.tracks.militaer, me.fame], [8, 6, 6, 8]);
+  const hires = A.cityOptions(F, 0, 2).filter((o) => o.id.startsWith('hire:'));
+  assert(hires.length && hires.every((o) => o.id.split(':').length === 3), 'nur noch ersetzen');
+  assert(city(F, hires[0].id) && A.crewSize(me) === 8);
+  me.clerks.push(1, 1);
+  const r = F.round; while (F.round === r) A.act(F, { type: 'pass' });
+  assert.strictEqual(A.crewSize(me), 10, 'laufende Partien behalten ihre Leute');
+
+  // 51: erst Handelshaus oder Taverne
+  F = A.newGame({ seed: 63, humans: [0, 1] }); F.warehouse = { wood: 9, stone: 9 };
+  const seat = () => A.cityOptions(F, 0, 2).find((o) => o.id === 'public:rat');
+  assert(!seat().ok && seat().off && seat().missing.join() === 'Handelshaus oder Taverne' && !city(F, 'public:rat'));
+  F.built.taverne = 1;
+  assert(seat().ok && city(F, 'public:rat') && F.built.rat);
+
+  // 47: nur im Finale, ab 30 Punkten Rückstand, nur der Führende, in einem Einsatz
+  const raid = (round = 10, lead = 40) => {
+    const G = A.newGame({ seed: 64, humans: [0, 1, 2], heroes: ['kaelen', 'gideon', 'rox'] });
+    G.islands = []; G.beasts = []; G.round = round; G.finale = 5; G.players[1].fame = lead; G.players[2].fame = lead - 5;
+    Object.assign(G.players[0], { q: -4, r: 0, level: 1 }); Object.assign(G.players[1], { q: -1, r: -1, level: 1 }); Object.assign(G.players[2], { q: -4, r: 2, level: 1 });
+    return G;
+  };
+  const w = (G) => A.workersFor(G, 0, 'ether').at(-1);
+  let G = raid();
+  const [t, ...more] = A.raids(G, 0, w(G));
+  assert(t && !more.length && t.index === 1 && A.dist(t.land, G.players[1]) === 1);
+  assert.strictEqual(A.raids(raid(6), 0, w(G)).length, 0, 'nicht vor Runde 7');
+  assert.strictEqual(A.raids(raid(10, 29), 0, w(G)).length, 0, 'erst ab 30 Punkten');
+  G.finale = 11; assert.strictEqual(A.raids(G, 0, w(G)).length, 0, 'nur im Finale'); G.finale = 5;
+  assert.strictEqual(A.raids(G, 1, 0).length, 0, 'nicht für den Führenden');
+  const shown = A.odds(G, 0, t, 3);
+  Object.assign(G.players[0], t.land);
+  assert.strictEqual(A.odds(G, 0, { type: 'ship', q: t.q, r: t.r, index: 1 }, 3).chance, shown.chance, 'Vorschau rechnet mit der Zielebene');
+  G = raid();
+  const i = w(G), at = A.raids(G, 0, i)[0].land;
+  assert(A.act(G, { type: 'fight', worker: i, q: G.players[1].q, r: G.players[1].r }));
+  assert(G.players[0].workers[i].used && G.done.ether && G.clash.by === 0 && G.clash.foe.ship === 1);
+  assert.deepStrictEqual(G.clash.at, { q: at.q, r: at.r, level: at.level });
+  assert(!A.act(G, { type: 'fight', worker: 0, q: G.players[2].q, r: G.players[2].r }), 'ein Äther-Einsatz je Zug');
+  console.log('Nr. 46, 47, 50, 51 ok');
 }

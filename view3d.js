@@ -51,17 +51,20 @@
     const tweens = new Map();                             // Kennung -> { from, to, start, ms, arc }
     let before = null, game = null, effects = [], blowing = false;
     const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - 2 * (1 - t) * (1 - t));
+    /* Nr. 43, 45: Bestien schweben und Rauch steigt auf. Am Touchscreen steht beides still, das spart Akku und Rechenzeit */
+    const lively = !calm && !window.matchMedia('(pointer: coarse)').matches;
     const stateOf = (t, now) => {
+      if (t.lead && now < t.start) return stateOf(t.lead, now);   // erst die vorige Bewegung zu Ende
       const k = calm ? 1 : Math.max(0, Math.min(1, (now - t.start) / t.ms)), e = ease(k);
       if (k >= 1) return t.to;
       const mix = (a, b) => a + (b - a) * e;
       return { q: mix(t.from.q, t.to.q), r: mix(t.from.r, t.to.r), h: mix(t.from.h, t.to.h) + Math.sin(Math.PI * e) * t.arc };
     };
-    function move(id, to, ms, arc, from) {
+    function move(id, to, ms, arc, from, delay = 0, lead = null) {
       const now = performance.now(), t = tweens.get(id);
       const at = from || (t ? stateOf(t, now) : to);
       if (t && !from && t.to.q === to.q && t.to.r === to.r && t.to.h === to.h) return;
-      tweens.set(id, { from: at, to, start: now, ms, arc: arc || 0, trail: blowing });
+      tweens.set(id, { from: at, to, start: now + delay, ms, arc: arc || 0, trail: blowing, lead });
     }
     const spot = (o) => ({ q: o.q, r: o.r, h: HEIGHT[o.level] });
     const effect = (at, label, color, delay, tone) => {
@@ -100,9 +103,76 @@
       ctx.globalAlpha = 1;
     }
 
-    function track(G) {
-      if (game !== G.game) { game = G.game; tweens.clear(); effects = []; before = null; }
-      const old = before;
+    /* ---------- Kampf (Nr. 43) ----------
+       Die Engine legt in G.clash ab, wer gegen wen gekämpft hat. Die Szene: ggf. Anflug, drei Schüsse, Treffer oder
+       Abwehr mit Gegenschlag. Erst danach bewegen sich die Schiffe weiter (Rückzug, Absturz). */
+    const CLASH = 1700, RUSH = 700;                        // ms: Schusswechsel, davor der Anflug
+    let fought = 0, duel = null;
+    function brawl(G, quick) {
+      const c = G.clash, fresh = c && c.n !== fought;
+      fought = c ? c.n : 0;
+      if (!fresh || !before || calm || quick || blowing) return 0;
+      const id = 's' + c.by, was = tweens.get(id), at = spot(c.at);
+      const rush = was && (was.to.q !== at.q || was.to.r !== at.r || was.to.h !== at.h) ? RUSH : 0;
+      if (rush) { move(id, at, RUSH, 0.4); sound('fly'); }
+      const start = performance.now() + rush, isShip = c.foe.ship !== undefined;
+      duel = { ...c, start, end: start + CLASH, isShip, damage: before.map((o) => o.damage),
+        fallen: !isShip && !G.beasts.some((b) => b.id === c.foe.id) };
+      [0, 1, 2].forEach((n) => sound('cannon', rush + 60 + n * 150));
+      if (c.won) sound('crash', rush + 700);
+      else if (isShip) [0, 1].forEach((n) => sound('cannon', rush + 850 + n * 150));
+      else sound('damage', rush + 1300);
+      return rush + CLASH;
+    }
+    const duelAt = (now) => (duel && now < duel.end ? (now - duel.start) / CLASH : null);
+    /* Treffer: Blitz und Funken, bei Abwehr nur ein grauer Puff */
+    function spark(v, k, hit) {
+      if (k < 0 || k > 1) return;
+      const p = project(v), r = p.s * (hit ? 0.2 + k * 0.5 : 0.12 + k * 0.25), g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
+      g.addColorStop(0, hit ? '#fffbe0' : '#e8e4f0cc'); g.addColorStop(0.45, hit ? '#ffb347cc' : '#a49cb088'); g.addColorStop(1, hit ? '#ff5a2000' : '#a49cb000');
+      ctx.globalAlpha = 1 - k; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 7); ctx.fill();
+      if (hit) for (let n = 0; n < 7; n++) {
+        const a = n * 2.4, far = p.s * (0.2 + (n % 3) * 0.12) * (0.4 + k * 1.5), d = p.s * 0.06;
+        ctx.fillStyle = n % 2 ? '#ffd98a' : '#8d5a3a'; ctx.fillRect(p.x + Math.cos(a) * far, p.y + Math.sin(a) * far * 0.7 + p.s * 0.6 * k * k, d, d);
+      }
+      ctx.globalAlpha = 1;
+    }
+    function shots(from, to, k, count, hit) {
+      const FLIGHT = 0.24;
+      for (let n = 0; n < count; n++) {
+        const t = (k - 0.03 - n * 0.09) / FLIGHT, side = (n - 1) * 0.12;
+        const at = (e) => ({ x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e + Math.sin(Math.PI * e) * 0.3, z: from.z + (to.z - from.z) * e + side });
+        spark(at(0.12), t / 0.6, false);                     // Pulverdampf an der Mündung
+        if (t >= 0 && t <= 1) { const p = project(at(t)); ctx.fillStyle = '#1b1613'; ctx.strokeStyle = '#ffb347'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(2.5, p.s * 0.07), 0, 7); ctx.fill(); ctx.stroke(); }
+        spark({ ...at(1), y: to.y + side }, (t - 1) / 1.3, hit);
+      }
+    }
+    function battle(now) {
+      const k = duelAt(now);
+      if (k === null || k < 0) return;
+      const me = world(duel.at, HEIGHT[duel.at.level]), foe = world(duel.foe, HEIGHT[duel.foe.level] + 0.15);
+      shots(me, foe, k, 3, duel.won);
+      if (!duel.won && duel.isShip) shots(foe, me, k - 0.47, 2, true);
+      if (!duel.won && !duel.isShip) spark(me, (k - 0.72) / 0.28, true);
+      if (k > 0.36) {
+        ctx.globalAlpha = Math.min(1, (1 - k) * 4);
+        text(duel.won ? '💥 Treffer!' : '🛡️ Abgewehrt!', { ...foe, y: foe.y + 0.9 + k * 0.4 }, duel.won ? '#ffd15c' : '#cfe6ff', 0.45, 15);
+        ctx.globalAlpha = 1;
+      }
+    }
+    /* Haltung der Bestie im Kampf: sie sieht den Angreifer an, zuckt beim Treffer, stößt nach der Abwehr zu, besiegt sinkt sie */
+    function pose(b, now) {
+      const k = duelAt(now);
+      if (k === null || duel.isShip || b.id !== duel.foe.id) return b;
+      const o = { ...b, face: duel.at }, h = high(b);
+      if (duel.won && k > 0.3 && k < 0.7) return { ...o, q: b.q + Math.sin(now / 28) * 0.06, h };
+      if (!duel.won && k > 0.5) { const e = Math.sin(Math.PI * Math.min(1, (k - 0.5) / 0.45)) * 0.55; return { ...o, q: b.q + (duel.at.q - b.q) * e, r: b.r + (duel.at.r - b.r) * e, h: h + (HEIGHT[duel.at.level] - h) * e }; }
+      return o;
+    }
+
+    function track(G, quick) {
+      if (game !== G.game) { game = G.game; tweens.clear(); effects = []; before = null; duel = null; }
+      const hold = brawl(G, quick), old = before;            // hold: so lange kämpfen sie, bevor sich etwas bewegt
       G.islands.forEach((i) => {
         const id = 'i' + i.id, to = spot(i), t = tweens.get(id);
         const far = t && A.dist(t.to, i) > 3;               // über den Rand gefallen: neu auftauchen
@@ -112,25 +182,26 @@
       G.players.forEach((P, k) => {
         const to = spot(P), t = tweens.get('s' + k);
         const flew = t && (t.to.q !== to.q || t.to.r !== to.r || t.to.h !== to.h);
-        move('s' + k, to, blowing ? 5200 : 2000, flew ? 0.6 : 0);
+        const lead = tweens.get('s' + k);
+        move('s' + k, to, blowing ? 5200 : 2000, flew ? 0.6 : 0, hold && lead && flew ? lead.to : null, hold, hold && lead ? { ...lead, lead: null } : null);
         const o = old && old[k], low = { q: P.q, r: P.r, h: to.h };
         const newest = P.towed[P.towed.length - 1];
         if (o && P.towed.length > o.towed) {                // Bruchstück wandert unter den Rumpf
           const src = tweens.get('i' + newest);
           move('t' + k, low, 2000, 0.5, src ? src.to : low);
           effect(low, '🪝 Im Schlepp', PLAYER_COLOR[k], 0, 'tow');
-        } else move('t' + k, low, 2000, flew ? 0.6 : 0);
+        } else move('t' + k, low, 2000, flew ? 0.6 : 0, null, hold);
         if (!o) return;
-        if (flew && !blowing) sound('fly');
-        const arrive = flew ? (blowing ? CRASH_AT : 1900) : 0;
+        if (flew && !blowing) sound('fly', hold);
+        const arrive = hold + (flew ? (blowing ? CRASH_AT : 1900) : 0);
         if (flew) effect(low, A.inPort(P) && !o.port ? '⚓ Im Hafen' : '', A.inPort(P) ? '#ffe08a' : PLAYER_COLOR[k], arrive, A.inPort(P) && !o.port ? 'dock' : '');
         if (P.plots > o.plots && P.towed.length < o.towed) {
           move('d' + k, { q: 0, r: 0, h: 0 }, 2400, 0, { q: 0, r: 0, h: 1.6 });
           effect({ q: 0, r: 0, h: 1.2 }, '⚓ Neuer Bauplatz', '#ffe08a', arrive, 'dock');
         }
         if (P.damage > o.damage) effect(low, '💥 Schaden', '#ff7a5c', arrive, blowing ? '' : 'damage');
-        if (P.wood > o.wood) effect(low, `+${P.wood - o.wood} 🌲`, '#7dff9a', 0, 'harvest');
-        if (P.stone > o.stone) effect(low, `+${P.stone - o.stone} ⛰️`, '#cfe6ff', 200, 'harvest');
+        if (P.wood > o.wood) effect(low, `+${P.wood - o.wood} 🌲`, '#7dff9a', hold, 'harvest');
+        if (P.stone > o.stone) effect(low, `+${P.stone - o.stone} ⛰️`, '#cfe6ff', hold + 200, 'harvest');
         if (P.houses + P.works + P.labs > o.built) effect({ q: 0, r: 0, h: 1.2 }, '🔨 Gebaut', PLAYER_COLOR[k], 0, 'build');
       });
       if (blowing) { sound('wind'); (G.hits || []).forEach(crash); }
@@ -143,10 +214,10 @@
       const at = (id, o) => { const t = tweens.get(id); return jolt(id, t ? { ...o, ...stateOf(t, now) } : o, now); };
       return { ...G,
         islands: G.islands.map((i) => at('i' + i.id, i)),
-        beasts: G.beasts.map((b) => at('b' + b.id, b)),
-        players: G.players.map((P, k) => ({ ...at('s' + k, P), towAt: at('t' + k, P), rise: tweens.get('d' + k) ? stateOf(tweens.get('d' + k), now).h : 0 })) };
+        beasts: [...G.beasts.map((b) => pose(at('b' + b.id, b), now)), ...(duel?.fallen && now < duel.end ? [{ ...pose(duel.foe, now), fallen: true, fall: Math.max(0, duelAt(now) - 0.6) / 0.4 }] : [])],
+        players: G.players.map((P, k) => ({ ...at('s' + k, P), ...(duel && now < duel.end ? { damage: duel.damage[k] } : {}), towAt: at('t' + k, P), rise: tweens.get('d' + k) ? stateOf(tweens.get('d' + k), now).h : 0 })) };
     }
-    const moving = (now) => !calm && ([...tweens.values()].some((t) => now < t.start + t.ms) || effects.some((e) => now < e.start + e.ms));
+    const moving = (now) => !calm && (duelAt(now) !== null || [...tweens.values()].some((t) => now < t.start + t.ms) || effects.some((e) => now < e.start + e.ms));
     const high = (o) => o.h ?? HEIGHT[o.level];
 
     function project(v) {
@@ -360,16 +431,17 @@
       const alphaOf = (o) => (o.level === undefined ? 1 : hidden ? 0 : close || (focus !== null && o.level !== focus) ? 0.16 : 1);
       const over = hover && marks.find((m) => m.q === hover.q && m.r === hover.r);
       if (models) models.render(G, cam, w, h, alphaOf, over && mode === 'fly' ? over : null,
-        (folk || []).map((f) => ({ ...f, ...folkAt(f.slot) })), scene.me || 0);
+        (folk || []).map((f) => ({ ...f, ...folkAt(f.slot) })), scene.me || 0, lively ? now : 0);
 
       const things = [];                                     // mit Modellen bleibt hier nur die Schrift
       A.ALL.filter(A.isCity).forEach((p) => things.push({ p, y: 0.5, draw: (c) => city(G, c, p) }));
       G.islands.forEach((i) => things.push({ p: i, y: high(i), draw: (c, y) => island(i, c, y) }));
       G.players.forEach((s, i) => things.push({ p: s, y: high(s), draw: (c, y) => ship(s, i, c, y) }));
       G.beasts.forEach((b) => things.push({ p: b, y: high(b), draw: (c, y) => {
-        text(b.boss ? '🐉' : b.kind === 'wal' ? '🐋' : '🦑', { ...c, y: y + 0.25 }, '#fff', b.boss ? 1.6 : 1.0);
-        text(`Stärke ${b.power}${b.boss ? ' ♥' + b.hp : ''}`, { ...c, y: y - 0.45 }, '#ff9b8a', 0.3);
-        text(`⏳ ${b.fuse}`, { ...c, y: y - 0.85 }, b.kind === 'wal' ? '#9be8ff' : b.fuse > 1 ? '#ffe08a' : '#ff5c4d', 0.3);
+        if (!models) text(b.boss ? '🐉' : b.kind === 'wal' ? '🐋' : '🦑', { ...c, y: y + 0.25 }, '#fff', b.boss ? 1.6 : 1.0);
+        if (b.fallen) return;
+        text(`Stärke ${b.power}${b.hp > 1 || b.boss ? ' ♥' + b.hp : ''}`, { ...c, y: y - 0.6 }, '#ff9b8a', 0.32, 11);
+        text(`⏳ ${b.fuse}`, { ...c, y: y - 1.0 }, b.kind === 'wal' ? '#9be8ff' : b.fuse > 1 ? '#ffe08a' : '#ff5c4d', 0.32, 11);
       } }));
       if (!models) A.DIRS.forEach((d) => {                   // Holzstege von der Stadt in den Hafen
         const from = world({ q: d[0], r: d[1] }), to = world({ q: d[0] * 2, r: d[1] * 2 });
@@ -440,6 +512,7 @@
         if (scene.ground || (!o && !over && !A.inPort(hover))) poly(flat(world(hover), 0, 0.97), null, '#fff', 2);
         if (o) poly(flat(world(o), HEIGHT[o.level], 0.95), null, '#fff', 2);
       }
+      if (!hidden) battle(now);
       effects = effects.filter((e) => now < e.start + e.ms);
       for (const e of effects) {                           // Ring am Ort, Schrift steigt auf
         const k = (now - e.start) / e.ms;
@@ -467,6 +540,15 @@
       render();
       if (onFrame) onFrame();
       if (goal || moving(performance.now())) queue();
+      else idle();
+    }
+    /* Ruht alles andere, genügen für Schweben und Rauch rund 25 Bilder je Sekunde */
+    let resting = 0;
+    function idle() {
+      const G = scene && scene.G;
+      if (!lively || resting || !G || G.over) return;
+      if (!G.beasts.length && !Object.keys(G.broken).length && !G.players.some((P) => P.damage > 2 || Object.values(P.broken).some(Boolean))) return;
+      resting = setTimeout(() => { resting = 0; queue(); }, 40);
     }
     const queue = () => { if (!raf) raf = requestAnimationFrame(tick); };
 
@@ -546,12 +628,12 @@
 
     return {
       set(s) {
-        scene = s; blowing = !!s.blowing; track(s.G); render();
+        scene = s; blowing = !!s.blowing; track(s.G, s.quick); render();
         if (sky) {
           const d = A.DIRS[s.G.wind.dir], v = world({ q: d[0], r: d[1] });
           sky.set(v.x, v.z, s.G.wind.moves.reduce((a, b) => a + b, 0) / 6, s.G.beasts.some((b) => b.boss));
         }
-        if (moving(performance.now())) queue(); },
+        if (moving(performance.now())) queue(); else idle(); },
       redraw: render,
       preset: (name) => { inTown = name === 'city'; fly(PRESETS[name]); },
       town,
