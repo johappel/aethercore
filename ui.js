@@ -624,7 +624,7 @@
     }
     if (!human() && !acting && !G.pending && G.current === me) { box.innerHTML = '<div class="card">…</div>'; return; }
     if (!human()) {
-      box.innerHTML = `<div class="card">${actorName()} ist am Zug …${busy && !G.pending ? `<div class="bar"><button data-fast="1" class="pill" ${fast ? 'disabled' : ''}>Überspringen</button></div>` : ''}</div>`;
+      box.innerHTML = `<div class="card">${actorName()} ist am Zug …${busy && !G.pending ? `<div class="bar"><button data-fast="1" class="pill" ${fast ? 'disabled' : ''}>${online ? '⏩ Schneller zeigen' : 'Überspringen'}</button></div>` : ''}</div>`;
       return;
     }
     const usable = new Set([...A.workersFor(G, me, 'ether'), ...A.workersFor(G, me, 'city')]);
