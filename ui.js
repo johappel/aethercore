@@ -38,6 +38,7 @@
       const spiller = G.players.findIndex((P, i) => !isAI(i) && A.spillRange(P));
       const msg = { t: 'state', n: online.n + 1, G, turn: turnOf(), actor: spiller < 0 ? G.current : spiller };
       online.unsent = JSON.parse(JSON.stringify(msg));
+      turnNews(online, msg);
       online.link.send(msg);
       online.n = msg.n; online.turn = msg.turn;
     }
@@ -619,7 +620,7 @@
     const waitFor = online && !online.turn.includes(me) ? online.turn.filter((i) => !isAI(i)) : [];
     if (waitFor.length && !busy) {
       const [i] = waitFor;
-      box.innerHTML = `<div class="card">${A.listText(waitFor.map(nameOf))} ${waitFor.length > 1 ? 'sind' : 'ist'} am Zug …<div class="bar"><button data-nudge="1" class="pill">📤 Bescheid geben</button>${online.room.seats[me].host && online.yieldAt[i] <= Date.now() ? `<button data-yield="${i}" class="pill">🤖 KI übernimmt</button>` : ''}</div></div>`;
+      box.innerHTML = `<div class="card">${A.listText(waitFor.map(nameOf))} ${waitFor.length > 1 ? 'sind' : 'ist'} am Zug …<div class="bar"><button data-nudge="1" class="pill">📤 Bescheid geben</button>${online.room.seats[me].host && online.yieldAt[i] <= Date.now() ? `<button data-yield="${i}" class="pill">🤖 KI übernimmt</button>` : ''}${bell()}</div></div>`;
       return;
     }
     if (!human() && !acting && !G.pending && G.current === me) { box.innerHTML = '<div class="card">…</div>'; return; }
@@ -1214,6 +1215,7 @@
     if (d.lv) return setLevel(+d.lv);
     if (d.nudge) return share('Du bist dran bei Aethercore:', linkOf(online.code), b);
     if (d.yield) return askYield(+d.yield);
+    if (d.bell) return toggleBell();
     if (d.back) return online.link.send({ t: 'ai', seat: me, on: false });
     if (d.fast) { fast = true; b.disabled = true; return skip(); }
     if (d.cancel) { replacing = null; return render(); }
@@ -1590,6 +1592,7 @@
   function leave() {
     const link = online?.link;
     online = null; G = null; chain = Promise.resolve();
+    quiet();
     busy = acting = false; staged = null; calmWind = false;
     $('news').replaceChildren();
     /* Aufräumen darf den Weg zurück nie versperren */
@@ -1775,6 +1778,7 @@
       (msg) => {
         if (online !== room) return;
         if (msg.t === 'wait') return waits(room, msg.wait);
+        if (msg.turn && msg.actor !== undefined) turnNews(room, msg);
         /* Wer wo sitzt, gilt sofort: auch eine gerade laufende KI-Folge muss dann anhalten */
         if (msg.t === 'room' && room.n) { room.room = msg.room; if (msg.turn) room.turn = msg.turn; }
         run(() => (online === room ? receive(msg) : null));
@@ -1789,6 +1793,45 @@
         render();
       });
   }
+
+  /* Nr. 38: melden, wenn man online wieder dran ist und das Spiel gerade nicht zu sehen ist */
+  const BELL = 'aether.notify', TITLE = document.title;
+  const canNotify = () => 'Notification' in window;
+  const bellOn = () => canNotify() && Notification.permission === 'granted' && localStorage.getItem(BELL) === '1';
+  function bell() {
+    if (!canNotify()) return '';
+    if (Notification.permission === 'denied') return '<button class="pill" disabled>🔕 Meldungen im Browser blockiert</button>';
+    return `<button data-bell="1" class="pill" aria-pressed="${bellOn()}">${bellOn() ? '🔕 Nicht mehr melden' : '🔔 Melden, wenn ich dran bin'}</button>`;
+  }
+  const worker = () => navigator.serviceWorker?.register('sw.js').catch((e) => console.error(e));
+  async function toggleBell() {
+    if (bellOn()) localStorage.removeItem(BELL);
+    else if (await Notification.requestPermission() === 'granted') { localStorage.setItem(BELL, '1'); await worker(); }
+    if (G) renderActions();
+  }
+  function quiet() {
+    document.title = TITLE;
+    navigator.serviceWorker?.getRegistration().then((r) => r?.getNotifications({ tag: 'aether-turn' })).then((list) => list?.forEach((n) => n.close())).catch(() => {});
+  }
+  /* state kommt vom Raum oder geht an ihn: nur der Wechsel zu „ich entscheide“ zählt, nicht der Stand beim ersten Verbinden */
+  function turnNews(room, { turn, actor, over, G: sent }) {
+    const before = room.mine;
+    room.mine = !(over || sent?.over) && actor === me && turn.includes(me);
+    if (!room.mine) return quiet();
+    if (before !== false || !document.hidden) return;
+    document.title = `● Du bist dran – ${TITLE}`;
+    if (bellOn()) ping(room.code);
+  }
+  async function ping(code) {
+    const text = { body: `Online-Partie ${code}: Du bist am Zug.`, tag: 'aether-turn', data: linkOf(code) };
+    try {
+      const reg = await navigator.serviceWorker?.getRegistration();
+      if (reg?.active) return await reg.showNotification('Aethercore', text);
+      const n = new Notification('Aethercore', text);
+      n.onclick = () => { window.focus(); n.close(); };
+    } catch (e) { console.error(e); }
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) quiet(); });
 
   /* Nr. 36: ab wann der Einlader an die KI übergeben darf; zum Zeitpunkt selbst neu zeichnen */
   function waits(room, wait) {
