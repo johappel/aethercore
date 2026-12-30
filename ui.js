@@ -597,7 +597,7 @@
 
   const TABS = [['bauen', 'Bauen', ['build', 'repair', 'reload', 'public']], ['liefern', 'Arbeit', ['work', 'order', 'request']],
     ['handel', 'Handel', ['cannon', 'hold', 'harpoon', 'swap', 'market', 'steal', 'pickup']], ['leute', 'Leute', ['hire', 'replace', 'staff', 'bribe']], ['einfluss', 'Einfluss', ['track']]];
-  let tab = null;
+  let tab = null, folded = false;                          // Nr. 40: Liste eingeklappt, die Reiter bleiben stehen
   /* Stadtaktionen je Reiter, in der Aktionsleiste und in der Kostenübersicht gleich. Die Zahl sagt, wie viel dort gerade geht.
      Nr. 30: In der Aktionsleiste fehlt ein Reiter, in dem gar nichts möglich ist (zu teuer zählt nicht).
      Die Kostenübersicht behält alle (all), damit man sieht, was ein Gebäude freischaltet. */
@@ -625,7 +625,7 @@
     const box = $('actions'), P = G.players[me];
     if (G.over) { box.innerHTML = '<div class="card"><b>Partie beendet.</b></div>'; return; }
     if (online && !online.link.ready()) { box.innerHTML = '<div class="card">Keine Verbindung zum Spielraum, sie wird neu aufgebaut …</div>'; return; }
-    if (placing()) { box.innerHTML = `<div class="card start"><h3>Wähle deinen Startpunkt</h3><p class="dim">Tippe ein markiertes Hafenfeld an oder bleib, wo du bist.</p>${levelBar('Startebene', P.level)}<div class="bar"><button data-go="1" class="pill primary">Hier starten</button></div></div>`; return; }
+    if (placing()) { folded = false; box.innerHTML = `<div class="card start"><h3>Wähle deinen Startpunkt</h3><p class="dim">Tippe ein markiertes Hafenfeld an oder bleib, wo du bist.</p>${levelBar('Startebene', P.level)}<div class="bar"><button data-go="1" class="pill primary">Hier starten</button></div></div>`; return; }
     /* Nr. 35: die KI hat den eigenen Platz: sagen und den Rückweg anbieten */
     if (online && online.room.seats[me].kind === 'ai') { box.innerHTML = '<div class="card">🤖 Die KI spielt gerade für dich.<div class="bar"><button data-back="1" class="pill primary">Ich spiele wieder selbst</button></div></div>'; return; }
     const waitFor = online && !online.turn.includes(me) ? online.turn.filter((i) => !isAI(i)) : [];
@@ -664,8 +664,8 @@
     if (open) {
       const button = optionButton;
       const yes = open.list.filter((o) => o.ok), no = open.list.filter((o) => !o.ok);
-      html += tabBar(groups, open) +
-        `<div class="choices">${yes.map(button).join('') || '<p class="note none">Hier geht gerade nichts.</p>'}${open.id === 'leute' ? refreshButtons() : ''}</div>` +
+      html += tabBar(groups, folded ? null : open);
+      if (!folded) html += `<div class="choices">${yes.map(button).join('') || '<p class="note none">Hier geht gerade nichts.</p>'}${open.id === 'leute' ? refreshButtons() : ''}</div>` +
         (no.length ? `<details><summary>Noch nicht möglich (${no.length})</summary><div class="choices">${no.map(button).join('')}</div></details>` : '');
     }
     if (G.done.ether && G.done.city) html += '<div class="note">Beide Einsätze sind gemacht. Beende den Zug.</div>';
@@ -1238,9 +1238,10 @@
     }
     if (d.ride) return askRide();
     if (d.new) return askRefresh();
-    if (d.w !== undefined) sel = +d.w;
+    /* Nr. 40: der gewählte Arbeiter und der offene Reiter klappen beim zweiten Klick die Liste ein */
+    if (d.w !== undefined) { folded = +d.w === sel && !folded; sel = +d.w; }
     else if (d.m) mode = d.m;
-    else if (d.tab) tab = d.tab;
+    else if (d.tab) { folded = b.getAttribute('aria-selected') === 'true'; tab = d.tab; }
     else if (d.t) { const [q, r] = d.t.split(',').map(Number); return doAct({ type: mode, worker: sel, q, r }); }
     else if (d.c) return choose(d.c, sel, !!d.voucher);
     else if (d.pass) return doAct({ type: 'pass' });
@@ -1366,7 +1367,11 @@
   });
   cv.addEventListener('mouseleave', () => { lastMove = null; hideTip(); draw(); });
   /* O, M und U legen die Zielebene fest, dieselbe Taste nochmal gibt sie wieder frei. T schaltet reihum: automatisch → Oben → Mitte → Unten */
+  /* Nr. 40: Liste einklappen, wenn gerade eine offen ist */
+  const fold = () => { if (!folded && human() && $('actions').querySelector('.tabs')) { folded = true; renderActions(); } };
   window.addEventListener('keydown', (e) => {
+    /* Esc schließt zuerst, was darüber liegt */
+    if (e.key === 'Escape' && !dlg.open && G && !G.over && $('menu').hidden && $('book').hidden && !$('camera').classList.contains('open')) fold();
     if (e.key === 'Escape' && !dlg.open && !$('menu').hidden) { openMenu(false); $('menubtn').focus(); return; }
     if (e.key === 'Escape' && !dlg.open && !$('book').hidden) openBook(false);
     if (e.key === 'Escape' && !dlg.open) openViews(false);
@@ -1450,8 +1455,11 @@
     }
     const spot = cityOver(e);
     if (spot) { hideTip(); return openCity(spot); }
-    if (view.town() || !human() || sel === null) return;
-    const { p } = markAt(e);
+    if (!human() || sel === null) return;
+    const p = view.town() ? null : markAt(e).p;
+    /* Nr. 40: ein Klick ins Leere klappt ein. Am Handy räumt die freie Karte die Liste schon selbst weg */
+    if (!p && !(touch && small())) fold();
+    if (view.town()) return;
     /* Am Touchscreen erst wählen, dann bestätigen: ein Fehlgriff kostet sonst den Zug */
     const key = p && `${mode},${sel},${p.q},${p.r}`, confirmed = !touch || key === armed;
     const act = p && (touch && confirmed && aim ? aim : { type: mode, worker: sel, q: p.q, r: p.r, level: p.level });   // am Ziel gewählte Ebene gilt
