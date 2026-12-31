@@ -303,7 +303,7 @@
       const ok = all.some((x) => x.ok), shared = o.missing.filter((m) => all.every((x) => x.missing.includes(m)));
       const own = all.map((x) => x.missing.filter((m) => !shared.includes(m)).join(', ')).filter(Boolean).join(' oder ');
       const cost = all.map((x) => x.cost).join(' oder ');
-      return [{ id: 'track:' + id, label: `Einfluss: ${A.TRACKS[id]}`, cost, detail: cost + o.detail.slice(o.cost.length),
+      return [{ id: 'track:' + id, label: `Einfluss: ${A.TRACKS[id]}`, cost, detail: cost + o.detail.slice(o.cost.length), swing: o.swing, scores: o.scores,
         missing: ok ? [] : [...shared, own].filter(Boolean), ok, off: all.every((x) => x.off) }];
     });
   }
@@ -317,7 +317,9 @@
     const extra = A.extraOptions(G, me).filter((o) => base.length || o.ok);
     return byTrack(byFace([...base, ...free, ...extra]));
   }
-  const optionButton = (o) => `<button class="opt" data-c="${o.id}" ${o.voucher && o.id !== 'pickup' ? 'data-voucher="1"' : ''} ${o.ok ? '' : 'disabled'}><b>${o.label}</b><small>${o.detail}</small>${lacking(o)}</button>`;
+  /* Nr. 52: was eine Einfluss-Stufe in der Endwertung ändert, als eigene Zeile */
+  const swingLine = (o) => (o.swing ? `<small class="swing${o.scores ? ' on' : ''}">🏁 Endwertung: ${o.swing}</small>` : '');
+  const optionButton = (o) => `<button class="opt" data-c="${o.id}" ${o.voucher && o.id !== 'pickup' ? 'data-voucher="1"' : ''} ${o.ok ? '' : 'disabled'}><b>${o.label}</b>${swingLine(o)}<small>${o.detail}</small>${lacking(o)}</button>`;
   /* Ein Klick auf eine Stadtaktion: gleich ausführen oder erst nachfragen */
   function choose(id, worker, voucher) {
     const [kind, arg] = id.split(':');
@@ -337,7 +339,7 @@
   }
   function askTrack(id, worker) {
     const list = A.cityOptions(G, me, G.players[me].workers[worker].city).filter((o) => o.id.startsWith(`track:${id}:`));
-    askChoice(`Einfluss: ${A.TRACKS[id]}`, list[0].detail.slice(list[0].cost.length + 3),
+    askChoice(`Einfluss: ${A.TRACKS[id]}`, `${swingLine(list[0])}${list[0].detail.slice(list[0].cost.length + 3)}`,
       list.map((o) => ({ id: o.id, ok: o.ok, label: `Mit ${o.label.split(' mit ')[1]}`, note: o.ok ? '' : lack(o) })),
       (o) => doAct({ type: 'city', worker, id: o.id }));
   }

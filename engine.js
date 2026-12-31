@@ -1210,10 +1210,15 @@
   function trackSwing(G, pi, id) {
     const now = G.players.map((P) => P.tracks[id]), then = now.map((n, i) => (i === pi ? n + 1 : n));
     const change = (i) => contestIn(then, i) - contestIn(now, i);
-    return { own: change(pi), others: rivals(G, pi).map((i) => [i, change(i)]) };
+    const above = rivals(G, pi).filter((i) => then[i] > then[pi]), next = Math.min(...above.map((i) => then[i]));
+    return { own: change(pi), others: rivals(G, pi).map((i) => [i, change(i)]),
+      gap: above.length ? next - then[pi] : 0, ahead: above.filter((i) => then[i] === next) };
   }
-  const swingText = (G, { own, others }) => [own ? `+${own} ${own === 1 ? 'Punkt' : 'Punkte'} für dich` : '', ...others.filter(([, n]) => n).map(([i, n]) => `${n > 0 ? '+' : '−'}${Math.abs(n)} für ${heroOf(G.players[i]).name}`)]
-    .filter(Boolean).join(', ') || 'Punkte unverändert';
+  const swingText = (G, { own, others, gap, ahead }) => [own ? `+${own} ${own === 1 ? 'Punkt' : 'Punkte'} für dich` : '', ...others.filter(([, n]) => n).map(([i, n]) => `${n > 0 ? '+' : '−'}${Math.abs(n)} für ${heroOf(G.players[i]).name}`)]
+    .filter(Boolean).join(', ') || (gap ? `Punkte unverändert, danach ${gap === 1 ? 'fehlt noch 1 Stufe' : `fehlen noch ${gap} Stufen`} zum Gleichstand mit ${listText(ahead.map((i) => heroOf(G.players[i]).name))}`
+      : 'Punkte unverändert, du liegst hier schon vorn');
+
+  const swingOf = (G, pi, id) => { const s = trackSwing(G, pi, id); return { swing: swingText(G, s), scores: !!s.own || s.others.some(([, n]) => n) }; };
 
   const hireFee = (value, P, s) => Math.max(2, 6 - value) + TIERS[s?.tier || 0].fee;
   /* Matrosenplätze, höchstens so viele, wie der Arbeiterdeckel neben den Angestellten zulässt */
@@ -1249,9 +1254,11 @@
   /* Liste aller Stadtaktionen samt Kosten und dem, was fehlt, für UI und KI */
   function cityOptions(G, pi, value, kind, voucher) {
     const P = G.players[pi], out = [];
-    const add = (id, label, cost, effect, missing, swap) => {
+    /* track: Einflussleiste, die mitsteigt. Ihre Wirkung auf die Endwertung (swing) zeigt die Oberfläche als eigene Zeile (Nr. 52) */
+    const add = (id, label, cost, effect, missing, swap, track) => {
       const miss = missing.filter(Boolean);
-      out.push({ id, label, cost, detail: `${cost} · ${effect}`, missing: miss, ok: !miss.length, off: isOff(miss), swap: !!(miss.length && swap) });
+      out.push({ id, label, cost, detail: `${cost} · ${effect}`, missing: miss, ok: !miss.length, off: isOff(miss), swap: !!(miss.length && swap),
+        ...(track && P.tracks[track] < MAX_LEVEL ? swingOf(G, pi, track) : {}) });
     };
     const waived = voucher ? VOUCHERS[voucher].building : null;
     const house = (id) => (id === waived || works(G, id) ? '' : `${PUBLIC[id].name}${G.broken[id] ? ' (beschädigt)' : ''}`);
@@ -1280,7 +1287,7 @@
       const gain = r.track && P.tracks[r.track] < MAX_LEVEL ? ` · Einfluss ${TRACKS[r.track]} +1` : '';
       add('request:' + id, `${PUBLIC[id].name}: ${r.name}`, costText(r.cost), `offen für alle · ${r.fame} Ruf${gain}${r.cost.wood || r.cost.stone ? ' · nicht ins Stadtlager' : ''}`,
         lack({ ...P.stock, gold: P.gold, lore: P.lore }, r.cost),
-        swappable(G, P, { wood: 0, stone: 0, ...r.cost }) && P.gold >= (r.cost.gold || 0) && P.lore >= (r.cost.lore || 0));
+        swappable(G, P, { wood: 0, stone: 0, ...r.cost }) && P.gold >= (r.cost.gold || 0) && P.lore >= (r.cost.lore || 0), r.track);
     }
     for (const [id, b] of Object.entries(PUBLIC)) {
       if (G.built[id]) continue;
@@ -1330,10 +1337,10 @@
         ...(holds(P, 'siegel') ? [['siegel', {}, 'dem Alten Siegel']] : [])];
       for (const [pay, price, label] of pays) {
         const missing = [pay === 'siegel' ? '' : house('rat'), ...lack(P, price), P.tracks[id] < MAX_LEVEL ? '' : 'nicht möglich: höchste Stufe erreicht'];
-        const gain = P.tracks[id] < MAX_LEVEL ? ` · ${LEVEL_TEXT[id][P.tracks[id]]} · ${swingText(G, trackSwing(G, pi, id))}` : '';
+        const gain = P.tracks[id] < MAX_LEVEL ? ` · ${LEVEL_TEXT[id][P.tracks[id]]}` : '';
         add(`track:${id}:${pay}`, `Einfluss: ${name} mit ${label}`, label,
           `Stufe ${P.tracks[id]} → ${Math.min(MAX_LEVEL, P.tracks[id] + 1)}${gain}`,
-          missing);
+          missing, false, id);
       }
     }
     return out;

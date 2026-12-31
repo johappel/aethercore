@@ -55,6 +55,9 @@ button.x { display: grid; place-items: center; width: var(--ctl-x); height: var(
 .opt { display: block; width: 100%; margin: 0 0 var(--s1); padding: var(--s2) var(--s3); text-align: left; }
 .opt small { display: block; margin-top: 2px; color: var(--dim); font-size: var(--fs-s); font-weight: 400; }
 .opt small.bad, .opt .bad { color: var(--bad); }
+/* Wirkung einer Einfluss-Stufe auf die Endwertung: grün, wenn sie Punkte verschiebt */
+small.swing { display: block; font-size: var(--fs-s); }
+small.swing.on, .opt small.swing.on { color: var(--ok); font-weight: 700; }
 .opt:is(.on, .primary) small { color: inherit; }
 
 /* Arbeitermarke */

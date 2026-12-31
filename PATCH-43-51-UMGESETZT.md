@@ -51,6 +51,7 @@ Beim Einbau so entschieden (bitte bestätigen oder ändern):
 
 - Vor dem Finale ändert sich der Abstand kaum, am Ende deutlich. Alle Änderungen wurden zusammen gemessen; welche wie viel beiträgt, ist nicht getrennt.
 - **Regierungssitz:** Sein Erbauer gewinnt zu zweit weiter 60 % (vorher 59 %), auch als zweites Gebäude 60 %. Die neue Reihenfolge allein nimmt den Vorteil also nicht.
+- **2 statt 3 Ruf je Anteil (nachgemessen am 30.12.2026, nur KI gegen KI):** bleibt bei 3. Der Erbauer gewinnt mit 3 / 2 / 0 Ruf zu zweit 60,3 / 59,6 / 58,0 % (je 6000 Partien), zu dritt 41,4 / 40,6 / 38,7 % (je 3000). Er hat nur rund 1,2 Anteile mehr als die anderen und liegt zu zweit schon vor dem Bau im Schnitt 2,2 Punkte vorn. Lag er nicht vorn, gewinnt er zu zweit 41 % (Taverne: 35 %); woher dieser Rest kommt, ist nicht geklärt.
 - **Brida** gewinnt zu zweit 60 % (vorher 58 %), zu dritt 39 % (vorher 36 %).
 
 ---

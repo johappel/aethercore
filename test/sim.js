@@ -103,7 +103,27 @@ for (const [pay, gold, lore] of [['gold', 3, 2], ['lore', 5, 1]]) {
   assert(A.act(F, { type: 'city', worker, id }), 'Einfluss mit ' + pay);
   assert.deepStrictEqual([me.gold, me.lore], [gold, lore]);
   assert.strictEqual(A.score(F, 0).total - before, A.CONTEST);
-  assert(o.detail.includes(`+${A.CONTEST} Punkte`), 'Vorschau ' + o.detail);
+  assert(o.swing.includes(`+${A.CONTEST} Punkte`) && o.scores, 'Vorschau ' + o.swing);
+  assert(!o.detail.includes('Punkte'), 'nicht doppelt');
+}
+// Nr. 52: Wirkung auf die Endwertung, auch bei Bitten, samt Abstand zum Gleichstand
+{
+  const F = A.newGame({ seed: 4 }), [me, other] = F.players;
+  F.built.rat = 1; F.requests.rat = 0; me.finds.push('siegel');
+  Object.assign(me.stock, { wood: 5, stone: 5 }); Object.assign(me, { gold: 5, lore: 5 });
+  const opt = (id) => A.cityOptions(F, 0, 2).find((x) => x.id === id), name = A.HEROES[other.hero].name;
+  const ids = ['request:rat', 'track:forschung:siegel', 'track:forschung:lore'];
+  for (const [mine, theirs, want, scores] of [[0, 0, '+6 Punkte für dich', true], [0, 1, `+3 Punkte für dich, −3 für ${name}`, true],
+    [0, 2, `Punkte unverändert, danach fehlt noch 1 Stufe zum Gleichstand mit ${name}`, false], [1, 4, `Punkte unverändert, danach fehlen noch 2 Stufen zum Gleichstand mit ${name}`, false],
+    [2, 1, 'Punkte unverändert, du liegst hier schon vorn', false], [6, 6, undefined, undefined]]) {
+    me.tracks.forschung = mine; other.tracks.forschung = theirs;
+    for (const id of ids) assert.deepStrictEqual([opt(id).swing, opt(id).scores], [want, scores], `${id} ${mine}:${theirs}`);
+  }
+  me.tracks.forschung = 0; other.tracks.forschung = 1;
+  const before = [0, 1].map((i) => A.score(F, i).total), fame = me.fame;
+  assert(A.act(F, { type: 'city', worker: A.workersFor(F, 0, 'city').pop(), id: 'request:rat' }));
+  assert.deepStrictEqual([0, 1].map((i) => A.score(F, i).total - before[i]), [3 + me.fame - fame, -3], 'die Bitte hält, was sie anzeigt');
+  assert.strictEqual(opt('build:haus').swing, undefined);
 }
 // Paket 3: Einfluss als Wettstreit
 {
@@ -114,7 +134,7 @@ for (const [pay, gold, lore] of [['gold', 3, 2], ['lore', 5, 1]]) {
   assert.deepStrictEqual(points(), [6, 0]);
   other.tracks.wirtschaft = 1;
   assert.deepStrictEqual(points(), [3, 3]);
-  assert.deepStrictEqual(A.trackSwing(F, 0, 'wirtschaft'), { own: 3, others: [[1, -3]] });
+  assert.deepStrictEqual(A.trackSwing(F, 0, 'wirtschaft'), { own: 3, others: [[1, -3]], gap: 0, ahead: [] });
   me.tracks.wirtschaft = 2; me.houses = 1;
   const gold = [me.gold, other.gold], round = F.round;
   while (F.round === round && !F.over) assert(A.act(F, { type: 'pass' }));

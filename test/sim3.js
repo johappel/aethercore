@@ -79,8 +79,10 @@ function rules() {
   // Vorschau nennt jeden, der Punkte verliert
   let G = fresh(1);
   G.players[1].tracks.militaer = 1; G.players[2].tracks.militaer = 1;
-  assert.deepStrictEqual(A.trackSwing(G, 0, 'militaer'), { own: 3, others: [[1, -1], [2, -1]] });
+  assert.deepStrictEqual(A.trackSwing(G, 0, 'militaer'), { own: 3, others: [[1, -1], [2, -1]], gap: 0, ahead: [] });
   assert(A.swingText(G, A.trackSwing(G, 0, 'militaer')).includes('für Rox'));
+  G.players[1].tracks.militaer = 3; G.players[2].tracks.militaer = 3;
+  assert(A.swingText(G, A.trackSwing(G, 0, 'militaer')).endsWith('danach fehlen noch 2 Stufen zum Gleichstand mit Gideon und Rox'), 'zwei gleichauf davor');
 
   // Getroffen wird, was man sieht: jede Turmseite trifft, was dort steht
   const { sides, pubs, homes, ports } = A.tableOf(G);
