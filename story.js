@@ -23,10 +23,10 @@
           need: { deed: 'low', n: 1 }, reward: { lore: 1, gold: 1 },
           done: 'Sie leuchten wirklich. Ich stelle das Glas ans Fenster.' },
       ] },
-    { id: 'denkmal', slot: 5, place: 'Kriegsdenkmal', who: 'Der alte Hemm', icon: '🕯️',
+    { id: 'denkmal', slot: 5, place: 'Militärakademie', who: 'Der alte Hemm', icon: '🕯️',
       greet: 'Ich sitze hier, damit jemand die Namen noch weiß.',
       quests: [
-        { title: 'Steine für die Namen', story: 'Bevor hier ein Denkmal steht, sollen die Namen wenigstens in Stein geschlagen sein. Bring mir 3 Stein.',
+        { title: 'Steine für die Namen', story: 'Bevor hier wieder jemand das Kämpfen lernt, sollen die Namen wenigstens in Stein geschlagen sein. Bring mir 3 Stein.',
           need: { give: { stone: 3 } }, reward: { fame: 2 },
           done: 'Meine Schwester steht ganz oben. Danke.' },
         { title: 'Keine Angst mehr', story: 'Die Bestien jagen unsere Flieger wie damals die Kanonen. Bezwinge eine.',
@@ -42,8 +42,8 @@
           need: { deed: 'kills', n: 2 }, reward: { fame: 4, gold: 2 },
           done: 'Die Kinder spielen Bestienjagd. Du gewinnst immer.' },
       ] },
-    { id: 'taverne', slot: 2, place: 'Taverne', who: 'Mutter Gräte', icon: '🍲',
-      greet: 'Setz dich. Wer fliegt, muss essen.',
+    { id: 'taverne', slot: 2, place: 'Forschungszentrum', who: 'Mutter Gräte', icon: '🍲',
+      greet: 'Setz dich. Wer forscht, muss essen.',
       quests: [
         { title: 'Feuerholz', story: 'Der Ofen ist kalt und die Mannschaften murren. 3 Holz, und es gibt Suppe für alle.',
           need: { give: { wood: 3 } }, reward: { gold: 3, fame: 1 },
@@ -61,7 +61,7 @@
           need: { deed: 'kills', n: 1 }, reward: { gold: 4, fame: 1 },
           done: 'Heute trinken alle auf dich. Auf deine Rechnung.' },
       ] },
-    { id: 'handel', slot: 0, place: 'Handelshaus', who: 'Tibbo, der Krämer', icon: '⚖️',
+    { id: 'handel', slot: 0, place: 'Wirtschaftszentrum', who: 'Tibbo, der Krämer', icon: '⚖️',
       greet: 'Alles hat einen Preis. Manches sogar einen guten.',
       quests: [
         { title: 'Ladung für Tibbo', story: 'Ein Kunde wartet, frag nicht wer. 2 Holz und 2 Stein, ich zahle ordentlich.',

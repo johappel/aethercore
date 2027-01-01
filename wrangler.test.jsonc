@@ -1,0 +1,18 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // Testfassung des dritten Konzepts. Eigener Worker mit eigenen Spielräumen, play.aethercore.win bleibt unberührt.
+  // Veröffentlichen: npx wrangler deploy -c wrangler.test.jsonc
+  "name": "aethercore-test",
+  "main": "server/worker.mjs",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": ".", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
+  "durable_objects": { "bindings": [{ "name": "ROOM", "class_name": "Room" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
+  "ratelimits": [
+    { "name": "CREATE_LIMIT", "namespace_id": "7201", "simple": { "limit": 10, "period": 60 } },
+    { "name": "API_LIMIT", "namespace_id": "7202", "simple": { "limit": 120, "period": 60 } }
+  ],
+  "observability": { "enabled": true },
+  "routes": [{ "pattern": "test.aethercore.win", "custom_domain": true }],
+  "workers_dev": false
+}

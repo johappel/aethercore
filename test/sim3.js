@@ -44,7 +44,7 @@ function playAll({ from, to, seats }) {
     for (const l of G.history) {
       if (l.includes('kracht in ein Wohnviertel')) t.hitsHome++;
       if (l.includes('kracht in die öffentlichen')) t.hitsCity++;
-      if (l.includes('Ätherschild')) t.shield++;
+      if (l.includes('Ätherschild (')) t.shield++;
       if (l.includes('im eigenen Viertel repariert')) t.repairOwn++;
       if (l.includes('öffentliche Gebäude repariert')) t.repairCity++;
       if (l.includes('Schlundwyrm peitscht')) t.wyrm++;
@@ -52,7 +52,7 @@ function playAll({ from, to, seats }) {
     }
     t.broken += Object.keys(G.broken).length;
     t.games++; t.rounds += G.round; t.score += s.reduce((a, b) => a + b, 0); t.spread += top - Math.min(...s);
-    if (G.built.denkmal) t.monument++;
+    if (G.built.rat) t.monument++;
     if (G.round >= 7 && !G.beasts.some((b) => b.boss)) t.boss++;
     const best = s.flatMap((x, i) => (x === top ? [i] : []));
     if (best.length > 1) t.draws++;
@@ -70,20 +70,9 @@ const add = (a, b) => {
 };
 
 function rules() {
-  // Einfluss: die Tabelle zu dritt, Stufe 0 bringt nie Punkte
-  const pts = (...l) => l.map((_, i) => A.contestIn(l, i));
-  for (const [levels, want] of [[[3, 2, 1], [6, 3, 0]], [[2, 2, 1], [4, 4, 0]], [[3, 1, 1], [6, 1, 1]], [[2, 2, 2], [3, 3, 3]],
-    [[0, 0, 0], [0, 0, 0]], [[1, 0, 0], [6, 0, 0]], [[1, 1, 0], [4, 4, 0]], [[2, 1, 0], [6, 3, 0]], [[1, 2, 3], [0, 3, 6]]]) assert.deepStrictEqual(pts(...levels), want, levels.join());
-  const fresh = (seed) => A.newGame({ seed, heroes: ['kaelen', 'gideon', 'rox'] });
+  const fresh = (seed) => { const G = A.newGame({ seed, heroes: ['kaelen', 'gideon', 'rox'] }); G.players.forEach((P) => { P.planned = true; }); return G; };
 
-  // Vorschau nennt jeden, der Punkte verliert
   let G = fresh(1);
-  G.players[1].tracks.militaer = 1; G.players[2].tracks.militaer = 1;
-  assert.deepStrictEqual(A.trackSwing(G, 0, 'militaer'), { own: 3, others: [[1, -1], [2, -1]], gap: 0, ahead: [] });
-  assert(A.swingText(G, A.trackSwing(G, 0, 'militaer')).includes('für Rox'));
-  G.players[1].tracks.militaer = 3; G.players[2].tracks.militaer = 3;
-  assert(A.swingText(G, A.trackSwing(G, 0, 'militaer')).endsWith('danach fehlen noch 2 Stufen zum Gleichstand mit Gideon und Rox'), 'zwei gleichauf davor');
-
   // Getroffen wird, was man sieht: jede Turmseite trifft, was dort steht
   const { sides, pubs, homes, ports } = A.tableOf(G);
   homes.forEach((slot, i) => assert.strictEqual(sides[slot], i));
@@ -124,8 +113,8 @@ function rules() {
   G = fresh(6); G.warehouse = { wood: 30, stone: 30 }; G.flags = [0, 2, 5];
   const w = A.workersFor(G, 0, 'city')[0], was = G.players.map((P) => P.fame);
   assert(A.act(G, { type: 'city', worker: w, id: 'public:handel' }));
-  const f = A.PUBLIC.handel.fame;
-  assert.deepStrictEqual([G.warehouse.wood, G.warehouse.stone], [30 - A.publicCost(G, 'handel').wood, 30 - A.publicCost(G, 'handel').stone]);
+  const f = A.PUBLIC.handel.fame, cost = A.publicCost(G, 'handel');
+  assert.deepStrictEqual([G.warehouse.wood, G.warehouse.stone], [30 - cost.wood, 30 - cost.stone]);
   assert.deepStrictEqual(G.players.map((P, i) => P.fame - was[i]), [f, 2 * f, 3 * f]);
   assert.deepStrictEqual(G.flags, [0, 0, 0]);
   console.log('Regeln zu dritt ok');
@@ -142,7 +131,7 @@ else {
     const t = all.reduce(add, {}), pct = (x) => (100 * x).toFixed(1) + ' %', per = (x) => (x / t.games).toFixed(2);
     console.log(`${t.games} Partien, ${seats} Spieler`);
     console.log('Punkte je Spieler', (t.score / t.games / seats).toFixed(1), '· Abstand Erster/Letzter', per(t.spread), '· Runden', per(t.rounds));
-    console.log('Denkmal', pct(t.monument / t.games), '· Wyrm besiegt', pct(t.boss / t.games), '· geteilter Sieg', pct(t.draws / t.games));
+    console.log('Regierungssitz', pct(t.monument / t.games), '· Wyrm besiegt', pct(t.boss / t.games), '· geteilter Sieg', pct(t.draws / t.games));
     console.log('Siege je Champion', Object.entries(t.hero).map(([h, n]) => `${h} ${pct(n / t.played[h])}`).join(', '));
     console.log('Siege je Platz', t.seat.map((n) => pct(n / t.games)).join(', '));
     console.log('Je Partie: Einschläge Viertel', per(t.hitsHome), 'Stadt', per(t.hitsCity), '· Wyrmangriffe', per(t.wyrm), '· Schild', per(t.shield), '· Reparatur eigen', per(t.repairOwn), 'Stadt', per(t.repairCity), '· am Ende kaputt', per(t.broken), '· Lieferungen', per(t.orders));

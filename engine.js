@@ -7,7 +7,7 @@
   const DIR_NAMES = ['Ost', 'Nordost', 'Nordwest', 'West', 'Südwest', 'Südost'];
   const LEVELS = ['Unten', 'Mitte', 'Oben'];
   const MAX_ROUND = 12, HULL = 6;
-  /* Finale: die letzten drei Runden. Es beginnt nach dem Bau des Denkmals, spätestens in Runde 10 */
+  /* Finale: die letzten drei Runden. Es beginnt nach dem Bau des Regierungssitzes, spätestens in Runde 10 */
   const FINALE_LATEST = 10, FINALE_ROUNDS = 3, MAX_LEVEL = 6;
   /* Im Finale zählt der Sieg über Ranghöhere doppelt, ab so viel Rückstand gibt es Kampfkraft +2 */
   const FINAL_FAME = 6, FINAL_LOSS = 4, OUTCAST_GAP = 8;
@@ -15,16 +15,19 @@
   const BEAST_DMG = 3, WYRM_DMG = 4;
   /* Luftkampf: ab so viel Ruf Unterschied gilt ein Kapitän als ranghöher */
   const RANK_GAP = 3, UPSET_FAME = 3, UPSET_LOSS = 2, OUTCAST_LOSS = 2;
-  const HOLD_STEP = 2, MAX_HOLDS = 2, HOLD_FEE = 3;       // Frachtraum-Ausbau
-  /* Letzte Fahrt (Nr. 15), EXPERIMENTELL: Die Forschungsboni (+1 und Neuwurf) zählen hier mit.
-     Das hebt die 50 % auf bis zu 89 %; eventuell sollte die Fahrt ohne Boni bleiben. */
+  const BIG_HOLD = 4;                                     // so viele Plätze bringt der vierte Balken in der Wirtschaft
+  /* Letzte Fahrt (Nr. 15) */
   const RIDE_FAME = 8, RIDE_NEED = 4, RIDE_DMG = 3, RIDE_GAP = 8;
-  const REFRESH_FEE = { gold: 1, lore: 1 };               // Auslage der Taverne erneuern
-  /* Nr. 25 und 26, Preise noch zu testen: Abholung je Lieferung, Bestechung je Person */
-  const PICKUP_FEE = 3;
-  const BRIBE_FEE = { gold: 2, fame: 1 };
-  /* Rundenenden bis zum Angriff: Bestien jagen Schiffe, der Schlundwyrm jede Runde die Stadt */
-  const FUSE = 3, WYRM_FUSE = 1;
+  const PICKUP_FEE = 3, CANNON_FEE = 3, HARPOON_FEE = 4, MAX_CANNONS = 3;
+  const START_GOLD = 4;
+  /* Preise der Verbesserungen und Kniffe */
+  const TRAIN_FEE = 4, BOOST_FEE = 4, AGAIN_FEE = 8, TRICK_LORE = 2, SKILL_PLUS = 2;
+  const MATE_VALUE = 4;                                   // Grundwert des Ersten Steuermanns
+  const MAX_TOWERS = 2, MAX_WORKS = 2;
+  /* Rundenenden, bis der Schlundwyrm zuschlägt: jede Runde */
+  const WYRM_FUSE = 1;
+  /* Monsterhort: Chance je Ernte ab Runde 2, Schaden beim Wecken; WHALE: ein Schatzwal taucht neben dem Schiff auf */
+  const HORT = 0.04, HORT_ROUND = 2, HORT_DMG = 2, WHALE = 0.04;
   /* Ruf, den ein beschädigtes Gebäude im eigenen Viertel kostet, bis es repariert oder neu gebaut ist */
   const BROKEN_FAME = 2;
   /* Nr. 50: höchstens so viele Leute samt Anführer; wer ohne heiles Dach ist, zählt so viel */
@@ -33,13 +36,15 @@
   const RAID_GAP = 30, RAID_ROUND = 7;
 
   /* Was von der Zahl der Spieler abhängt. islands/least/green: Inseln beim Start, Mindestzahl, davon grün.
-     dear, dearest: Aufschlag auf öffentliche Gebäude und auf das Denkmal, denn mehr Leute füllen dasselbe Stadtlager.
+     dear, dearest: Aufschlag auf die Zentren und auf den Regierungssitz, denn mehr Leute füllen dasselbe Stadtlager.
      sides: welche Turmseite wem gehört (null: öffentliche Gebäude), pubs: wo die öffentlichen Gebäude stehen
-     (der Regierungssitz sitzt im Turm), homes: die Viertel, ports: Startfelder. Richtungen wie in DIRS. */
+     (der Regierungssitz sitzt im Turm), homes: die Viertel, ports: Startfelder. Richtungen wie in DIRS.
+     Die Kennungen stammen aus der ersten Ausgabe: handel = Wirtschaftszentrum, taverne = Forschungszentrum,
+     denkmal = Militärakademie, rat = Regierungssitz. */
   const TABLES = {
-    2: { islands: 16, least: 14, green: 7, orders: 5, tavern: 5, beasts: 2, dear: 1, dearest: 1,
+    2: { islands: 16, least: 14, green: 7, orders: 5, beasts: 2, dear: 1, dearest: 1,
       sides: [0, 0, null, 1, 1, null], pubs: { handel: 0, taverne: 2, denkmal: 5 }, homes: [1, 4], ports: [[-2, 0], [2, 0]] },
-    3: { islands: 20, least: 18, green: 10, orders: 5, tavern: 5, beasts: 3, dear: 1.5, dearest: 2,
+    3: { islands: 20, least: 18, green: 10, orders: 5, beasts: 3, dear: 1.5, dearest: 2,
       sides: [0, null, 1, null, 2, null], pubs: { handel: 1, taverne: 3, denkmal: 5 }, homes: [0, 2, 4], ports: [[2, 0], [0, -2], [-2, 2]] },
   };
   const tableOf = (G) => TABLES[G.players.length];
@@ -58,7 +63,7 @@
     rox: { name: 'Rox', title: 'der Maschinist', city: 1, ether: 3, color: '#5ab4ff',
       text: 'Schlepper: 2 Harpunen, geenterte Stücke gehen nie verloren, und das schnelle Schiff fliegt 1 Schritt weiter.' },
     brida: { name: 'Brida', title: 'die Baumeisterin', city: 3, ether: 1, color: '#ffc14d',
-      text: 'Baupläne: beginnt mit 1 Stufe auf einer Einflussleiste nach Wahl.' },
+      text: 'Baupläne: beginnt mit einer Blaupause nach Wahl, und alles im eigenen Viertel kostet sie 1 Material weniger.' },
   };
   /* Jeden Champion gibt es weiblich und männlich; die Fähigkeit bleibt dieselbe */
   const LOOKS = {
@@ -68,17 +73,22 @@
     brida: { f: {}, m: { name: 'Bram', title: 'der Baumeister' } },
   };
   const USUAL = { kaelen: 'f', gideon: 'm', rox: 'm', brida: 'f' };
-  const DEFAULT_PICKS = ['wirtschaft'];
+  const DEFAULT_PLAN = 'werk';
   const heroOf = (P) => ({ ...HEROES[P.hero], ...LOOKS[P.hero][P.look || USUAL[P.hero]] });
   const faceOf = (P) => `${P.hero}-${P.look || USUAL[P.hero]}`;
 
-  /* Die Arten der Bestien. fuse: Runden bis zum Angriff; calm: greift nie an und verschwindet nach Ablauf */
+  /* Die Arten der Bestien. fuse: Runden bis zum Angriff auf ein Schiff, eine Runde später trifft es die Stadt.
+     calm: greift nie an und verschwindet nach Ablauf; nest: der Hort, aus ihm kommt jede Runde ein Monster */
   const BEASTS = {
-    qualle: { name: 'Ätherqualle', fuse: 3, trait: 'klebt: das Schiff fliegt danach eine Runde 1 Schritt weniger' },
-    rochen: { name: 'Sturmrochen', fuse: 2, trait: 'schnell: greift schon nach 2 Runden an' },
-    harpyie: { name: 'Rostharpyie', fuse: 3, trait: 'Diebin: nimmt Fracht oder 1 Gold, ohne Schaden' },
+    qualle: { name: 'Ätherqualle', fuse: 2, trait: 'klebt: das Schiff fliegt danach eine Runde 1 Schritt weniger' },
+    rochen: { name: 'Sturmrochen', fuse: 1, trait: 'schnell: greift schon nach 1 Runde an' },
+    harpyie: { name: 'Rostharpyie', fuse: 2, trait: 'Diebin: nimmt dem Schiff Fracht oder 1 Gold, ohne Schaden' },
     wal: { name: 'Schatzwal', fuse: 3, power: 6, hp: 2, calm: true, trait: 'greift nicht an und taucht nach 3 Runden ab' },
+    mutter: { name: 'Hortmutter', fuse: 2, power: 5, hp: 2, trait: 'kommt zuletzt aus dem Hort und braucht 2 Treffer' },
+    hort: { name: 'Monsterhort', fuse: 2, power: 6, hp: 1, nest: true, trait: 'bewegt sich nicht, aus ihm kommt jede Runde ein Monster' },
   };
+  const HUNTERS = ['qualle', 'rochen', 'harpyie'], ROAMERS = [...HUNTERS, 'wal'];
+  const calm = (b) => !!BEASTS[b.kind]?.calm;
 
   const WINDS = [
     ['Totenstille', 1, 0, 0], ['Sanfte Drift', 1, 1, 0], ['Hochwind', 2, 0, 0], ['Grundströmung', 0, 1, 1],
@@ -112,10 +122,10 @@
       safe: ['Den Brief mitnehmen', { errand: 'brief' }], risk: ['Beim Windrad helfen', { next: 'Ihr Versteck' }, { res: -1 }] },
     { name: 'Der fahrende Händler', text: 'Ein zerfetztes Segel winkt.', art: 4,
       safe: ['Kurz handeln', { res: -1, gold: 2 }], risk: ['Ihn lotsen', { errand: 'haendler' }, { dmg: 1 }] },
-    { name: 'Das Floß der Gestrandeten', text: 'Drei Seeleute auf ein paar Planken. Sie kennen jeden Werber in der Stadt.', art: 4,
-      safe: ['Wasser dalassen', { gold: 1 }], risk: ['An Bord nehmen', { voucher: 'hire' }, { res: -1 }] },
+    { name: 'Das Floß der Gestrandeten', text: 'Drei Seeleute auf ein paar Planken. Sie kennen jeden in der Gilde.', art: 4,
+      safe: ['Wasser dalassen', { gold: 1 }], risk: ['An Bord nehmen', { find: 'gilde' }, { res: -1 }] },
     { name: 'Signalfeuer der Karawane', text: 'Weit draußen ankern die Händlerschiffe im Verbund.', art: 2,
-      safe: ['Winken und weiter', { res: 1 }], risk: ['Längsseits gehen', { voucher: 'trade' }, { dmg: 1 }] },
+      safe: ['Winken und weiter', { res: 1 }], risk: ['Längsseits gehen', { find: 'gilde' }, { dmg: 1 }] },
     /* Fortsetzungen: kommen nur nach ihrer Vorgeschichte, ohne Ernte */
     { name: 'Die Brut erwacht', text: 'Das Nest war nicht leer.', art: 7, sequel: true,
       safe: ['Vorräte opfern und fliehen', { res: -1 }], risk: ['Die Mutter vertreiben', { gold: 2, fame: 1 }, { dmg: 1 }] },
@@ -143,102 +153,121 @@
     rival: { title: 'Gerettet, die anderen', text: 'Es ist nicht dein Viertel, und du schießt trotzdem. Die Insel zerspringt über fremden Dächern. Lange bleibt es still, dann hängt jemand dort unten ein Tuch in deinen Farben aus dem Fenster. Die Stadt redet darüber.' },
   };
 
-  /* Matrosen aus der Taverne bringen je eine Fähigkeit mit, die nur bei ihrem eigenen Einsatz wirkt */
+  /* Entwicklung: je Runde eine Blaupause. Jede bringt eine Möglichkeit und einen Balken in ihrem Bereich (P.tracks).
+     center: dieses öffentliche Gebäude muss heil stehen, damit vierter Balken und Endwertung gelten */
+  const TRACKS = { militaer: 'Militär', forschung: 'Forschung', wirtschaft: 'Wirtschaft' };
+  const AREAS = {
+    militaer: { name: 'Militär', icon: '⚔️', color: '#f0524f', center: 'denkmal', per: 1, unit: 'Trophäen', rule: '1 Ruf je Trophäe (besiegtes Monster)',
+      four: ['Erster Steuermann', `ersetzt einen Matrosen: Grundwert ${MATE_VALUE}, +${SKILL_PLUS} Kampf gegen Monster`] },
+    forschung: { name: 'Forschung', icon: '🔬', color: '#4aa3ff', center: 'taverne', per: 3, unit: 'Ereignisse', rule: '1 Ruf je 3 erlebte Ereignisse',
+      four: ['Ereignisschutz', 'einmal je Runde kein Schaden aus einem Ereignis'] },
+    wirtschaft: { name: 'Wirtschaft', icon: '💰', color: '#f5cf3d', center: 'handel', per: 1, unit: 'Gebäude', rule: '1 Ruf je heilem Gebäude im eigenen Viertel',
+      four: ['Größerer Frachtraum', `+${BIG_HOLD} Plätze, für immer`] },
+  };
+  const PLANS = {
+    kanone: { area: 'militaer', icon: '💣', name: 'Kanonen', text: `Handel: Kanonen kaufen, je ${CANNON_FEE} Gold, höchstens ${MAX_CANNONS}` },
+    turm: { area: 'militaer', icon: '🏰', name: 'Wachturm', text: 'neues Gebäude: schützt die Stadt, stärkt deine Matrosen' },
+    raufbold: { area: 'militaer', icon: '🗡️', name: 'Raufbold', text: `Matrosen verbessern: +${SKILL_PLUS} Kampf gegen Monster, ${TRAIN_FEE} Gold` },
+    handwerker: { area: 'militaer', icon: '🪚', name: 'Handwerker', text: `Angestellten verbessern: je Runde 1 Holz oder Stein, ${TRAIN_FEE} Gold` },
+    marken: { area: 'militaer', icon: '🔮', name: 'Bessere Schicksalsmarken', text: 'dauerhaft: aus −2 wird 0, aus einer −1 wird +2' },
+    heil: { area: 'militaer', icon: '🛡️', name: 'Gebäude heil halten', text: `einmal je Runde bleibt ein getroffenes Gebäude von dir heil, ${TRICK_LORE} Wissen` },
+    wissen: { area: 'forschung', icon: '📘', name: 'Wissen eintauschen', text: 'Handel: 3 Rohstoffe oder 3 Gold gegen 1 Wissen' },
+    labor: { area: 'forschung', icon: '⚗️', name: 'Labor', text: 'neues Gebäude: Ätherschild für Schiff und Viertel' },
+    glueck: { area: 'forschung', icon: '🍀', name: 'Glückspilz', text: `Matrosen verbessern: Wagnisse gelingen ${SKILL_PLUS} Augen früher, ${TRAIN_FEE} Gold` },
+    gelehrter: { area: 'forschung', icon: '🔭', name: 'Wissenschaftler', text: `Angestellten verbessern: je Runde 1 Wissen, ${TRAIN_FEE} Gold` },
+    neuwurf: { area: 'forschung', icon: '🎲', name: 'Neu würfeln', text: `misslungenes Wagnis neu werfen, je ${TRICK_LORE} Wissen` },
+    doppel: { area: 'forschung', icon: '⭐', name: 'Belohnung verdoppeln', text: `alles, was ein Ereignis bringt, noch einmal, je ${TRICK_LORE} Wissen` },
+    gold: { area: 'wirtschaft', icon: '🪙', name: 'Gold eintauschen', text: 'Handel: 2 Rohstoffe oder 1 Wissen gegen 2 Gold' },
+    werk: { area: 'wirtschaft', icon: '🔧', name: 'Werkstatt', text: 'neues Gebäude: stärkt deine Angestellten, repariert das Schiff' },
+    entern: { area: 'wirtschaft', icon: '🪝', name: 'Enterspezialist', text: `Matrosen verbessern: +${SKILL_PLUS} Entern, ${TRAIN_FEE} Gold. Dazu eine zweite Harpune` },
+    bankier: { area: 'wirtschaft', icon: '💰', name: 'Bankier', text: `Angestellten verbessern: je Runde 1 Gold, ${TRAIN_FEE} Gold` },
+    zwei: { area: 'wirtschaft', icon: '👥', name: 'Angestellten verdoppeln', text: `ein Angestellter hat bis zum Ende doppelten Grundwert, einmal ${BOOST_FEE} Gold` },
+    extra: { area: 'wirtschaft', icon: '⏳', name: 'Weitere Aktion', text: `einmal je Runde arbeitet ein Angestellter noch einmal, ${AGAIN_FEE} Gold` },
+  };
+  const has = (P, id) => P.plans.includes(id);
+  const openPlans = (P) => Object.keys(PLANS).filter((id) => !has(P, id));
+  /* Muss dieser Spieler erst noch wählen? Vorher geht nichts anderes */
+  const mustPlan = (P) => !P.planned && openPlans(P).length > 0;
+  /* Heißt das Zentrum dieses Bereichs und steht es heil? */
+  const active = (G, area) => works(G, AREAS[area].center);
+  const unlocked = (G, P, area) => P.tracks[area] >= 4 && active(G, area);
+
+  /* Matrosen lernen höchstens eine Fähigkeit. plan: die nötige Blaupause */
   const SKILLS = {
-    kampf: { icon: '🗡️', name: 'Raufbold', text: (n) => `Kampf +${n}` },
-    ernte: { icon: '🧺', name: 'Sammler', text: (n) => `Ernte +${n}` },
-    glueck: { icon: '🍀', name: 'Glückspilz', text: (n) => `Wagnisse beim Ernten gelingen ${n > 1 ? n + ' Augenzahlen' : 'eine Augenzahl'} früher` },
-    entern: { icon: '🪝', name: 'Enterspezialist', text: (n) => `Entern: +${n} gegen Widerstand` },
-    steuer: { icon: '🧭', name: 'Steuermann', text: (n) => `Flug ${n} ${n > 1 ? 'Schritte' : 'Schritt'} weiter` },
-    zimmer: { icon: '🔧', name: 'Zimmermann', text: (n) => `repariert beim Ernten ${n} Schaden` },
-    kanonier: { icon: '🎯', name: 'Kanonier', text: (n) => `Abfangen +${n}, dazu 1 Gold` },
+    kampf: { plan: 'raufbold', icon: '🗡️', name: 'Raufbold', text: (n) => `Kampf +${n} gegen Monster` },
+    glueck: { plan: 'glueck', icon: '🍀', name: 'Glückspilz', text: (n) => `Wagnisse beim Ernten gelingen ${n} Augenzahlen früher` },
+    entern: { plan: 'entern', icon: '🪝', name: 'Enterspezialist', text: (n) => `Entern: +${n} gegen Widerstand` },
+    maat: { icon: '🎖️', name: 'Erster Steuermann', text: (n) => `Kampf +${n} gegen Monster` },
   };
   const boost = (s) => s.plus ?? 1;
   const skillText = (s) => SKILLS[s.skill].text(boost(s));
-  /* Arten: Grundwert + Verstärkung ergibt 3, 4 oder 5 */
-  const TIERS = [{ name: 'normal', odds: 0.7, fee: 0 }, { name: 'stark', odds: 0.23, fee: 2 }, { name: 'Veteran', odds: 0.07, fee: 4 }];
-  const sailorTotal = (s) => s.v + (s.skill ? boost(s) : 0);
   const SAILOR_NAMES = ['Brakka', 'Juno', 'Milo', 'Sefa', 'Orrin', 'Tilda', 'Kuno', 'Riva', 'Fenn', 'Alba', 'Dorn', 'Nika'];
-  /* Fachleute wirken dauerhaft, brauchen keinen Zug und sind je einmal anstellbar */
-  const STAFF = {
-    schreiner: { icon: '🪚', name: 'Schreiner', gold: 4, text: 'Bauen im Viertel kostet 1 Holz weniger' },
-    maurer: { icon: '🧱', name: 'Maurer', gold: 4, text: 'Bauen im Viertel kostet 1 Stein weniger' },
-    gelehrte: { icon: '🔭', name: 'Wissenschaftler', gold: 5, text: '+1 Wissen in jeder geraden Runde' },
-    politiker: { icon: '🎩', name: 'Politiker', gold: 4, needs: 'rat', text: 'Einfluss mit Gold kostet nur die Hälfte' },
+  /* Berufe der Angestellten, je Spieler nur einmal. Sie arbeiten weiter wie zuvor, das Einkommen kommt dazu */
+  const JOBS = {
+    handwerker: { icon: '🪚', name: 'Handwerker', text: 'je Runde 1 Holz oder 1 Stein, jederzeit umstellbar' },
+    gelehrter: { icon: '🔭', name: 'Wissenschaftler', text: 'je Runde 1 Wissen' },
+    bankier: { icon: '💰', name: 'Bankier', text: 'je Runde 1 Gold' },
   };
-  /* Kampf und Abfangen zählen ohne Werkstätten, sonst lohnen sich Kanonen nicht */
+  const jobOf = (P, id) => P.clerks.find((c) => c.job === id);
+  /* Kampf gegen Schiffe und Abfangen zählen ohne Gebäude. Gegen Monster zählen Wachtürme und Raufbolde mit */
   const baseValue = (w) => w.fight ?? w.ether;
-  const guardValue = (w) => baseValue(w) + (w.skill === 'kanonier' ? boost(w) : 0);
-  const fightValue = (w) => baseValue(w) + (w.skill === 'kampf' ? boost(w) : 0);
+  const guardValue = baseValue;
+  const fightValue = (w, ship) => (ship ? baseValue(w) : (w.hunt ?? w.ether) + (w.skill === 'kampf' || w.skill === 'maat' ? boost(w) : 0));
   /* Ab diesem Würfelwurf gelingt ein Wagnis: gute Ernter und Glückspilze brauchen weniger */
   const riskNeed = (value, skill, plus = 1) => Math.max(2, 4 - (value >= 4 ? 1 : 0) - (skill === 'glueck' ? plus : 0));
-  const hull = (P) => HULL + HOLD_STEP * (P.holds || 0);
+  const hull = (P) => HULL + (P.holds || 0);
 
   const BUILDINGS = {
-    haus: { name: 'Wohnhaus', wood: 2, stone: 1, lore: 0, text: '+2 Ruf. 1., 3. und 5. Haus: +1 Angestellter. 2., 4. und 6. Haus: +1 Matrosenplatz' },
-    werk: { name: 'Werkstatt', wood: 1, stone: 2, lore: 0, text: 'Arbeiter +1 ab nächster Runde (nicht bei Kampf und Abfangen). Gratis-Reparatur im Hafen: 1 Schaden, Stadtreparatur: 1 Gebäude mehr. Je Werkstatt, höchstens 2' },
-    labor: { name: 'Labor', wood: 1, stone: 2, lore: 1, text: '+1 Gold je Runde, +3 Ruf' },
+    haus: { name: 'Wohnhaus', wood: 2, stone: 1, lore: 0, text: '+2 Ruf. Bringt eine Person: das 1., 3. und 5. Haus einen Angestellten, das 2., 4. und 6. einen Matrosen' },
+    turm: { name: 'Wachturm', plan: 'turm', wood: 1, stone: 2, lore: 0, text: `+2 Ruf. Fängt je Runde 1 Treffer auf dein Viertel oder ein Zentrum ab. Matrosen und Anführer im Äther +1 ab nächster Runde, auch im Kampf gegen Monster. Höchstens ${MAX_TOWERS}` },
+    labor: { name: 'Labor', plan: 'labor', wood: 1, stone: 2, lore: 1, text: '+3 Ruf. Ätherschild: fängt je Runde 1 Schaden am Schiff oder 1 Treffer auf dein Viertel ab' },
+    werk: { name: 'Werkstatt', plan: 'werk', wood: 1, stone: 2, lore: 0, text: `Angestellte und Anführer in der Stadt +1 ab nächster Runde. Repariert im Hafen je Runde 1 Schaden kostenlos. Höchstens ${MAX_WORKS}` },
   };
+  /* Spätere Häuser kosten mehr: je zwei Häuser 1 Holz und 1 Stein, höchstens zweimal */
+  const houseStep = (P) => Math.min(2, Math.floor(P.houses / 2));
+  const centerText = (area) => `Schaltet für alle in ${TRACKS[area]} den Bonus des vierten Balkens und die Endwertung frei`;
   const PUBLIC = {
-    handel: { name: 'Handelshaus', wood: 3, stone: 3, fame: 2, gold: 2, text: 'Ermöglicht Handel, Kanonen und eine zweite Harpune' },
-    taverne: { name: 'Taverne', wood: 4, stone: 2, fame: 2, gold: 2, text: 'Ermöglicht das Anheuern' },
-    rat: { name: 'Regierungssitz', wood: 2, stone: 4, fame: 3, gold: 1, text: 'Im Turm, kein Einschlag erreicht ihn. Ermöglicht Einfluss für die Endwertung' },
-    denkmal: { name: 'Kriegsdenkmal', wood: 5, stone: 5, fame: 5, gold: 0, text: 'Leitet das Spielende ein' },
+    denkmal: { name: 'Militärakademie', area: 'militaer', wood: 2, stone: 4, fame: 2, gold: 2, text: centerText('militaer') },
+    taverne: { name: 'Forschungszentrum', area: 'forschung', wood: 4, stone: 2, fame: 2, gold: 2, text: centerText('forschung') },
+    handel: { name: 'Wirtschaftszentrum', area: 'wirtschaft', wood: 3, stone: 3, fame: 2, gold: 2, text: centerText('wirtschaft') },
+    rat: { name: 'Regierungssitz', wood: 5, stone: 5, fame: 5, gold: 0, text: 'Leitet das Spielende ein. Im Turm, kein Einschlag erreicht ihn' },
   };
-  /* Erst die Stadt, dann das Gedenken: ohne diese drei Gebäude kein Denkmal */
-  const BEFORE_MONUMENT = ['handel', 'taverne', 'rat'];
+  /* Ohne die drei Zentren kein Regierungssitz */
+  const CENTERS = ['denkmal', 'taverne', 'handel'];
   /* Preis eines öffentlichen Gebäudes aus dem Stadtlager */
   function publicCost(G, id) {
-    const b = PUBLIC[id], f = id === 'denkmal' ? tableOf(G).dearest : tableOf(G).dear;
+    const b = PUBLIC[id], f = id === 'rat' ? tableOf(G).dearest : tableOf(G).dear;
     return { wood: Math.round(b.wood * f), stone: Math.round(b.stone * f) };
   }
-  /* Nr. 51: Der Regierungssitz ist nie das erste Gebäude */
-  const COUNCIL_NEEDS = `${PUBLIC.handel.name} oder ${PUBLIC.taverne.name}`;
-  const councilNeeds = (G) => (G.built.handel || G.built.taverne ? [] : [COUNCIL_NEEDS]);
-  const publicNeeds = (G, id) => (id === 'denkmal' ? monumentNeeds(G) : id === 'rat' ? councilNeeds(G) : []);
-  const monumentNeeds = (G) => BEFORE_MONUMENT.filter((id) => !G.built[id]).map((id) => PUBLIC[id].name);
-  const TRACKS = { militaer: 'Militär', wirtschaft: 'Wirtschaft', forschung: 'Forschung' };
-  /* Endwertung je Bereich: Die höhere Stufe bekommt CONTEST Punkte, bei Gleichstand beide die Hälfte */
-  const CONTEST = 6;
+  const seatNeeds = (G) => CENTERS.filter((id) => !G.built[id]).map((id) => PUBLIC[id].name);
+  const publicNeeds = (G, id) => (id === 'rat' ? seatNeeds(G) : []);
   const FLAG_FAME = 3;                                      // je Fähnchen, das am Ende noch steht
-  /* Was jede der sechs Stufen bringt */
-  const LEVEL_TEXT = {
-    militaer: ['Stadtgeschütz +1 (braucht Regierungssitz und heile Werkstatt)', 'Schicksalsmarken: aus −2 wird 0', 'Stadtgeschütz +1 (braucht Regierungssitz und heile Werkstatt)', 'Schicksalsmarken: aus einer −1 wird +2', '+3 Ruf', '+1 Matrose (höchstens 8 Leute), +3 Ruf'],
-    wirtschaft: ['+1 Holz je Runde', '+1 Stein je Runde', '+1 Gold je Runde', 'sofort +3 Holz, Stein und Gold', '+3 Ruf', '+1 Angestellter (höchstens 8 Leute), +3 Ruf'],
-    forschung: ['+1 Wissen je Runde', 'Auslage 1× je Runde kostenlos erneuern', '1× je Runde den Würfel neu werfen', '+1 auf den Würfel bei Wagnissen', '+3 Ruf', 'Anführer +1 Einsatz, +3 Ruf'],
-  };
-  function contest(mine, others) {
-    if (!mine) return 0;                                    // Stufe 0 bringt nie Punkte
-    const above = others.filter((x) => x > mine).length, same = others.filter((x) => x === mine).length;
-    if (others.length < 2) return above ? 0 : same ? CONTEST / 2 : CONTEST;
-    if (!above) return [CONTEST, 4, CONTEST / 2][same];      // allein vorn, zu zweit, alle drei gleich
-    return above > 1 ? 0 : same ? 1 : CONTEST / 2;           // Letzter, geteilter zweiter Platz, Zweiter
-  }
 
   /* Inselfunde: statt der Ernte mitnehmen. Jeder liegt höchstens einmal an Bord. */
   const FIND_CHANCE = 0.25, SPIKE = 2;
   const FINDS = {
     plan: { icon: '📐', name: 'Baumeisterplan', text: 'Dein nächster Bau im Viertel kostet 1 Material weniger' },
     stachel: { icon: '🔱', name: 'Wyrmstachel', text: `+${SPIKE} Kampf gegen den Schlundwyrm, bis die Partie endet` },
-    siegel: { icon: '🔖', name: 'Altes Siegel', text: '1 Stufe Einfluss gratis, auch ohne Regierungssitz' },
+    siegel: { icon: '🔖', name: 'Altes Siegel', text: 'Eine zusätzliche Blaupause, sobald du willst' },
+    gilde: { icon: '🎟️', name: 'Geschenk der Gilde', text: 'Eine Verbesserung oder eine Kanone kostenlos, auch ohne Blaupause und ohne Arbeiter' },
   };
-  /* Aufträge der Gebäude: Steht eines, hängt dort einer aus, offen für beide. Nach dem Erfüllen folgt in der nächsten Runde ein neuer. */
+  /* Bitten der Gebäude: Steht eines, hängt dort eine aus, offen für alle. Erfüllen bringt ein Fähnchen. In der nächsten Runde folgt eine neue. */
   const REQUESTS = {
     handel: [
-      { name: 'Marktstände zimmern', cost: { wood: 2, stone: 1 }, fame: 2, track: 'wirtschaft' },
-      { name: 'Waage neu eichen', cost: { stone: 1, gold: 2 }, fame: 2, track: 'wirtschaft' },
+      { name: 'Marktstände zimmern', cost: { wood: 2, stone: 1 }, fame: 2 },
+      { name: 'Waage neu eichen', cost: { stone: 1, gold: 2 }, fame: 2 },
     ],
     taverne: [
-      { name: 'Bürgerwehr verpflegen', cost: { wood: 2, gold: 1 }, fame: 2, track: 'militaer' },
-      { name: 'Übungsplatz abstecken', cost: { wood: 1, stone: 2 }, fame: 2, track: 'militaer' },
-    ],
-    rat: [
-      { name: 'Chronik abschreiben', cost: { lore: 1 }, fame: 2, track: 'forschung' },
-      { name: 'Sternwarte flicken', cost: { wood: 1, stone: 2 }, fame: 2, track: 'forschung' },
+      { name: 'Chronik abschreiben', cost: { lore: 1 }, fame: 2 },
+      { name: 'Sternwarte flicken', cost: { wood: 1, stone: 2 }, fame: 2 },
     ],
     denkmal: [
-      { name: 'Namen in Stein meißeln', cost: { stone: 3 }, fame: 5 },
-      { name: 'Gedenkfeier ausrichten', cost: { wood: 2, gold: 2 }, fame: 5 },
+      { name: 'Rekruten verpflegen', cost: { wood: 2, gold: 1 }, fame: 2 },
+      { name: 'Übungsplatz abstecken', cost: { wood: 1, stone: 2 }, fame: 2 },
+    ],
+    rat: [
+      { name: 'Namen in Stein meißeln', cost: { stone: 3 }, fame: 4 },
+      { name: 'Ratsfeier ausrichten', cost: { wood: 2, gold: 2 }, fame: 4 },
     ],
   };
   const requestOf = (G, id) => (works(G, id) && G.requests[id] != null ? REQUESTS[id][G.requests[id]] : null);
@@ -294,11 +323,11 @@
     G.game = G.seed;                  // feste Kennung der Partie; seed selbst ändert sich mit jedem Zufall
     G.players = heroes.map((h, i) => ({
       hero: h, look: opts.looks?.[i] || USUAL[h], name: heroOf({ hero: h, look: opts.looks?.[i] }).name + (i === 0 && !opts.online ? ' (Du)' : ''), q: table.ports[i][0], r: table.ports[i][1], level: 1,
-      damage: 0, cargo: { wood: 0, stone: 0 }, stock: { wood: 1, stone: 1 }, gold: 2, lore: 0, fame: 0,
-      broken: { haus: 0, werk: 0, labor: 0 }, ruined: { haus: 0, werk: 0, labor: 0 }, tools: 0,
-      used: { shield: 0, gun: 0 }, spent: { shield: 0, gun: 0 }, cannons: 0, holds: 0, harpoons: h === 'rox' ? 2 : 1, towed: [], plots: 1, houses: 0, works: 0, labs: 0,
-      sailors: [{ name: 'Piet', v: 2 }, { name: 'Ysa', v: 3 }], clerks: [2], staff: [], finds: [], errands: [], tracks: { militaer: 0, wirtschaft: 0, forschung: 0 },
-      workers: [], passed: false, worked: {}, vouchers: { hire: 0, trade: 0 }, peak: 0,
+      damage: 0, cargo: { wood: 0, stone: 0 }, stock: { wood: 1, stone: 1 }, gold: START_GOLD, lore: 0, fame: 0,
+      broken: { haus: 0, turm: 0, labor: 0, werk: 0 }, ruined: { haus: 0, turm: 0, labor: 0, werk: 0 }, tools: { city: 0, ether: 0 },
+      used: { shield: 0, gun: 0, ward: 0 }, spent: { shield: 0, gun: 0 }, cannons: 0, holds: 0, harpoons: h === 'rox' ? 2 : 1, towed: [], plots: 1, houses: 0, towers: 0, labs: 0, works: 0,
+      sailors: [{ name: 'Piet', v: 2 }, { name: 'Ysa', v: 3 }], clerks: [{ v: 2 }], craft: 'wood', finds: [], errands: [], plans: [], planned: false, tracks: { militaer: 0, forschung: 0, wirtschaft: 0 },
+      workers: [], passed: false, worked: {}, peak: 0,
       deeds: { harvest: 0, high: 0, low: 0, boards: 0, kills: 0, intercepts: 0, orders: 0 },
     }));
     for (let n = 0; n < table.islands; n++) {
@@ -306,13 +335,10 @@
       G.islands.push(freshIsland(G, pick(G, spots), n % 3));
     }
     for (let n = 0; n < table.orders; n++) G.orders.push(newOrder(G));
-    G.tavern = [];
-    for (let n = 0; n < table.tavern; n++) G.tavern.push(newSailor(G));
     G.wind = drawWind(G);
     log(G, 'Die Splitterwelt erwacht. Runde 1 beginnt.');
     G.players.forEach((P, i) => {
-      if (P.hero !== 'brida') return;
-      for (const id of (opts.tracks?.[i] || DEFAULT_PICKS).slice(0, 1)) gainLevel(G, i, id);
+      if (P.hero === 'brida') learn(G, i, PLANS[opts.plans?.[i]] ? opts.plans[i] : DEFAULT_PLAN);
     });
     G.players.forEach(refreshWorkers);
     return G;
@@ -347,25 +373,20 @@
     return { name: pick(G, names[tier]), wood, stone: size - wood, fame: size === 6 ? 3 : [1, 2, 4][tier], gold: [1, 2, 3][tier] };
   }
 
-  function newSailor(G) {
-    const taken = (G.tavern || []).map((s) => s.name);
-    let roll = rnd(G), tier = 0;
-    while (tier < TIERS.length - 1 && roll >= TIERS[tier].odds) roll -= TIERS[tier++].odds;
-    const plus = 1 + int(G, tier === 2 ? 3 : 2);
-    return { name: pick(G, SAILOR_NAMES.filter((n) => !taken.includes(n))), v: 3 + tier - plus, plus, tier, skill: pick(G, Object.keys(SKILLS)) };
-  }
-
-  const newBeast = (G, kind) => {
+  const newBeast = (G, kind, power) => {
     const k = BEASTS[kind];
-    return { kind, name: k.name, power: k.power ?? 4 + int(G, 2), hp: k.hp ?? 1, fuse: k.fuse };
+    return { kind, name: k.name, power: power ?? k.power ?? 4 + int(G, 2), hp: k.hp ?? 1, fuse: k.fuse };
   };
 
-  /* Beute für den nächsten Treffer: beim Wyrm und beim Schatzwal gibt jeder Treffer etwas */
+  /* Beute für den nächsten Treffer: bei Wyrm, Schatzwal und Hortmutter gibt jeder Treffer etwas */
   function reward(b) {
+    const last = { fame: 3, lore: 1, gold: 1 };
     const list = b.boss ? [{ fame: 3 }, { fame: 3 }, { fame: 4, lore: 2, gold: 1 }]
-      : b.kind === 'wal' ? [{ gold: 2 }, { gold: 3, find: 1 }] : [{ fame: 3, lore: 1, gold: 1 }];
+      : { wal: [{ gold: 2 }, { gold: 3, find: 1 }], mutter: [{ fame: 3 }, last], hort: [{ gold: 3, find: 1 }] }[b.kind] || [last];
     return list[Math.max(0, list.length - b.hp)];
   }
+  /* Gideon und Vesper richten mit drei Kanonen an Monstern 1 Schaden mehr an */
+  const hitsOf = (P) => (P.hero === 'gideon' && P.cannons >= MAX_CANNONS ? 2 : 1);
   const rewardText = (w) => [w.fame && `+${w.fame} Ruf`, w.lore && `+${w.lore} Wissen`, w.gold && `+${w.gold} Gold`, w.find && '1 Inselfund'].filter(Boolean).join(', ');
   function pay(G, P, w) {
     P.fame += w.fame || 0; P.lore += w.lore || 0; P.gold += w.gold || 0;
@@ -376,7 +397,7 @@
   }
 
   /* near: das Schiff, dessen Lärm die Bestie anlockt; sie taucht zwei bis drei Felder daneben auf */
-  function spawnBeast(G, boss, near) {
+  function spawnBeast(G, boss, near, kinds = ROAMERS) {
     const spots = ALL.filter((p) => free(G, p) && (near
       ? dist(p, near) >= 2 && dist(p, near) <= 3 && G.players.every((s) => dist(s, p) > 1)
       : dist(p, CENTER) >= 4 && G.players.every((s) => dist(s, p) > 2)));
@@ -384,29 +405,76 @@
     const p = pick(G, spots), at = { id: G.nextId++, q: p.q, r: p.r };
     const b = boss
       ? { ...at, level: 1, boss: true, name: 'Schlundwyrm', power: 10, hp: 3, fuse: WYRM_FUSE }
-      : { ...at, level: near ? near.level : int(G, 3), boss: false, ...newBeast(G, pick(G, Object.keys(BEASTS))) };
+      : { ...at, level: near ? near.level : int(G, 3), boss: false, ...newBeast(G, pick(G, kinds)) };
     G.beasts.push(b);
     return b;
   }
+  /* Die Höchstzahl gilt für neue normale Monster. Was aus dem Hort kommt, zählt mit, der Hort selbst nicht */
+  const crowded = (G) => G.beasts.filter((b) => !b.boss && !b.nest).length >= tableOf(G).beasts;
+  const soon = (n) => (n > 1 ? `in ${n} Runden` : 'am Ende dieser Runde');
 
   /* Ernten, Entern und Luftkämpfe machen Lärm: mit der Wahrscheinlichkeit p lockt das eine Bestie an */
   function lure(G, pi, p) {
-    if (G.beasts.filter((b) => !b.boss).length >= tableOf(G).beasts || rnd(G) >= p) return;
+    if (crowded(G) || rnd(G) >= p) return;
     const b = spawnBeast(G, false, G.players[pi]);
-    if (b) log(G, `🐙 Der Lärm lockt eine Bestie an: ${b.name}, Stärke ${b.power}. ${BEASTS[b.kind].calm ? `Sie verschwindet in ${b.fuse} Runden.` : `Sie greift in ${b.fuse} Runden an.`}`);
+    if (b) log(G, `🐙 Der Lärm lockt eine Bestie an: ${b.name}, Stärke ${b.power}. Sie ${calm(b) ? 'verschwindet' : 'greift'} ${soon(b.fuse)}${calm(b) ? '' : ' an'}.`);
     return b;
   }
 
-  /* Wen eine Bestie jagt: das nächste Schiff außerhalb des Hafens (bei Gleichstand, wer die Runde beginnt) */
-  function prey(G, b) {
-    const out = G.players.map((P, i) => i).filter((i) => !inPort(G.players[i]));
-    const far = (i) => dist(G.players[i], b) * 2 + (i === G.start ? 0 : 1);
-    return out.length ? out.reduce((a, i) => (far(i) < far(a) ? i : a)) : null;
+  /* ---------- Monsterhort ---------- */
+  /* Beim Ernten geweckt: Die Ernte bekommt man trotzdem, dann schlägt es zu. Gibt es schon einen Hort, kommt nur ein Monster */
+  function wakeHort(G, pi, isl, base) {
+    const P = G.players[pi], n = Math.min(cargoFree(P), base), old = G.beasts.some((b) => b.nest);
+    P.cargo[isl.type] += n;
+    const got = `+${n} ${NEED[isl.type]}`;
+    let title, text, hurt;
+    if (old) {
+      isl.barren = true;
+      const b = spawnBeast(G, false, P, HUNTERS);
+      hurt = 1;
+      title = 'Ein Nachzügler aus dem Hort';
+      text = `Unter den Wurzeln hat sich etwas versteckt. ${b ? `${b.name} (Stärke ${b.power})` : 'Ein Schatten'} bricht hervor, streift euren Rumpf und verschwindet in den Wolken.`;
+    } else {
+      const brood = [['mutter'], [4, 'mutter'], [4, 5, 'mutter']][Math.floor(int(G, 6) / 2)];
+      G.islands.splice(G.islands.indexOf(isl), 1);
+      G.beasts.push({ id: G.nextId++, q: isl.q, r: isl.r, level: isl.level, boss: false, nest: true, brood, ...newBeast(G, 'hort') });
+      hurt = HORT_DMG;
+      title = 'Der Monsterhort erwacht';
+      text = `Die Insel atmet. Dann platzt der Fels auf, und ihr seht, worauf ihr gestanden habt: ein Hort mit ${brood.length > 1 ? `${brood.length} Monstern` : 'einer Hortmutter'}. Ab der nächsten Runde kommt jede Runde eines heraus, zuletzt die Hortmutter. Wer den Hort vorher zerstört (Stärke 6, ein Treffer), erspart der Stadt den Rest.`;
+    }
+    const held = Math.min(hurt, shieldLeft(P));
+    const summary = `${got}, ${held ? `der Ätherschild fängt ${held} Schaden ab, ` : ''}${hurt - held} Schaden`;
+    G.tales.push({ n: (G.taleNo = (G.taleNo || 0) + 1), player: pi, icon: '🕳️', title, text, summary, sound: 'crash' });
+    log(G, `🕳️ ${P.name} – ${title}: ${summary}.`);
+    damage(G, pi, hurt);
   }
+  /* Jede Runde eines, zuletzt die Hortmutter; danach ist der Hort leer und verschwindet */
+  function hatch(G, b) {
+    const next = b.brood.shift(), kind = next === 'mutter' ? 'mutter' : pick(G, HUNTERS);
+    const near = ALL.filter((p) => free(G, p) && dist(p, CENTER) >= 3).sort((x, y) => dist(x, b) - dist(y, b))[0];
+    if (near) {
+      const m = { id: G.nextId++, q: near.q, r: near.r, level: b.level, boss: false, ...newBeast(G, kind, next === 'mutter' ? undefined : next) };
+      G.beasts.push(m);
+      log(G, `🕳️ Aus dem Hort kriecht: ${m.name}, Stärke ${m.power}. Sie greift ${soon(m.fuse)} an.`);
+    }
+    if (b.brood.length) return;
+    G.beasts.splice(G.beasts.indexOf(b), 1);
+    log(G, '🕳️ Der Hort ist leer und zerfällt.');
+  }
+
+  /* Wen eine Bestie jagt: das nächste Schiff außerhalb des Hafens (bei Gleichstand, wer die Runde beginnt) */
+  const nearest = (G, b, list) => {
+    const far = (i) => dist(G.players[i], b) * 2 + (i === G.start ? 0 : 1);
+    return list.length ? list.reduce((a, i) => (far(i) < far(a) ? i : a)) : null;
+  };
+  const prey = (G, b) => nearest(G, b, G.players.map((P, i) => i).filter((i) => !inPort(G.players[i])));
 
   /* Der Wyrm trifft jede Runde bei jedem ein Gebäude im eigenen Viertel. Steht dort keines mehr,
      nimmt er ein öffentliches. Sind alle Gebäude zerstört, haben alle verloren. */
-  const homeStands = (P) => P.houses + P.works + P.labs > 0;
+  const homeCount = (P) => KINDS.reduce((s, k) => s + P[COUNT[k]], 0);
+  const homeStands = (P) => homeCount(P) > 0;
+  /* heile Gebäude im eigenen Viertel, zählen in der Wirtschaft */
+  const homeIntact = (P) => KINDS.reduce((s, k) => s + intact(P, k), 0);
   const allRazed = (G) => !!G.razed && !G.players.some(homeStands) && !EXPOSED.some((id) => G.built[id]);
   function wyrmStrikes(G) {
     /* erst die Viertel, dann die Treffer auf die Stadt: so deckt das Geschütz zuerst das eigene Haus */
@@ -423,11 +491,27 @@
     if (allRazed(G)) G.lost = true;
   }
 
-  /* Am Rundenende: Uhren laufen ab, wer bei null ist, schlägt zu */
+  /* Angriff auf die Stadt: zuerst ein heiles Zentrum nach Los, sonst das Viertel dessen, dessen Schiff am nächsten ist */
+  function raidCity(G, b) {
+    const whole = CENTERS.filter((id) => works(G, id));
+    if (whole.length) {
+      const id = pick(G, whole);
+      log(G, `🐙 ${b.name} stürzt sich auf die Stadt: ${PUBLIC[id].name}!`);
+      if (defend(G, null, 1)) breakCenter(G, id);
+      return;
+    }
+    const i = nearest(G, b, G.players.map((_, k) => k).filter((k) => homeIntact(G.players[k])));
+    if (i === null) return log(G, `🐙 ${b.name} kreist über der Stadt und findet nichts zu zerstören.`);
+    log(G, `🐙 ${b.name} stürzt sich auf das Viertel von ${G.players[i].name}!`);
+    if (defend(G, i, 1)) strike(G, i, 1);
+  }
+
+  /* Am Rundenende: Uhren laufen ab, wer bei null ist, schlägt zu. Erst das Schiff, eine Runde später die Stadt (b.city), dann von vorn */
   function beastsAct(G) {
     for (const b of [...G.beasts]) {
       if (b.fuse > 1) { b.fuse--; continue; }
       const kind = BEASTS[b.kind];
+      if (b.nest) { hatch(G, b); continue; }
       if (kind?.calm) {                                   // der Schatzwal taucht wieder ab
         G.beasts.splice(G.beasts.indexOf(b), 1);
         log(G, `🐋 Der ${b.name} taucht wieder ab.`);
@@ -438,16 +522,27 @@
         b.fuse = WYRM_FUSE;
         continue;
       }
+      if (b.city) {
+        raidCity(G, b);
+        delete b.city; b.fuse = kind.fuse;
+        continue;
+      }
       const i = prey(G, b);
-      if (i === null) continue;                            // alle im Hafen: sie lauert weiter
-      const P = G.players[i];
-      const spot = DIRS.map((_, d) => step(P, d)).filter((n) => free(G, n)).sort((x, y) => dist(x, b) - dist(y, b))[0];
-      if (spot) { b.q = spot.q; b.r = spot.r; }
-      b.level = P.level; b.fuse = kind?.fuse ?? FUSE;
-      log(G, `🐙 ${b.name} fällt über das Schiff von ${P.name} her!`);
-      if (b.kind === 'harpyie') { steal(G, P); continue; }
-      if (b.kind === 'qualle') { P.stuck = true; log(G, `🪼 Das Schiff von ${P.name} klebt fest und fliegt in dieser Runde 1 Schritt weniger.`); }
-      damage(G, i, 1);
+      b.city = true; b.fuse = 1;
+      if (i === null) log(G, `🐙 ${b.name} findet kein Schiff im Äther und dreht zur Stadt ab.`);
+      else {
+        const P = G.players[i];
+        b.level = P.level;
+        log(G, `🐙 ${b.name} fällt über das Schiff von ${P.name} her!`);
+        if (b.kind === 'harpyie') steal(G, P);
+        else {
+          if (b.kind === 'qualle') { P.stuck = true; log(G, `🪼 Das Schiff von ${P.name} klebt fest und fliegt in dieser Runde 1 Schritt weniger.`); }
+          damage(G, i, 1);
+        }
+      }
+      /* an den Stadtrand: dort kann man sie noch eine Runde lang aufhalten */
+      const edge = ALL.filter((p) => free(G, p) && dist(p, CENTER) === 3).sort((x, y) => dist(x, b) - dist(y, b))[0];
+      if (edge) { b.q = edge.q; b.r = edge.r; }
     }
   }
 
@@ -461,80 +556,60 @@
   }
 
   /* ---------- Gebäude, Schäden, Abwehr ---------- */
-  const KINDS = ['haus', 'labor', 'werk'];                  // in dieser Reihenfolge trifft es
-  const COUNT = { haus: 'houses', labor: 'labs', werk: 'works' };
-  const CIVIC = ['handel', 'taverne', 'rat', 'denkmal'];
-  const EXPOSED = CIVIC.filter((id) => id !== 'rat');       // der Regierungssitz sitzt im Turm, Einschläge erreichen ihn nicht
+  const KINDS = ['haus', 'labor', 'turm', 'werk'];          // in dieser Reihenfolge trifft es
+  const COUNT = { haus: 'houses', turm: 'towers', labor: 'labs', werk: 'works' };
+  const CIVIC = [...CENTERS, 'rat'];
+  const EXPOSED = CENTERS;                                  // der Regierungssitz sitzt im Turm, Einschläge erreichen ihn nicht
   const intact = (P, kind) => P[COUNT[kind]] - P.broken[kind];
   const works = (G, id) => !!G.built[id] && !G.broken[id];
   const forceOf = (G, isl) => (G.round < 4 || isl.resist <= 2 ? 1 : isl.resist === 3 ? 2 : 3);
 
-  /* Ätherschild (heiles Labor) und Stadtgeschütz (Militär 1 und 3, braucht Regierungssitz und heile Werkstatt):
-     Ladungen, die sich mit jedem Wind erneuern. Nur was gegen den Wyrm verbraucht wurde (spent), bleibt leer,
-     bis man es nachlädt. */
-  const guns = (P) => (P.tracks.militaer >= 3 ? 2 : P.tracks.militaer >= 1 ? 1 : 0);
+  /* Ätherschild (heiles Labor) und Wachtürme: Ladungen, die sich mit jedem Wind erneuern.
+     Nur was gegen den Wyrm verbraucht wurde (spent), bleibt leer, bis man es nachlädt. */
   const shieldCap = (P) => (intact(P, 'labor') > 0 ? 1 : 0);
-  const gunCap = (G, P) => (works(G, 'rat') && intact(P, 'werk') > 0 ? guns(P) : 0);
+  const gunCap = (P) => intact(P, 'turm');
   const spent = (P, id) => P.spent?.[id] || 0;
   const shieldLeft = (P) => Math.max(0, shieldCap(P) - P.used.shield - spent(P, 'shield'));
-  const gunLeft = (G, P) => Math.max(0, gunCap(G, P) - P.used.gun - spent(P, 'gun'));
-  /* Nr. 34: wie viele Ladungen bereit sind, und sonst warum nicht */
-  function gunStatus(G, P) {
-    if (!guns(P)) return '';
-    const missing = [!works(G, 'rat') && 'Es fehlt der Regierungssitz.', !intact(P, 'werk') && 'Es fehlt eine heile Werkstatt im Viertel.'].filter(Boolean);
-    if (missing.length) return `Stadtgeschütz: ${missing.join(' ')}`;
-    const used = P.used.gun, empty = spent(P, 'gun');
-    return [`Stadtgeschütz: ${gunLeft(G, P)} von ${guns(P)} Ladung bereit.`,
-      used && `${used} verschossen, beim nächsten Wind wieder bereit.`,
-      empty && `${empty} vom Schlundwyrm leergeschossen: für 1 Holz oder Stein neu laden.`].filter(Boolean).join(' ');
-  }
-  const RELOADS = { gun: 'Stadtgeschütz', shield: 'Ätherschild' };
-  function reloadOptions(G, pi) {
-    const P = G.players[pi], cap = { gun: gunCap(G, P), shield: shieldCap(P) };
-    const missing = P.stock.wood + P.stock.stone > 0 ? [] : ['1 Holz oder Stein'];
-    return Object.entries(RELOADS).filter(([id]) => cap[id] > 0 && spent(P, id) > 0).map(([id, name]) => ({
-      id: 'reload:' + id, label: `${name} neu laden`, cost: '1 Holz oder Stein',
-      detail: `1 Holz oder Stein · vom Schlundwyrm leergeschossen, kostet keinen Arbeiter`, missing, ok: !missing.length }));
-  }
-  function reload(G, pi, id, give) {
-    const P = G.players[pi];
-    if (!reloadOptions(G, pi).some((o) => o.id === id && o.ok)) return false;
-    const kind = id.split(':')[1];
-    takeGoods(P.stock, 1, give);
-    P.spent[kind]--;
-    log(G, `${kind === 'gun' ? '💥' : '🔮'} ${P.name} lädt neu: ${RELOADS[kind]}.`);
-    return true;
-  }
+  const gunLeft = (G, P) => Math.max(0, gunCap(P) - P.used.gun - spent(P, 'gun'));
+  const RELOADS = [
+    ['gun:gold', 'Wachturm', { gold: 2 }, '2 Gold'], ['gun:goods', 'Wachturm', { goods: 3 }, '3 Holz oder Stein'],
+    ['shield:lore', 'Ätherschild', { lore: TRICK_LORE }, `${TRICK_LORE} Wissen`],
+  ];
 
-  /* Wie viel Wucht nach Geschütz und Schild übrig bleibt. Gegen den Wyrm (wyrm) bleibt die Ladung leer. */
+  /* Wie viel Wucht nach Wachturm und Schild übrig bleibt. Gegen den Wyrm (wyrm) bleibt die Ladung leer. */
   function defend(G, owner, force, wyrm) {
     const crew = owner === null ? inOrder(G).map((i) => G.players[i]) : [G.players[owner]];
     for (const P of crew) {
       const n = Math.min(force, gunLeft(G, P));
       if (!n) continue;
-      if (wyrm) (P.spent ||= {}).gun = spent(P, 'gun') + n; else P.used.gun += n;
+      if (wyrm) P.spent.gun += n; else P.used.gun += n;
       force -= n;
       if (owner === null) G.flags[G.players.indexOf(P)]++;
-      log(G, `💥 Stadtgeschütz (${P.name}) nimmt dem Einschlag ${n} Wucht.`);
+      log(G, `💥 Der Wachturm von ${P.name} nimmt dem Angriff ${n} Wucht${owner === null ? ' und rettet die Stadt: 1 Fähnchen' : ''}.`);
     }
     if (owner !== null) {
-      const n = Math.min(force, shieldLeft(G.players[owner]));
+      const P = G.players[owner], n = Math.min(force, shieldLeft(P));
       if (n) {
-        const P = G.players[owner];
-        if (wyrm) (P.spent ||= {}).shield = spent(P, 'shield') + n; else P.used.shield += n;
+        if (wyrm) P.spent.shield += n; else P.used.shield += n;
         force -= n;
         log(G, `🔮 Ätherschild (${P.name}) fängt ${n} Wucht ab${wyrm ? ' und muss neu geladen werden' : ''}.`);
+      }
+      /* Blaupause „Gebäude heil halten“: eingeschaltet und mit genug Wissen, einmal je Runde */
+      if (force && P.ward && !P.used.ward && P.lore >= TRICK_LORE && homeStands(P)) {
+        P.used.ward = 1; P.lore -= TRICK_LORE; force--;
+        log(G, `🛡️ ${P.name} zahlt ${TRICK_LORE} Wissen: Ein getroffenes Gebäude bleibt heil.`);
       }
     }
     return force;
   }
+  function breakCenter(G, id) { G.broken[id] = true; log(G, `🏚️ ${PUBLIC[id].name} ist beschädigt und fällt aus.`); }
 
   /* Ein Einschlag beschädigt bis zu "force" Gebäude. Zerstört wird nur, wenn schon alles beschädigt war. */
   function strike(G, owner, force) {
     if (owner === null) {
       const whole = EXPOSED.filter((id) => works(G, id));
       if (whole.length) {
-        for (const id of whole.slice(0, force)) { G.broken[id] = true; log(G, `🏚️ ${PUBLIC[id].name} ist beschädigt und fällt aus.`); }
+        for (const id of whole.slice(0, force)) breakCenter(G, id);
         return;
       }
       const id = CIVIC.find((x) => G.broken[x]);
@@ -546,7 +621,8 @@
     const whole = KINDS.flatMap((k) => Array(intact(P, k)).fill(k));
     if (whole.length) {
       for (const k of whole.slice(0, force)) { P.broken[k]++; P.fame -= BROKEN_FAME; log(G, `🏚️ ${P.name}: ${BUILDINGS[k].name} beschädigt (−${BROKEN_FAME} Ruf).`); }
-      P.tools = Math.min(P.tools || 0, intact(P, 'werk'));    // der Werkstattbonus fällt sofort weg
+      P.tools.city = Math.min(P.tools.city, intact(P, 'werk'));    // der Gebäudebonus fällt sofort weg
+      P.tools.ether = Math.min(P.tools.ether, intact(P, 'turm'));
       rate(P);
       return;
     }
@@ -570,42 +646,39 @@
     }).map((t) => ({ ...t, ...(({ q, r, level }) => ({ q, r, level }))(G.islands.find((x) => x.id === t.id)) }));
   };
 
-  /* Wie viele Gebäude eine Reparatur jetzt schaffen würde */
+  /* Wie viele Gebäude eine Reparatur jetzt schaffen würde: im eigenen Viertel so viele man will, in der Stadt eines, je Werkstatt eines mehr */
   function repairable(G, pi, own) {
-    const P = G.players[pi];
+    const P = G.players[pi], goods = P.stock.wood + P.stock.stone;
     const broken = own ? KINDS.reduce((s, k) => s + P.broken[k], 0) : CIVIC.filter((id) => G.broken[id]).length;
-    return { broken, n: Math.min(broken, 1 + intact(P, 'werk'), P.stock.wood + P.stock.stone) };
+    return { broken, n: Math.min(broken, own ? broken : 1 + intact(P, 'werk'), goods) };
   }
 
-  /* Wo Holz oder Stein nach Wahl gezahlt (oder genommen) wird: [wenigstens, höchstens, gesamt] an Holz, null = keine Wahl */
+  /* Wo Holz oder Stein nach Wahl gezahlt wird: [wenigstens, höchstens, gesamt] an Holz, null = keine Wahl */
+  const GOODS = { 'reload:gun:goods': 3, 'lore:goods': 3, 'market:goods': 2 };
   function payRange(G, pi, id) {
-    const P = G.players[pi], [kind, arg] = id.split(':');
-    const from = kind === 'steal' ? G.warehouse : P.stock;
-    const n = kind === 'reload' ? 1 : kind === 'market' ? 2 : kind === 'steal' ? Math.min(2, from.wood + from.stone) : kind === 'repair' ? repairable(G, pi, arg === 'own').n : 0;
-    const min = Math.max(0, n - from.stone), max = Math.min(n, from.wood);
+    const { wood, stone } = G.players[pi].stock;
+    const n = GOODS[id] || (id.startsWith('repair:') ? repairable(G, pi, id === 'repair:own').n : 0);
+    const min = Math.max(0, n - stone), max = Math.min(n, wood);
     return max > min ? [min, max, n] : null;
   }
   /* n Material nehmen: give davon Holz, ohne gültige Angabe vom größeren Stapel */
-  function takeGoods(from, n, give, to) {
-    let wood = Number.isInteger(give) && give >= Math.max(0, n - from.stone) && give <= Math.min(n, from.wood) ? give : null;
-    for (let k = 0; k < n; k++) {
-      const res = wood === null ? (from.wood >= from.stone ? 'wood' : 'stone') : k < wood ? 'wood' : 'stone';
-      from[res]--; if (to) to[res]++;
-    }
+  function takeGoods(from, n, give) {
+    const wood = Number.isInteger(give) && give >= Math.max(0, n - from.stone) && give <= Math.min(n, from.wood) ? give : null;
+    for (let k = 0; k < n; k++) from[wood === null ? (from.wood >= from.stone ? 'wood' : 'stone') : k < wood ? 'wood' : 'stone']--;
   }
 
-  /* Werte aus Grundwert (base) und Werkstattbonus (tools). Je beschädigtem oder zerstörtem Wohnhaus
-     zählt ein Angestellter nur noch 1, gibt es keinen mehr, ein Matrose. */
+  /* Werte aus Grundwert (base) und Gebäudebonus (tools): Werkstätten stärken die Stadtarbeit, Wachtürme den Äther
+     und den Kampf gegen Monster (hunt). Je beschädigtem oder zerstörtem Wohnhaus zählt ein Angestellter nur noch 1,
+     gibt es keinen mehr, ein Matrose. */
   function rate(P) {
     const dull = P.broken.haus + (P.ruined?.haus || 0);
     const idle = new Set([...P.workers.filter((w) => w.kind === 'clerk'), ...P.workers.filter((w) => w.kind === 'sailor')].slice(0, dull));
-    for (const w of P.workers) {
-      if (!w.base) continue;                                // ältere Spielstände: gilt ab der nächsten Runde
-      for (const [k, v] of Object.entries(w.base)) w[k] = idle.has(w) ? DULL_VALUE : v + (k === 'fight' ? 0 : P.tools);
-    }
+    const bonus = { city: P.tools.city, ether: P.tools.ether, hunt: P.tools.ether, fight: 0 };
+    for (const w of P.workers) for (const [k, v] of Object.entries(w.base)) w[k] = idle.has(w) ? DULL_VALUE : v + bonus[k];
   }
   const worker = (kind, base, more) => ({ kind, ...more, base, ...base, used: false });
-  const sailorWorker = (P, s) => ({ ...worker('sailor', { ether: s.v, fight: s.v }, { name: s.name, skill: s.skill, plus: s.plus }), used: !!s.tired });
+  const sailorWorker = (P, s) => ({ ...worker('sailor', { ether: s.v, fight: s.v, hunt: s.v }, { name: s.name, skill: s.skill, plus: s.plus }), used: !!s.tired });
+  const clerkWorker = (c, i) => worker('clerk', { city: c.v * (c.twice ? 2 : 1) }, { clerk: i, job: c.job });
 
   /* Angeheuerte steigen im Hafen ein und können sofort handeln */
   function embark(G, P) {
@@ -620,53 +693,59 @@
 
   function refreshWorkers(P) {
     const h = HEROES[P.hero];
-    P.tools = intact(P, 'werk');
-    P.workers = [worker('hero', { city: h.city, ether: h.ether, fight: h.ether })];
+    P.tools = { city: intact(P, 'werk'), ether: intact(P, 'turm') };
+    P.workers = [worker('hero', { city: h.city, ether: h.ether, fight: h.ether, hunt: h.ether })];
     P.sailors.forEach((s) => { delete s.tired; if (!s.waiting) P.workers.push(sailorWorker(P, s)); });
-    P.clerks.forEach((v) => P.workers.push(worker('clerk', { city: v })));
+    P.clerks.forEach((c, i) => P.workers.push(clerkWorker(c, i)));
     rate(P);
-    P.passed = false;
+    P.passed = P.planned = false;
     P.worked = {};                       // Tagwerk geht je Runde wieder
-    delete P.stuck; delete P.rerolled; delete P.refreshed; delete P.picked;
+    for (const k of ['stuck', 'picked', 'guarded', 'again', 'echo']) delete P[k];
   }
-
-  /* Forschung 6: der Anführer hat je Wind zwei Einsätze, Äther oder Stadt */
-  const secondWind = (P) => P.tracks.forschung >= MAX_LEVEL;
 
   /* Nr. 50: alle Leute samt Anführer, auch wer noch nicht eingestiegen oder erst nächste Runde da ist */
   const crewSize = (P) => 1 + P.sailors.length + P.clerks.length;
   const crewFull = (P) => crewSize(P) >= MAX_CREW;
   const turnedAway = (G, P, who) => log(G, `👥 ${P.name} hat schon ${MAX_CREW} Leute: Der neue ${who} zieht weiter.`);
+  const freshName = (G, P) => pick(G, SAILOR_NAMES.filter((x) => !P.sailors.some((s) => s.name === x)));
 
-  /* Eine Stufe Einfluss gewinnen, samt allem, was sie sofort bringt */
-  function gainLevel(G, pi, id) {
-    const P = G.players[pi];
-    if (P.tracks[id] >= MAX_LEVEL) return;
-    const n = ++P.tracks[id];
-    if (n >= 5) P.fame += 3;
-    if (id === 'wirtschaft' && n === 4) { P.stock.wood += 3; P.stock.stone += 3; P.gold += 3; }
-    const full = crewFull(P);
-    if (n === MAX_LEVEL && full && id !== 'forschung') turnedAway(G, P, id === 'wirtschaft' ? 'Angestellte' : 'Matrose');
-    if (id === 'wirtschaft' && n === MAX_LEVEL && !full) {
-      P.clerks.push(1);
-      P.workers.push(worker('clerk', { city: 1 }));
-      rate(P);
-    }
-    if (id === 'militaer' && n === MAX_LEVEL && !full) {
-      const taken = P.sailors.map((s) => s.name);
-      P.sailors.push({ name: pick(G, SAILOR_NAMES.filter((x) => !taken.includes(x))), v: 2, waiting: true });
-      embark(G, P);
-    }
-    log(G, `📜 ${P.name} gewinnt Einfluss: ${TRACKS[id]} Stufe ${n} (${LEVEL_TEXT[id][n - 1]}).`);
+  /* ---------- Entwickeln ---------- */
+  function learn(G, pi, id) {
+    const P = G.players[pi], { area, name } = PLANS[id];
+    P.plans.push(id);
+    const n = ++P.tracks[area];
+    if (id === 'heil') P.ward = true;
+    log(G, `📜 ${P.name} entwickelt: ${name} (${TRACKS[area]}, ${n}. Balken).`);
+    settleBonus(G);
   }
-  const again = (P, w) => w.kind === 'hero' && w.used && !w.twice && secondWind(P);
-  function use(w, did) { if (w.used) w.twice = true; w.used = true; w.did = did; }
+  /* Einmal je Runde frei, mit dem Alten Siegel noch einmal */
+  function develop(G, pi, id) {
+    const P = G.players[pi];
+    if (!openPlans(P).includes(id)) return false;
+    if (P.planned) {
+      if (!holds(P, 'siegel')) return false;
+      spend(P, 'siegel');
+      log(G, `🔖 ${P.name} bricht das Alte Siegel.`);
+    }
+    P.planned = true;
+    learn(G, pi, id);
+    return true;
+  }
+  /* Der größere Frachtraum kommt von selbst, sobald vierter Balken und Zentrum da sind, und bleibt für immer */
+  function settleBonus(G) {
+    for (const P of G.players) if (!P.holds && unlocked(G, P, 'wirtschaft')) {
+      P.holds = BIG_HOLD;
+      log(G, `📦 ${P.name} baut den Frachtraum auf ${hull(P)} Plätze aus.`);
+    }
+  }
+  const mateReady = (G, P) => !P.mate && unlocked(G, P, 'militaer');
+  function use(w, did) { w.used = true; w.did = did; }
 
   /* Welche Arbeiter dürfen für 'ether' bzw. 'city' eingesetzt werden? */
   function freeWorkers(G, pi, zone) {
     const P = G.players[pi];
     return P.workers.map((w, i) => ({ w, i })).filter(({ w }) => {
-      if (w[zone] === undefined || (w.used && !again(P, w))) return false;
+      if (w[zone] === undefined || w.used) return false;
       if (w.kind === 'hero') return zone !== 'city' || inPort(P);   // im Hafen wählt er: Stadt oder Äther
       return true;
     }).map(({ i }) => i);
@@ -854,6 +933,11 @@
       damage(G, s, 1);
       arrive(G, s);
     }
+    if (b?.nest) {                                        // der Hort weicht nicht: die Insel prallt ab
+      isl.barren = true;
+      hit(G, isl, dest, ['i' + isl.id, 'b' + b.id]);
+      return;
+    }
     if (b) relocate(G, b, dir);
     if (free(G, dest)) { isl.q = dest.q; isl.r = dest.r; }
   }
@@ -862,7 +946,7 @@
     const { dir, moves, name } = G.wind;
     log(G, `💨 ${name}: Wind nach ${DIR_NAMES[dir]}.`);
     G.hits = [];
-    G.players.forEach((P) => { P.used = { shield: 0, gun: 0 }; });
+    G.players.forEach((P) => { P.used = { shield: 0, gun: 0, ward: 0 }; });
     const along = (p) => { const [dq, dr] = DIRS[dir]; return (p.q + p.r / 2) * (dq + dr / 2) + 0.75 * p.r * dr; };
     for (let s = 0; s < 2; s++) {
       const movers = G.islands.filter((i) => moves[i.level] > s).sort((a, b) => along(b) - along(a));
@@ -881,7 +965,7 @@
 
   /* ---------- Aktionen im Äther ---------- */
   /* Flugreichweite in Schritten; Rox hat das schnellere Schiff */
-  const range = (G, pi, wi) => { const P = G.players[pi]; return Math.max(1, P.workers[wi].ether + 1 + (P.hero === 'rox' ? 1 : 0) - (P.stuck ? 1 : 0) + (P.workers[wi].skill === 'steuer' ? boost(P.workers[wi]) : 0)); };
+  const range = (G, pi, wi) => { const P = G.players[pi]; return Math.max(1, P.workers[wi].ether + 1 + (P.hero === 'rox' ? 1 : 0) - (P.stuck ? 1 : 0)); };
 
   function reachable(G, pi, workerIdx) {
     const P = G.players[pi];
@@ -945,16 +1029,15 @@
 
   const BAG = [-2, -1, -1, 0, 0, 1, 1, 2, 2, 3];
 
-  /* Militär 2 und 4 verbessern den eigenen Beutel */
-  function bagOf(level) {
+  /* Die Blaupause „Bessere Schicksalsmarken“ verbessert den eigenen Beutel */
+  function bagOf(P) {
     const bag = BAG.slice();
-    if (level >= 2) bag[bag.indexOf(-2)] = 0;
-    if (level >= 4) bag[bag.indexOf(-1)] = 2;
+    if (has(P, 'marken')) { bag[bag.indexOf(-2)] = 0; bag[bag.indexOf(-1)] = 2; }
     return bag;
   }
 
   function fate(G, P) {
-    const hero = P.hero, bag = bagOf(P.tracks.militaer);
+    const hero = P.hero, bag = bagOf(P);
     const drawn = [];
     for (let n = 0; n < (hero === 'gideon' ? 4 : 3); n++) drawn.push(bag.splice(int(G, bag.length), 1)[0]);
     if (hero === 'gideon') drawn.splice(drawn.indexOf(Math.min(...drawn)), 1);
@@ -964,7 +1047,7 @@
   /* Alle gleich wahrscheinlichen Züge aus dem Beutel, als Liste ihrer Summen */
   const sumCache = {};
   function fateSums(P) {
-    const n = P.hero === 'gideon' ? 4 : 3, bag = bagOf(P.tracks.militaer), id = n + ':' + bag;
+    const n = P.hero === 'gideon' ? 4 : 3, bag = bagOf(P), id = n + ':' + bag;
     if (!sumCache[id]) {
       sumCache[id] = [];
       (function draw(from, drawn) {
@@ -1012,7 +1095,7 @@
     const foe = 2 + O.cannons + (O.level > level ? 1 : 0);
     let wins = 0;
     for (const a of mine) for (const d of theirs) if (base + a > foe + d) wins++;
-    return { chance: wins / (mine.length * theirs.length), base, foe, sum: sumText(value, P.cannons, level > O.level, 0, edge), foeSum: `2 Grundwert + ${O.cannons} Kanonen + ${O.level > level ? 1 : 0} Höhe`, name: O.name, stakes: stakes(G, pi, t.index), cannon: O.cannons > 0 && P.cannons < 3, dmg: Math.max(0, 1 - shieldLeft(P)) };
+    return { chance: wins / (mine.length * theirs.length), base, foe, sum: sumText(value, P.cannons, level > O.level, 0, edge), foeSum: `2 Grundwert + ${O.cannons} Kanonen + ${O.level > level ? 1 : 0} Höhe`, name: O.name, stakes: stakes(G, pi, t.index), cannon: O.cannons > 0 && P.cannons < MAX_CANNONS, dmg: Math.max(0, 1 - shieldLeft(P)) };
   }
 
   /* Der letzte Kampf, nur für die Darstellung: wer von wo gegen wen, und ob der Angriff saß */
@@ -1031,16 +1114,25 @@
       const marks = mine.drawn.map((x) => (x > 0 ? '+' : '') + x).join(' ');
       clash(G, pi, b, atk >= b.power);
       if (atk >= b.power) {
-        const won = reward(b);
-        b.hp--;
-        if (b.boss) b.power--;                             // jeder Treffer schwächt den Wyrm
         log(G, `⚔️ ${P.name} trifft ${b.name}: ${atk} gegen ${b.power} (${text}, Marken ${marks}).`);
-        pay(G, P, won);
+        const loot = {};
+        for (let k = hitsOf(P); k > 0 && b.hp > 0; k--) {
+          const won = reward(b);
+          pay(G, P, won);
+          for (const [x, v] of Object.entries(won)) loot[x] = (loot[x] || 0) + v;
+          b.hp--;
+          if (b.boss) b.power--;                           // jeder Treffer schwächt den Wyrm
+        }
         if (b.hp <= 0) {
           P.deeds.kills++;
           G.beasts.splice(G.beasts.indexOf(b), 1);
-          log(G, `🏆 ${b.name} ist besiegt! ${rewardText(won)} für ${P.name}.`);
-        } else log(G, `💰 ${P.name} holt für den Treffer: ${rewardText(won)}.`);
+          log(G, `🏆 ${b.name} ist besiegt! ${rewardText(loot)} und 1 Trophäe für ${P.name}.`);
+          if (b.kind === 'mutter' && int(G, 6) >= 4) {       // bei 5 oder 6
+            const old = holds(P, 'stachel');
+            if (old) P.gold += 2; else P.finds.push('stachel');
+            log(G, `🔱 Im Nest der Hortmutter findet ${P.name} ${old ? '2 Gold' : 'einen Wyrmstachel'}.`);
+          }
+        } else log(G, `💰 ${P.name} holt für den Treffer: ${rewardText(loot)}.`);
       } else {
         log(G, `⚔️ ${b.name} wehrt ${P.name} ab: ${atk} gegen ${b.power} (${text}, Marken ${marks}).`);
         lure(G, pi, 0.2);                                  // der Lärm bleibt am Kampfplatz
@@ -1066,7 +1158,7 @@
       }
       loot = `${n} Ressourcen`;
     } else if (L.gold > 0) { L.gold--; W.gold++; loot = '1 Gold'; } else loot = 'nichts';
-    if (L.cannons > 0 && W.cannons < 3) { L.cannons--; W.cannons++; loot += ' und 1 Kanone'; }
+    if (L.cannons > 0 && W.cannons < MAX_CANNONS) { L.cannons--; W.cannons++; loot += ' und 1 Kanone'; }
     const st = stakes(G, pi, oi), fame = atk > def ? st.win : st.lose;
     const changes = [[P, fame.me], [O, fame.foe]].filter(([, n]) => n).map(([X, n]) => { const was = X.fame; gainFame(X, n); return [X, X.fame - was]; });
     log(G, `⚔️ Luftkampf ${atk} gegen ${def}: ${W.name} siegt und erbeutet ${loot}.`);
@@ -1078,27 +1170,34 @@
 
   /* ---------- Ernten und Ereignisse ---------- */
   function startHarvest(G, pi, island, value, skill, plus = 1) {
-    const P = G.players[pi];
+    const P = G.players[pi], base = 2 + Math.floor(value / 2);
+    if (G.round >= HORT_ROUND && rnd(G) < HORT) return wakeHort(G, pi, island, base);
+    if (!crowded(G) && rnd(G) < WHALE) {
+      const spot = DIRS.map((_, d) => step(P, d)).find((p) => free(G, p));
+      if (spot) {
+        G.beasts.push({ id: G.nextId++, ...spot, level: P.level, boss: false, ...newBeast(G, 'wal') });
+        log(G, `🐋 Neben dem Schiff von ${P.name} taucht ein Schatzwal auf.`);
+      }
+    }
     const events = [pick(G, WILD)];
     if (P.hero === 'kaelen') events.push(pick(G, WILD.filter((e) => e !== events[0])));
     const loose = Object.keys(FINDS).filter((id) => !holds(P, id));
     const find = loose.length && rnd(G) < FIND_CHANCE ? pick(G, loose) : null;
-    const bonus = dieBonus(P);
-    G.pending = { player: pi, islandId: island.id, find, bonus, base: 2 + Math.floor(value / 2) + (skill === 'ernte' ? plus : 0), type: island.type, value,
-      need: riskNeed(value, skill, plus) - bonus,
-      events: events.map((e) => EVENTS.indexOf(e)) };
+    G.pending = { player: pi, islandId: island.id, find, base, type: island.type, value,
+      need: riskNeed(value, skill, plus), events: events.map((e) => EVENTS.indexOf(e)) };
   }
 
   const barren = (G, id) => { const isl = G.islands.find((i) => i.id === id); if (isl) isl.barren = true; };
 
-  /* Forschung 4: +1 auf den Würfel, als um 1 gesenkte Schwelle gerechnet */
-  const dieBonus = (P) => (P.tracks.forschung >= 4 ? 1 : 0);
-  const canReroll = (P) => P.tracks.forschung >= 3 && !P.rerolled;
+  /* Blaupause „Neu würfeln“: ein misslungenes Wagnis, einmal je Ereignis */
+  const canReroll = (P) => has(P, 'neuwurf') && P.lore >= TRICK_LORE;
+  /* Vierter Balken in der Forschung: einmal je Runde kein Schaden aus einem Ereignis */
+  const eventGuard = (G, P) => !P.guarded && unlocked(G, P, 'forschung');
 
   /* Letzte Fahrt: einmal je Partie, nur im Finale und nur mit deutlichem Rückstand */
   const canRide = (G, pi) => inFinale(G) && !G.players[pi].rode && Math.max(...rivals(G, pi).map((i) => G.players[i].fame)) - G.players[pi].fame >= RIDE_GAP;
-  function finishRide(G, pi, roll, need) {
-    const P = G.players[pi], won = roll >= need;
+  function finishRide(G, pi, roll) {
+    const P = G.players[pi], won = roll >= RIDE_NEED;
     G.pending = null;
     let summary;
     if (won) { P.fame += RIDE_FAME; summary = `Würfel ${roll}: Erfolg, +${RIDE_FAME} Ruf.`; }
@@ -1113,15 +1212,9 @@
   }
 
   /* risk: true = wagen, false = sicher, 'find' = statt der Ernte den Fund bergen.
-     Nach einem Fehlschlag mit Forschung 3: 'reroll' wirft neu, 'keep' nimmt den Wurf an. */
+     Nach einem Fehlschlag mit „Neu würfeln“: 'reroll' wirft neu, 'keep' nimmt den Wurf an. */
   function resolveEvent(G, eventNo, risk) {
     const pd = G.pending, P = G.players[pd.player];
-    if (pd.ride) {
-      if (risk !== 'reroll' && risk !== 'keep') return null;
-      let roll = pd.roll;
-      if (risk === 'reroll') { P.rerolled = true; roll = 1 + int(G, 6); log(G, `🎲 ${P.name} wirft neu: ${pd.roll} wird zu ${roll}.`); }
-      return finishRide(G, pd.player, roll, pd.need);
-    }
     if (risk === 'find') {
       if (!pd.find) return null;
       const f = FINDS[pd.find];
@@ -1141,13 +1234,16 @@
     let fx, roll = 0;
     if (risk) {
       roll = risk === 'keep' ? pd.roll : 1 + int(G, 6);
-      if (risk === 'reroll') { P.rerolled = true; log(G, `🎲 ${P.name} wirft neu: ${pd.roll} wird zu ${roll}.`); }
+      if (risk === 'reroll') { P.lore -= TRICK_LORE; log(G, `🎲 ${P.name} zahlt ${TRICK_LORE} Wissen und wirft neu: ${pd.roll} wird zu ${roll}.`); }
       else if (risk === true && roll < pd.need && canReroll(P)) {
         pd.roll = roll; pd.choice = eventNo;            // erst fragen, dann abrechnen
         return `Würfel ${roll}: Fehlschlag.`;
       }
       fx = ev.risk[roll >= pd.need ? 1 : 2];
     } else fx = ev.safe[1];
+    /* Ereignisschutz: nur, wenn wirklich Schaden käme */
+    const spared = (fx.dmg || 0) > shieldLeft(P) && eventGuard(G, P);
+    if (spared) { P.guarded = true; fx = { ...fx, dmg: 0 }; }
     const change = pd.base + (fx.res || 0);                    // in Fortsetzungen ist base 0: dann geht auch Fracht verloren
     const amount = ev.sequel && change < 0 ? -Math.min(P.cargo[pd.type], -change) : Math.min(cargoFree(P), Math.max(0, change));
     P.cargo[pd.type] += amount;
@@ -1161,12 +1257,12 @@
     const shielded = Math.min(fx.dmg || 0, shieldLeft(P));
     if (shielded) parts.push(`Ätherschild fängt ${shielded} Schaden`);
     if (fx.dmg > shielded) parts.push(`${fx.dmg - shielded} Schaden`);
+    if (spared) parts.push('der Ereignisschutz hält den Schaden ab');
     if (fx.errand) { P.errands.push(fx.errand); parts.push(`Versprechen: ${ERRANDS[fx.errand].name}`); }
     if (fx.find) {
       if (holds(P, fx.find)) { P.gold += 2; parts.push('+2 Gold'); }
       else { P.finds.push(fx.find); parts.push(`Fund: ${FINDS[fx.find].name}`); }
     }
-    if (fx.voucher) { P.vouchers[fx.voucher]++; parts.push(`Gutschein: ${VOUCHERS[fx.voucher].name}`); }
     if (!parts.length) parts.push('nichts gewonnen, nichts verloren');
     const summary = (risk ? `Würfel ${roll}: ${roll >= pd.need ? 'Erfolg' : 'Fehlschlag'}. ` : '') + parts.join(', ');
     log(G, `🌿 ${P.name} – ${ev.name}: ${summary}`);
@@ -1174,105 +1270,74 @@
     const beast = ev.sequel ? null : lure(G, pd.player, risk && roll < pd.need ? 0.5 : 0.08);
     const crashed = !!fx.dmg && damage(G, pd.player, fx.dmg);
     if (fx.errand && inPort(P)) keepPromises(G, pd.player);   // schon im Hafen: gleich einlösen
+    /* Was sich mit „Belohnung verdoppeln“ noch einmal holen lässt, bis der Zug zu Ende ist */
+    const extra = Object.fromEntries([['fame', fx.fame], ['gold', fx.gold], ['lore', fx.lore], [pd.type, Math.max(0, fx.res || 0)]].filter(([, v]) => v > 0));
+    if (Object.keys(extra).length) P.echo = { name: ev.name, gain: extra }; else delete P.echo;
     G.scene = { event: pd.events[eventNo], ending: !risk ? 'safe' : roll >= pd.need ? 'win' : 'lose', roll, summary, crashed, shielded,
       beast: beast ? { name: beast.name, power: beast.power, fuse: beast.fuse } : null };
-    if (fx.next && !crashed) G.pending = { player: pd.player, base: 0, type: pd.type, need: pd.need, bonus: pd.bonus, find: null,
+    if (fx.next && !crashed) G.pending = { player: pd.player, base: 0, type: pd.type, need: pd.need, find: null,
       events: [EVENTS.findIndex((e) => e.name === fx.next)] };
     return summary;
   }
 
   /* ---------- Stadt ---------- */
   function buildCost(P, id, value) {
-    const b = BUILDINGS[id];
-    const c = { wood: b.wood, stone: b.stone, lore: b.lore };
+    const b = BUILDINGS[id], more = id === 'haus' ? houseStep(P) : 0;
+    const c = { wood: b.wood + more, stone: b.stone + more, lore: b.lore };
     if (value >= 3) { if (c.stone >= c.wood) c.stone--; else c.wood--; }
-    if (P.staff.includes('schreiner')) c.wood = Math.max(0, c.wood - 1);
-    if (P.staff.includes('maurer')) c.stone = Math.max(0, c.stone - 1);
-    if (holds(P, 'plan')) { const k = c.stone >= c.wood ? 'stone' : 'wood'; c[k] = Math.max(0, c[k] - 1); }
+    const less = () => { const k = c.stone >= c.wood ? 'stone' : 'wood'; c[k] = Math.max(0, c[k] - 1); };
+    if (P.hero === 'brida') less();
+    if (holds(P, 'plan')) less();
     return c;
   }
-  const canPay = (have, c) => have.wood >= c.wood && have.stone >= c.stone;
 
   /* Was zu einer Zahlung noch fehlt, in Worten (leer = bezahlbar) */
   const NEED = { wood: 'Holz', stone: 'Stein', gold: 'Gold', lore: 'Wissen' };
   const lack = (have, need, where = '') => Object.keys(NEED).filter((k) => (need[k] || 0) > have[k])
     .map((k) => `${need[k] - have[k]} ${NEED[k]}${where}`);
 
-  /* Nr. 46: Stufe 1–2 einfach, 3–4 doppelt, 5–6 dreifach. Ohne Leiste gilt der einfache Preis. */
-  const trackTimes = (P, id) => 1 + Math.floor(Math.min(P.tracks[id] || 0, MAX_LEVEL - 1) / 2);
-  const trackGold = (P, id) => (P.staff.includes('politiker') ? 1 : 2) * trackTimes(P, id);
-  const trackLore = (P, id) => trackTimes(P, id);
-
-  const TRIO_TEXT = 'Rang 6, 3, 0; zwei vorn je 4; zwei hinter einem je 1; alle gleich je 3';
-  /* Endwertung eines Bereichs, wenn die Stufen so stünden */
-  const contestIn = (levels, i) => contest(levels[i], levels.filter((_, k) => k !== i));
-  /* Wie sich die Endwertung durch eine weitere Stufe ändert: für mich (own) und je Gegner (others: [Platz, Punkte]) */
-  function trackSwing(G, pi, id) {
-    const now = G.players.map((P) => P.tracks[id]), then = now.map((n, i) => (i === pi ? n + 1 : n));
-    const change = (i) => contestIn(then, i) - contestIn(now, i);
-    const above = rivals(G, pi).filter((i) => then[i] > then[pi]), next = Math.min(...above.map((i) => then[i]));
-    return { own: change(pi), others: rivals(G, pi).map((i) => [i, change(i)]),
-      gap: above.length ? next - then[pi] : 0, ahead: above.filter((i) => then[i] === next) };
-  }
-  const swingText = (G, { own, others, gap, ahead }) => [own ? `+${own} ${own === 1 ? 'Punkt' : 'Punkte'} für dich` : '', ...others.filter(([, n]) => n).map(([i, n]) => `${n > 0 ? '+' : '−'}${Math.abs(n)} für ${heroOf(G.players[i]).name}`)]
-    .filter(Boolean).join(', ') || (gap ? `Punkte unverändert, danach ${gap === 1 ? 'fehlt noch 1 Stufe' : `fehlen noch ${gap} Stufen`} zum Gleichstand mit ${listText(ahead.map((i) => heroOf(G.players[i]).name))}`
-      : 'Punkte unverändert, du liegst hier schon vorn');
-
-  const swingOf = (G, pi, id) => { const s = trackSwing(G, pi, id); return { swing: swingText(G, s), scores: !!s.own || s.others.some(([, n]) => n) }; };
-
-  const hireFee = (value, P, s) => Math.max(2, 6 - value) + TIERS[s?.tier || 0].fee;
-  /* Matrosenplätze, höchstens so viele, wie der Arbeiterdeckel neben den Angestellten zulässt */
-  const sailorRoom = (P) => Math.min(MAX_CREW - 1 - P.clerks.length, 2 + Math.floor(intact(P, 'haus') / 2) + (P.tracks.militaer >= MAX_LEVEL ? 1 : 0));
-  const hasRoom = (P) => P.sailors.length < sailorRoom(P);
-  const sailorText = (s) => `${s.name} (Äther ${s.v}${s.skill ? ` +${boost(s)} ${SKILLS[s.skill].name}` : ''}${s.tier ? `, ${TIERS[s.tier].name}` : ''})`;
-
-  /* Gutscheine aus Ereignissen: eine Aktion, als stünde das Gebäude, ohne Arbeiter; die Kosten bleiben */
-  const VOUCHERS = {
-    hire: { name: 'Anheuern', building: 'taverne', kinds: ['hire', 'staff'] },
-    trade: { name: 'Handeln', building: 'handel', kinds: ['cannon', 'hold', 'harpoon', 'swap', 'market', 'steal'] },
+  /* Nr. 30: nicht bloß zu teuer, sondern gar nicht möglich (Blaupause fehlt, ausgereizt, schon getan) */
+  const isOff = (missing) => missing.some((m) => m.startsWith('nicht möglich') || m.startsWith('Blaupause'));
+  const option = (id, label, cost, effect, missing = []) => {
+    const miss = missing.filter(Boolean);
+    return { id, label, cost, detail: `${cost} · ${effect}`, missing: miss, ok: !miss.length, off: isOff(miss) };
   };
-  const voucherValue = (P) => Math.max(...P.workers.filter((w) => w.city !== undefined).map((w) => w.city));
-  function voucherOptions(G, pi) {
-    const P = G.players[pi];
-    return Object.entries(VOUCHERS).filter(([id]) => P.vouchers[id] > 0).flatMap(([voucher, v]) =>
-      cityOptions(G, pi, voucherValue(P), undefined, voucher)
-        .filter((o) => v.kinds.includes(o.id.split(':')[0])).map((o) => ({ ...o, voucher })));
-  }
+  const planNeed = (P, id) => (has(P, id) ? '' : `Blaupause „${PLANS[id].name}“`);
 
-  /* Fehlt zum Bauen oder Liefern nur Material, das sich im Handelshaus ertauschen ließe? */
-  function swappable(G, P, c) {
-    const short = { wood: Math.max(0, c.wood - P.stock.wood), stone: Math.max(0, c.stone - P.stock.stone) };
-    return works(G, 'handel') && ['wood', 'stone'].some((k) => {
-      const other = k === 'wood' ? 'stone' : 'wood';
-      return short[k] > 0 && !short[other] && P.stock[other] - c[other] >= 2 * short[k];
-    });
+  /* Verbesserungen: Matrosen nur, solange das Schiff im Hafen liegt. gift: mit dem Geschenk der Gilde, ohne Blaupause und Gold */
+  function trainOptions(G, pi, gift) {
+    const P = G.players[pi], out = [], cost = gift ? 'kostenlos' : `${TRAIN_FEE} Gold`, gold = gift ? [] : lack(P, { gold: TRAIN_FEE });
+    for (const [id, s] of Object.entries(SKILLS)) {
+      if (!s.plan) continue;
+      const base = [gift ? '' : planNeed(P, s.plan), inPort(P) ? '' : 'das Schiff im Hafen', ...gold];
+      const able = P.sailors.map((x, j) => ({ x, j })).filter(({ x }) => !x.skill && !x.waiting);
+      if (!able.length) out.push(option(`train:${id}`, `Matrose wird ${s.name}`, cost, s.text(SKILL_PLUS), [...base, 'ein Matrose ohne Fähigkeit an Bord']));
+      for (const { x, j } of able) out.push(option(`train:${id}:${j}`, `${x.name} (Äther ${x.v}) wird ${s.name}`, cost, s.text(SKILL_PLUS), base));
+    }
+    for (const [id, s] of Object.entries(JOBS)) {
+      if (jobOf(P, id)) { if (!gift) out.push(option(`train:${id}`, `Angestellter wird ${s.name}`, cost, s.text, ['nicht möglich: hast du schon'])); continue; }
+      out.push(option(`train:${id}`, `Angestellter wird ${s.name}`, cost, s.text, [gift ? '' : planNeed(P, id), ...gold, P.clerks.some((c) => !c.job) ? '' : 'ein Angestellter ohne Beruf (neue kommen mit Wohnhäusern)']));
+    }
+    return out;
   }
-
-  /* Nr. 30: nicht bloß zu teuer, sondern gar nicht möglich (Gebäude fehlt oder ist beschädigt, ausgereizt, schon getan) */
-  const isOff = (missing) => missing.some((m) => m.startsWith('nicht möglich') || m === COUNCIL_NEEDS || Object.values(PUBLIC).some((b) => m === b.name || m === `${b.name} (beschädigt)`));
+  const cannonOption = (P, gift) => option('cannon', 'Kanone kaufen', gift ? 'kostenlos' : `${CANNON_FEE} Gold`, 'Kampfkraft +1',
+    [gift ? '' : planNeed(P, 'kanone'), ...(gift ? [] : lack(P, { gold: CANNON_FEE })), P.cannons < MAX_CANNONS ? '' : `nicht möglich: höchstens ${MAX_CANNONS} Kanonen`]);
+  /* Was das Geschenk der Gilde jetzt hergibt */
+  const giftOptions = (G, pi) => (holds(G.players[pi], 'gilde') ? [cannonOption(G.players[pi], true), ...trainOptions(G, pi, true)] : []);
 
   /* Liste aller Stadtaktionen samt Kosten und dem, was fehlt, für UI und KI */
-  function cityOptions(G, pi, value, kind, voucher) {
+  function cityOptions(G, pi, value, kind) {
     const P = G.players[pi], out = [];
-    /* track: Einflussleiste, die mitsteigt. Ihre Wirkung auf die Endwertung (swing) zeigt die Oberfläche als eigene Zeile (Nr. 52) */
-    const add = (id, label, cost, effect, missing, swap, track) => {
-      const miss = missing.filter(Boolean);
-      out.push({ id, label, cost, detail: `${cost} · ${effect}`, missing: miss, ok: !miss.length, off: isOff(miss), swap: !!(miss.length && swap),
-        ...(track && P.tracks[track] < MAX_LEVEL ? swingOf(G, pi, track) : {}) });
-    };
-    const waived = voucher ? VOUCHERS[voucher].building : null;
-    const house = (id) => (id === waived || works(G, id) ? '' : `${PUBLIC[id].name}${G.broken[id] ? ' (beschädigt)' : ''}`);
+    const add = (...a) => out.push(option(...a));
     for (const [id, b] of Object.entries(BUILDINGS)) {
-      const c = buildCost(P, id, value);
+      const c = buildCost(P, id, value), max = { turm: MAX_TOWERS, werk: MAX_WORKS }[id];
       add('build:' + id, `${b.name} bauen`, `${c.wood} Holz, ${c.stone} Stein${c.lore ? `, ${c.lore} Wissen` : ''}`, `${b.text}${id === 'haus' && crewFull(P) ? ` · Du hast schon ${MAX_CREW} Leute: Es kommt niemand dazu` : ''}${holds(P, 'plan') ? ' · mit Baumeisterplan' : ''}`,
-        [...lack({ ...P.stock, lore: P.lore }, c), P.plots > 0 ? '' : '1 freier Bauplatz',
-          id === 'werk' && P.works >= 2 ? 'nicht möglich: höchstens 2 Werkstätten' : ''],
-        swappable(G, P, c) && P.plots > 0 && P.lore >= c.lore && !(id === 'werk' && P.works >= 2));
+        [b.plan ? planNeed(P, b.plan) : '', max && P[COUNT[id]] >= max ? `nicht möglich: höchstens ${max}` : '',
+          ...lack({ ...P.stock, lore: P.lore }, c), P.plots > 0 ? '' : '1 freier Bauplatz']);
     }
-    /* Tagwerk: kostet nichts, bringt den halben Wert, je Art einmal pro Runde; nur für Angestellte */
-    const wage = Math.ceil(value / 2);
+    /* Tagwerk: kostet nichts, bringt den Arbeiterwert, je Art einmal pro Runde; nur für Angestellte */
     for (const [to, job, label] of [['wood', 'rubble', 'Trümmer räumen: Holz'], ['stone', 'rubble', 'Trümmer räumen: Stein'], ['gold', 'port', 'Am Hafen aushelfen']])
-      add('work:' + to, label, 'Tagwerk', `+${wage} ${NEED[to]}`,
+      add('work:' + to, label, 'Tagwerk', `+${value} ${NEED[to]}`,
         [kind === 'hero' ? 'nicht möglich: nur für Angestellte' : '', P.worked[job] ? 'nicht möglich: diese Runde schon getan' : '']);
     for (const own of [true, false]) {
       const { broken, n } = repairable(G, pi, own);
@@ -1280,14 +1345,11 @@
         'je 1 Holz oder Stein', `${Math.max(1, n)} von ${broken} beschädigt${own ? '' : ' · je 1 Fähnchen'}`, [n > 0 ? '' : '1 Holz oder Stein']);
     }
     G.orders.forEach((o, i) => add('order:' + i, `Stadtlieferung: ${o.name}`, `${o.wood} Holz, ${o.stone} Stein`,
-      `offen für alle · ${o.fame} Ruf, ${o.gold} Gold, 1 Fähnchen`, lack(P.stock, o), swappable(G, P, o)));
+      `offen für alle · ${o.fame} Ruf, ${o.gold} Gold, 1 Fähnchen`, lack(P.stock, o)));
     for (const id of CIVIC) {
       const r = requestOf(G, id);
-      if (!r) continue;
-      const gain = r.track && P.tracks[r.track] < MAX_LEVEL ? ` · Einfluss ${TRACKS[r.track]} +1` : '';
-      add('request:' + id, `${PUBLIC[id].name}: ${r.name}`, costText(r.cost), `offen für alle · ${r.fame} Ruf${gain}${r.cost.wood || r.cost.stone ? ' · nicht ins Stadtlager' : ''}`,
-        lack({ ...P.stock, gold: P.gold, lore: P.lore }, r.cost),
-        swappable(G, P, { wood: 0, stone: 0, ...r.cost }) && P.gold >= (r.cost.gold || 0) && P.lore >= (r.cost.lore || 0), r.track);
+      if (r) add('request:' + id, `${PUBLIC[id].name}: ${r.name}`, costText(r.cost), `offen für alle · ${r.fame} Ruf, 1 Fähnchen${r.cost.wood || r.cost.stone ? ' · nicht ins Stadtlager' : ''}`,
+        lack({ ...P.stock, gold: P.gold, lore: P.lore }, r.cost));
     }
     for (const [id, b] of Object.entries(PUBLIC)) {
       if (G.built[id]) continue;
@@ -1295,64 +1357,39 @@
       add('public:' + id, `${b.name} errichten`, `Stadtlager: ${c.wood} Holz, ${c.stone} Stein`,
         `${b.fame} Ruf je Bauherr und Fähnchen · ${b.text}`, [...publicNeeds(G, id), ...lack(G.warehouse, c, ' im Stadtlager')]);
     }
-    const blackMarket = inFinale(G) && !works(G, 'handel');
-    add('cannon', 'Kanone kaufen', '3 Gold', `Kampfkraft +1${blackMarket ? ' · vom Schwarzmarkt' : ''}`,
-      [blackMarket ? '' : house('handel'), ...lack(P, { gold: 3 }), P.cannons < 3 ? '' : 'nicht möglich: höchstens 3 Kanonen']);
-    if (P.holds < MAX_HOLDS) add('hold', 'Frachtraum ausbauen', `${HOLD_FEE} Gold`, `+${HOLD_STEP} Frachtplätze (jetzt ${hull(P)})`,
-      [house('handel'), ...lack(P, { gold: HOLD_FEE })]);
-    if (P.harpoons < 2) add('harpoon', 'Zweite Harpune kaufen', '4 Gold', 'zwei Bruchstücke gleichzeitig schleppen',
-      [house('handel'), ...lack(P, { gold: 4 })]);
-    const goods = P.stock.wood + P.stock.stone, depot = G.warehouse.wood + G.warehouse.stone;
-    add('market', 'Schwarzmarkt', '2 Ressourcen', '2 Gold',
-      [house('handel'), goods < 2 ? `${2 - goods} Holz oder Stein` : '']);
-    add('steal', 'Korruption', '1 Gold', '2 Ressourcen aus dem Stadtlager, −1 Ruf',
-      [house('handel'), ...lack(P, { gold: 1 }), depot < 2 ? `${2 - depot} Ressource(n) im Stadtlager` : '']);
-    for (const [from, to] of [['wood', 'stone'], ['stone', 'wood']])
-      add('swap:' + from, `Tausch: 2 ${NEED[from]} gegen 1 ${NEED[to]}`, `2 ${NEED[from]}`, `1 ${NEED[to]}`,
-        [house('handel'), P.stock[from] >= 2 ? '' : `${2 - P.stock[from]} ${NEED[from]}`]);
-    const hire = (id, label, effect, s) => {
-      const fee = hireFee(value, P, s);
-      add(id, label, `${fee} Gold`, effect, [house('taverne'), ...lack(P, { gold: fee })]);
-    };
-    if (house('taverne')) {
-      hire('hire', 'Matrosen anheuern', 'mit Fähigkeit, geht im Hafen sofort an Bord');
-      add('staff', 'Fachleute anstellen', '4–5 Gold', 'Schreiner, Maurer, Wissenschaftler, Politiker', [house('taverne')]);
-    } else {
-      G.tavern.forEach((s, i) => {
-        const what = `${SKILLS[s.skill].icon} ${skillText(s)}`;
-        if (hasRoom(P)) return hire('hire:' + i, `Anheuern: ${sailorText(s)}`, what, s);
-        const same = (x) => [x.v, x.skill, x.skill && boost(x)].join();
-        P.sailors.forEach((old, j) => {
-          if (same(old) === same(s)) return;                   // Gleiches gegen Gleiches bringt nichts
-          hire(`hire:${i}:${j}`, `${sailorText(s)} ersetzt ${sailorText(old)}`, what, s);
-        });
-      });
-      for (const [id, s] of Object.entries(STAFF))
-        if (!P.staff.includes(id)) add('staff:' + id, `${s.name} anstellen`, `${s.gold} Gold`, s.text,
-          [s.needs ? house(s.needs) : '', ...lack(P, { gold: s.gold })]);
-    }
-    for (const [id, name] of Object.entries(TRACKS)) {
-      const lore = trackLore(P, id), gold = trackGold(P, id);
-      const pays = [['lore', { lore }, `${lore} Wissen`], ['gold', { gold }, `${gold} Gold`],
-        ...(holds(P, 'siegel') ? [['siegel', {}, 'dem Alten Siegel']] : [])];
-      for (const [pay, price, label] of pays) {
-        const missing = [pay === 'siegel' ? '' : house('rat'), ...lack(P, price), P.tracks[id] < MAX_LEVEL ? '' : 'nicht möglich: höchste Stufe erreicht'];
-        const gain = P.tracks[id] < MAX_LEVEL ? ` · ${LEVEL_TEXT[id][P.tracks[id]]}` : '';
-        add(`track:${id}:${pay}`, `Einfluss: ${name} mit ${label}`, label,
-          `Stufe ${P.tracks[id]} → ${Math.min(MAX_LEVEL, P.tracks[id] + 1)}${gain}`,
-          missing, false, id);
-      }
-    }
+    out.push(...trainOptions(G, pi));
+    const goods = P.stock.wood + P.stock.stone, short = (n) => (goods < n ? `${n - goods} Holz oder Stein` : '');
+    const studied = P.worked.lore ? 'nicht möglich: diese Runde schon getan' : '';
+    out.push(cannonOption(P));
+    if (P.harpoons < 2) add('harpoon', 'Zweite Harpune kaufen', `${HARPOON_FEE} Gold`, 'zwei Bruchstücke gleichzeitig schleppen', [planNeed(P, 'entern'), ...lack(P, { gold: HARPOON_FEE })]);
+    add('lore:goods', 'Rohstoffe gegen Wissen', '3 Holz oder Stein', '1 Wissen, einmal je Runde', [planNeed(P, 'wissen'), studied, short(3)]);
+    add('lore:gold', 'Gold gegen Wissen', '3 Gold', '1 Wissen, einmal je Runde', [planNeed(P, 'wissen'), studied, ...lack(P, { gold: 3 })]);
+    add('market:goods', 'Rohstoffe gegen Gold', '2 Holz oder Stein', '2 Gold', [planNeed(P, 'gold'), short(2)]);
+    add('market:lore', 'Wissen gegen Gold', '1 Wissen', '2 Gold', [planNeed(P, 'gold'), ...lack(P, { lore: 1 })]);
     return out;
   }
 
-  function doCity(G, pi, id, value, give) {
+  /* Jemanden verbessern; arg = Fähigkeit oder Beruf, j = welcher Matrose */
+  function train(G, P, arg, j) {
+    const s = SKILLS[arg] || JOBS[arg];
+    if (SKILLS[arg]) {
+      const x = P.sailors[+j], w = P.workers.find((y) => y.kind === 'sailor' && y.name === x.name);
+      for (const y of [x, w]) if (y) Object.assign(y, { skill: arg, plus: SKILL_PLUS });
+      log(G, `🎓 ${P.name}: ${x.name} ist jetzt ${s.name}.`);
+      return;
+    }
+    const i = P.clerks.findIndex((c) => !c.job), w = P.workers.find((y) => y.clerk === i);
+    P.clerks[i].job = arg;
+    if (w) w.job = arg;
+    log(G, `🎓 ${P.name}: Ein Angestellter ist jetzt ${s.name}.`);
+  }
+
+  function doCity(G, pi, id, value, give, gift) {
     const P = G.players[pi];
     const [kind, arg, pay] = id.split(':');
     if (kind === 'work') {
-      const n = Math.ceil(value / 2);
-      if (arg === 'gold') { P.gold += n; P.worked.port = true; } else { P.stock[arg] += n; P.worked.rubble = true; }
-      log(G, `🧹 ${P.name}, Tagwerk: ${arg === 'gold' ? 'am Hafen ausgeholfen' : 'Trümmer geräumt'}, +${n} ${NEED[arg]}${arg === 'gold' ? '' : ' ins eigene Lager'}.`);
+      if (arg === 'gold') { P.gold += value; P.worked.port = true; } else { P.stock[arg] += value; P.worked.rubble = true; }
+      log(G, `🧹 ${P.name}, Tagwerk: ${arg === 'gold' ? 'am Hafen ausgeholfen' : 'Trümmer geräumt'}, +${value} ${NEED[arg]}${arg === 'gold' ? '' : ' ins eigene Lager'}.`);
     } else if (kind === 'repair') {
       const own = arg === 'own';
       let { n } = repairable(G, pi, own);
@@ -1360,29 +1397,37 @@
       if (!own) G.flags[pi] += n;
       log(G, `🛠️ ${P.name}: ${n} ${own ? 'Gebäude im eigenen Viertel' : 'öffentliche Gebäude'} repariert.`);
       if (own) {
-        for (const k of ['werk', 'labor', 'haus']) {
+        for (const k of ['werk', 'turm', 'labor', 'haus']) {
           const m = Math.min(n, P.broken[k]);
           P.broken[k] -= m; n -= m; P.fame += m * BROKEN_FAME;
-          if (k === 'werk') P.tools = (P.tools || 0) + m;       // der Bonus ist sofort wieder da
+          if (k === 'werk') P.tools.city += m;              // der Bonus ist sofort wieder da
+          if (k === 'turm') P.tools.ether += m;
         }
         rate(P);
+      } else {
+        for (const c of CIVIC) if (n > 0 && G.broken[c]) { delete G.broken[c]; n--; }
+        settleBonus(G);
       }
-      else for (const id of CIVIC) if (n > 0 && G.broken[id]) { delete G.broken[id]; n--; }
     } else if (kind === 'build') {
       const c = buildCost(P, arg, value);
       P.stock.wood -= c.wood; P.stock.stone -= c.stone; P.lore -= c.lore; P.plots--;
       if (holds(P, 'plan')) spend(P, 'plan');
-      if (arg === 'haus') {
-        P.houses++; P.fame += 2;
-        // jedes ungerade Haus bringt einen Angestellten; ein neu gebautes nach Zerstörung nicht noch einmal
-        if (P.houses > P.peak) {
-          P.peak = P.houses;
-          if (P.houses % 2) { if (crewFull(P)) turnedAway(G, P, 'Angestellte'); else P.clerks.push(1); }
+      P[COUNT[arg]]++;
+      P.fame += { haus: 2, turm: 2, labor: 3, werk: 0 }[arg];
+      log(G, `🔨 ${P.name} baut: ${BUILDINGS[arg].name}.`);
+      /* jedes Haus bringt eine Person, abwechselnd; ein neu gebautes nach Zerstörung nicht noch einmal */
+      if (arg === 'haus' && P.houses > P.peak) {
+        P.peak = P.houses;
+        const clerk = P.houses % 2;
+        if (crewFull(P)) turnedAway(G, P, clerk ? 'Angestellte' : 'Matrose');
+        else if (clerk) P.clerks.push({ v: 1 });
+        else {
+          const s = { name: freshName(G, P), v: 2, waiting: true };
+          P.sailors.push(s);
+          log(G, `🏠 ${s.name} zieht bei ${P.name} ein und will als Matrose anheuern.`);
+          embark(G, P);
         }
       }
-      if (arg === 'werk') P.works++;
-      if (arg === 'labor') { P.labs++; P.fame += 3; }
-      log(G, `🔨 ${P.name} baut: ${BUILDINGS[arg].name}.`);
       if (P.ruined?.[arg]) {
         P.ruined[arg]--; P.fame += BROKEN_FAME;
         rate(P);
@@ -1408,59 +1453,49 @@
       });
       G.flags = G.flags.map(() => 0);
       log(G, `🏛️ ${P.name} errichtet: ${b.name}! Aus dem Stadtlager: ${c.wood} Holz, ${c.stone} Stein. Lohn: ${paid.join('; ')}.`);
-      if (arg === 'denkmal' && !G.finale) {
+      settleBonus(G);
+      if (arg === 'rat' && !G.finale) {
         G.finale = G.round + 1;
         log(G, `⏳ Das Finale steht bevor: Nach dieser Runde folgen noch genau ${FINALE_ROUNDS} Runden.`);
       }
     } else if (kind === 'request') {
       const r = requestOf(G, arg);
       for (const [k, v] of Object.entries(r.cost)) { if (k === 'wood' || k === 'stone') P.stock[k] -= v; else P[k] -= v; }
-      P.fame += r.fame;
+      P.fame += r.fame; G.flags[pi]++;
       delete G.requests[arg];
-      log(G, `📌 ${P.name} erfüllt für ${PUBLIC[arg].name}: ${r.name} (+${r.fame} Ruf).`);
-      if (r.track) gainLevel(G, pi, r.track);
-    } else if (kind === 'cannon') { P.gold -= 3; P.cannons++; log(G, `💣 ${P.name} rüstet eine Kanone nach.`); }
-    else if (kind === 'hold') { P.gold -= HOLD_FEE; P.holds++; log(G, `📦 ${P.name} baut den Frachtraum auf ${hull(P)} Plätze aus.`); }
-    else if (kind === 'harpoon') { P.gold -= 4; P.harpoons++; log(G, `🪝 ${P.name} kauft eine zweite Harpune.`); }
-    else if (kind === 'market') { takeGoods(P.stock, 2, give); P.gold += 2; log(G, `🪙 ${P.name} handelt auf dem Schwarzmarkt.`); }
-    else if (kind === 'steal') { P.gold--; takeGoods(G.warehouse, 2, give, P.stock); P.fame--; log(G, `🗝️ ${P.name} bedient sich am Stadtlager.`); }
-    else if (kind === 'hire') {
-      const s = G.tavern[+arg];
-      P.gold -= hireFee(value, P, s);
-      const hired = { ...s, waiting: true };
-      if (pay === undefined) P.sailors.push(hired);
-      else {
-        const old = P.sailors[+pay];
-        P.sailors[+pay] = hired;
-        const k = P.workers.findIndex((w) => w.kind === 'sailor' && w.name === old.name && w.skill === old.skill);
-        if (old.tired || (k >= 0 && P.workers[k].used)) hired.tired = true;   // Ersatz bringt keinen zweiten Einsatz
-        if (k >= 0) P.workers.splice(k, 1);
-      }
-      G.tavern[+arg] = newSailor(G);
-      log(G, `🍺 ${P.name} heuert ${s.name} an (${SKILLS[s.skill].name}).`);
-      embark(G, P);
-      rate(P);
-    }
-    else if (kind === 'staff') { P.gold -= STAFF[arg].gold; P.staff.push(arg); log(G, `🤝 ${P.name} stellt an: ${STAFF[arg].name}.`); }
-    else if (kind === 'swap') {
-      const to = arg === 'wood' ? 'stone' : 'wood';
-      P.stock[arg] -= 2; P.stock[to]++;
-      log(G, `⚖️ ${P.name} tauscht 2 ${NEED[arg]} gegen 1 ${NEED[to]}.`);
-    }
-    else if (kind === 'track') {
-      if (pay === 'siegel') spend(P, 'siegel'); else if (pay === 'lore') P.lore -= trackLore(P, arg); else P.gold -= trackGold(P, arg);
-      gainLevel(G, pi, arg);
+      log(G, `📌 ${P.name} erfüllt für ${PUBLIC[arg].name}: ${r.name} (+${r.fame} Ruf, 1 Fähnchen).`);
+    } else if (kind === 'cannon') { if (!gift) P.gold -= CANNON_FEE; P.cannons++; log(G, `💣 ${P.name} rüstet eine Kanone nach.`); }
+    else if (kind === 'harpoon') { P.gold -= HARPOON_FEE; P.harpoons++; log(G, `🪝 ${P.name} kauft eine zweite Harpune.`); }
+    else if (kind === 'lore') {
+      if (arg === 'gold') P.gold -= 3; else takeGoods(P.stock, 3, give);
+      P.lore++; P.worked.lore = true;
+      log(G, `📘 ${P.name} tauscht ${arg === 'gold' ? '3 Gold' : '3 Rohstoffe'} gegen 1 Wissen.`);
+    } else if (kind === 'market') {
+      if (arg === 'lore') P.lore--; else takeGoods(P.stock, 2, give);
+      P.gold += 2;
+      log(G, `🪙 ${P.name} tauscht ${arg === 'lore' ? '1 Wissen' : '2 Rohstoffe'} gegen 2 Gold.`);
+    } else if (kind === 'train') {
+      if (!gift) P.gold -= TRAIN_FEE;
+      train(G, P, arg, pay);
     }
   }
 
   /* ---------- Zugfolge ---------- */
+  /* Endwertung eines Bereichs: je zwei Balken eine Stufe, mal dem, was man selbst geschafft hat. Ohne heiles Zentrum nichts */
+  function areaScore(G, pi, area) {
+    const P = G.players[pi], A = AREAS[area], tier = Math.floor(Math.min(P.tracks[area], MAX_LEVEL) / 2);
+    const n = { militaer: P.deeds.kills, forschung: P.deeds.harvest, wirtschaft: homeIntact(P) }[area];
+    const worth = tier * Math.floor(n / A.per), open = active(G, area);
+    return { n, tier, worth, open, points: open ? worth : 0 };
+  }
   function score(G, pi) {
-    const P = G.players[pi], others = rivals(G, pi).map((i) => G.players[i]);
+    const P = G.players[pi];
     const parts = { Ruf: P.fame, Wohnhäuser: 2 * intact(P, 'haus') };
     const how = { Ruf: 'gesammelter Ruf', Wohnhäuser: `${intact(P, 'haus')} heile Wohnhäuser × 2` };
-    for (const [id, name] of Object.entries(TRACKS)) {
-      parts[name] = contest(P.tracks[id], others.map((R) => R.tracks[id]));
-      how[name] = `Stufe ${P.tracks[id]} gegen ${listText(others.map((R) => R.tracks[id]))}`;
+    for (const [id, a] of Object.entries(AREAS)) {
+      const s = areaScore(G, pi, id);
+      parts[a.name] = s.points;
+      how[a.name] = `${s.n} ${a.unit}${a.per > 1 ? `, je ${a.per}` : ''} × Stufe ${s.tier}${s.open ? '' : `. ${PUBLIC[a.center].name} ${G.built[a.center] ? 'ist beschädigt' : 'fehlt'}${s.worth ? `, sonst ${s.worth}` : ''}`}`;
     }
     const flags = G.flags[pi];
     parts.Fähnchen = FLAG_FAME * flags;
@@ -1473,6 +1508,7 @@
   function nextTurn(G) {
     if (G.pending || G.over) return;
     G.done = {};
+    G.players.forEach((P) => { delete P.echo; });
     G.players.forEach((P, i) => { if (!hasMove(G, i)) P.passed = true; });
     if (G.players.every((P) => P.passed)) return endRound(G);
     let n = (G.current + 1) % G.players.length;
@@ -1505,16 +1541,13 @@
     applyWind(G);
     G.wind = drawWind(G);
     G.players.forEach((P, i) => {
-      const { wirtschaft, forschung } = P.tracks;
-      P.gold += intact(P, 'labor') + (wirtschaft >= 3 ? 1 : 0);
-      if (wirtschaft >= 1) P.stock.wood++;
-      if (wirtschaft >= 2) P.stock.stone++;
-      if (forschung >= 1) P.lore++;
-      if (G.round % 2 === 0 && P.staff.includes('gelehrte')) P.lore++;
+      if (jobOf(P, 'bankier')) P.gold++;
+      if (jobOf(P, 'gelehrter')) P.lore++;
+      /* die KI nimmt, wovon sie weniger hat; wer selbst spielt, stellt es ein */
+      if (jobOf(P, 'handwerker')) P.stock[isHuman(G, i) ? P.craft : P.stock.wood <= P.stock.stone ? 'wood' : 'stone']++;
       arrive(G, i); refreshWorkers(P);
     });
     G.orders.shift(); G.orders.push(newOrder(G));           // der älteste Auftrag wird abgehängt
-    G.tavern.shift(); G.tavern.push(newSailor(G));          // in der Taverne wechselt jede Runde ein Gesicht
     for (const id of CIVIC) if (G.built[id] && G.requests[id] == null) newRequest(G, id);
     beastsAct(G);
     if (G.lost) {
@@ -1529,46 +1562,24 @@
       const spots = ALL.filter((p) => free(G, p) && dist(p, CENTER) === R);
       G.islands.push(freshIsland(G, pick(G, spots), int(G, 3)));
     }
-    if (G.round % 3 === 0 && G.beasts.filter((b) => !b.boss).length < tableOf(G).beasts) spawnBeast(G, false);
+    if (G.round % 3 === 0 && !crowded(G)) spawnBeast(G, false);
     if (G.round === 7) { spawnBeast(G, true); log(G, '🐉 Aus dem Abgrund steigt der Schlundwyrm! Drei Treffer bezwingen ihn, jeder schwächt ihn, sonst trifft er jede Runde bei jedem ein Gebäude.'); }
     log(G, `— Runde ${G.round} —`);
-    if (G.round === G.finale) log(G, `🔔 Das Finale beginnt: noch ${FINALE_ROUNDS} Runden. Der Hafen schützt nicht mehr, Siege über Ranghöhere zählen doppelt, Kanonen gibt es auch ohne Handelshaus.`);
+    if (G.round === G.finale) log(G, `🔔 Das Finale beginnt: noch ${FINALE_ROUNDS} Runden. Der Hafen schützt nicht mehr, Siege über Ranghöhere zählen doppelt.`);
     if (!hasMove(G, G.current)) nextTurn(G);
   }
 
   /* Wofür ein Arbeiter in dieser Runde eingesetzt wurde, für die Anzeige */
   const DID = { fly: 'geflogen', harvest: 'geerntet', board: 'geentert', fight: 'gekämpft', intercept: 'abgefangen', ride: 'Letzte Fahrt', city: 'Stadt' };
 
-  /* Eine Aktion ausführen. a = {type, worker, ...} */
-  /* Auslage der Taverne erneuern, ohne Arbeiter. Forschung 2: einmal je Runde kostenlos */
-  function refreshOptions(G, pi) {
-    const P = G.players[pi];
-    if (!works(G, 'taverne')) return [];
-    return [...(P.tracks.forschung >= 2 && !P.refreshed ? ['free'] : []), ...Object.keys(REFRESH_FEE).filter((k) => P[k] >= REFRESH_FEE[k])];
-  }
-  function refresh(G, pi, how) {
-    const P = G.players[pi];
-    if (!refreshOptions(G, pi).includes(how)) return false;
-    if (how === 'free') P.refreshed = true; else P[how] -= REFRESH_FEE[how];
-    const old = G.tavern.map((s) => s.name);
-    G.tavern = old.map((name) => ({ name }));                // die alten Gesichter nicht gleich wieder ziehen
-    for (let n = 0; n < old.length; n++) G.tavern[n] = newSailor(G);
-    log(G, `🔁 ${P.name} lässt in der Taverne neue Leute antreten${how === 'free' ? '' : ` (${REFRESH_FEE[how]} ${NEED[how]})`}.`);
-    return true;
-  }
-
-  /* Nr. 25: Das Flugschiff holt Fracht und Schlepp ab, ohne Arbeiter, einmal je Runde.
-     Ohne Handelshaus braucht es den Gutschein „Handeln“, der damit verbraucht ist. */
+  /* Nr. 25: Das Flugschiff holt Fracht und Schlepp ab, ohne Arbeiter, einmal je Runde. */
   function pickupOption(G, pi) {
-    const P = G.players[pi], voucher = !works(G, 'handel') && P.vouchers.trade > 0;
-    const missing = [works(G, 'handel') || voucher ? '' : `${PUBLIC.handel.name}${G.broken.handel ? ' (beschädigt)' : ''}`,
+    const P = G.players[pi];
+    return option('pickup', 'Ressourcen abholen', `${PICKUP_FEE} Gold`, 'das Flugschiff bringt Fracht und Bruchstücke heim, kostet keinen Arbeiter', [
       P.picked ? 'nicht möglich: diese Runde schon abgeholt' : '',
       inPort(P) ? 'nicht möglich: im Hafen wird ohnehin entladen' : '',
       !inPort(P) && !cargoUsed(P) && !P.towed.length ? 'nicht möglich: nichts an Bord und nichts im Schlepp' : '',
-      ...lack(P, { gold: PICKUP_FEE })].filter(Boolean);
-    return { id: 'pickup', label: 'Fracht abholen lassen', cost: `${PICKUP_FEE} Gold`,
-      detail: `${PICKUP_FEE} Gold · das Flugschiff bringt Fracht und Bruchstücke heim, kostet keinen Arbeiter${voucher ? ' · 🎟️ mit Gutschein' : ''}`,
-      missing, ok: !missing.length, off: isOff(missing), voucher };
+      ...lack(P, { gold: PICKUP_FEE })]);
   }
   /* what = { wood, stone, towed }: wie viel abgeholt wird */
   function pickup(G, pi, what) {
@@ -1576,7 +1587,6 @@
     const have = { wood: P.cargo.wood, stone: P.cargo.stone, towed: P.towed.length };
     const n = Object.fromEntries(Object.keys(have).map((k) => [k, what?.[k] || 0]));
     if (!o.ok || Object.keys(have).some((k) => !Number.isInteger(n[k]) || n[k] < 0 || n[k] > have[k]) || !(n.wood + n.stone + n.towed)) return false;
-    if (o.voucher) P.vouchers.trade--;
     P.gold -= PICKUP_FEE; P.picked = true;
     for (const k of ['wood', 'stone']) { P.cargo[k] -= n[k]; P.stock[k] += n[k]; }
     P.towed.splice(0, n.towed); P.plots += n.towed;
@@ -1584,33 +1594,70 @@
     return true;
   }
 
-  /* Nr. 26: Wer erst im Hafen (Matrose) oder nächste Runde (Angestellter aus neuem Wohnhaus) käme.
-     Ersatz für einen schon eingesetzten Matrosen zählt nicht, sonst gäbe es beliebig viele Einsätze. */
-  function pending(P) {
-    const clerks = P.clerks.slice(P.workers.filter((w) => w.kind === 'clerk').length);
-    return [...P.sailors.filter((s) => s.waiting && !s.tired).map((s) => ({ id: 'bribe:sailor:' + s.name, sailor: s, name: `${s.name} (Matrose)` })),
-      ...clerks.slice(0, 1).map((v) => ({ id: 'bribe:clerk', clerk: v, name: `Neuer Angestellter${clerks.length > 1 ? ` (${clerks.length} warten)` : ''}` }))];
+  /* Kniffe und alles andere, was keinen Arbeiter braucht. Was gerade nicht passt, steht nicht da */
+  function freeOptions(G, pi) {
+    const P = G.players[pi], out = [], goods = P.stock.wood + P.stock.stone;
+    const free = 'kostet keinen Arbeiter', add = (id, label, cost, effect, missing) => out.push(option(id, label, cost, `${effect} · ${free}`, missing));
+    for (const [id, name, c, cost] of RELOADS) {
+      const kind = id.split(':')[0];
+      if (!spent(P, kind) || !(kind === 'gun' ? gunCap(P) : shieldCap(P))) continue;
+      add('reload:' + id, `${name} neu laden`, cost, 'vom Schlundwyrm leergeschossen', c.goods ? [goods < c.goods ? `${c.goods - goods} Holz oder Stein` : ''] : lack(P, c));
+    }
+    if (mateReady(G, P)) P.sailors.forEach((s, j) => add('mate:' + j, `Erster Steuermann ersetzt ${s.name}`, 'kostenlos',
+      `Grundwert ${MATE_VALUE}, ${SKILLS.maat.text(SKILL_PLUS)}. ${s.name} (Äther ${s.v}${s.skill ? `, ${SKILLS[s.skill].name}` : ''}) geht`));
+    if (has(P, 'zwei') && !P.clerks.some((c) => c.twice)) {
+      const c = P.clerks.reduce((a, b) => (b.v > a.v ? b : a));
+      add('boost', 'Angestellten verdoppeln', `${BOOST_FEE} Gold`, `Grundwert ${c.v} wird ${2 * c.v}, bis zum Ende`, lack(P, { gold: BOOST_FEE }));
+    }
+    if (has(P, 'extra')) {
+      const w = tiredClerk(P);
+      if (P.again || w) add('again', 'Weitere Aktion für einen Angestellten', `${AGAIN_FEE} Gold`, 'er arbeitet in deinem nächsten Zug noch einmal, einmal je Runde',
+        [P.again ? 'nicht möglich: diese Runde schon genutzt' : '', ...lack(P, { gold: AGAIN_FEE })]);
+    }
+    if (has(P, 'doppel') && P.echo) add('double', `Belohnung verdoppeln: ${P.echo.name}`, `${TRICK_LORE} Wissen`, gainText(P.echo.gain), lack(P, { lore: TRICK_LORE }));
+    if (jobOf(P, 'handwerker')) add('craft', `Handwerker umstellen: liefert ${NEED[P.craft]}`, 'kostenlos', `liefert dann je Runde 1 ${NEED[P.craft === 'wood' ? 'stone' : 'wood']}`);
+    if (has(P, 'heil')) add('ward', `Gebäude heil halten: ${P.ward ? 'eingeschaltet' : 'ausgeschaltet'}`, 'umschalten', `eingeschaltet zahlst du bei einem Treffer von selbst ${TRICK_LORE} Wissen, einmal je Runde`);
+    return out;
   }
-  function bribeOptions(G, pi) {
-    const P = G.players[pi], house = works(G, 'taverne') ? '' : `${PUBLIC.taverne.name}${G.broken.taverne ? ' (beschädigt)' : ''}`;
-    const missing = [house, ...lack(P, BRIBE_FEE)].filter(Boolean);
-    const cost = `${BRIBE_FEE.gold} Gold, ${BRIBE_FEE.fame} Ruf`;
-    return pending(P).map(({ id, name }) => ({ id, label: `Sofort holen: ${name}`, cost,
-      detail: `${cost} · Bestechung in der Taverne, ist sofort da, kostet keinen Arbeiter`, missing, ok: !missing.length, off: isOff(missing) }));
-  }
-  function bribe(G, pi, id) {
-    const P = G.players[pi];
-    if (!bribeOptions(G, pi).some((o) => o.id === id && o.ok)) return false;
-    const x = pending(P).find((y) => y.id === id);
-    P.gold -= BRIBE_FEE.gold; P.fame -= BRIBE_FEE.fame;
-    if (x.sailor) { delete x.sailor.waiting; P.workers.push(sailorWorker(P, x.sailor)); }
-    else P.workers.push(worker('clerk', { city: x.clerk }));
-    rate(P);
-    log(G, `🤝 ${P.name} besticht in der Taverne: ${x.sailor ? x.sailor.name : 'ein Angestellter'} ist sofort da.`);
+  const gainText = (g) => Object.entries(g).map(([k, v]) => `+${v} ${NEED[k] || 'Ruf'}`).join(', ');
+  const tiredClerk = (P) => P.workers.filter((w) => w.kind === 'clerk' && w.used).sort((a, b) => b.city - a.city)[0];
+  function doFree(G, pi, id, give) {
+    const P = G.players[pi], [kind, arg, pay] = id.split(':');
+    if (!freeOptions(G, pi).some((o) => o.id === id && o.ok)) return false;
+    if (kind === 'reload') {
+      if (pay === 'goods') takeGoods(P.stock, 3, give); else P[pay] -= 2;
+      P.spent[arg]--;
+      log(G, `${arg === 'gun' ? '💥' : '🔮'} ${P.name} lädt neu: ${arg === 'gun' ? 'Wachturm' : 'Ätherschild'}.`);
+    } else if (kind === 'mate') {
+      const old = P.sailors[+arg], k = P.workers.findIndex((w) => w.kind === 'sailor' && w.name === old.name);
+      const s = { name: 'Sörn', v: MATE_VALUE, skill: 'maat', plus: SKILL_PLUS, ...(old.waiting ? { waiting: true } : {}) };
+      P.sailors[+arg] = s; P.mate = true;
+      if (k >= 0) { const { used, did } = P.workers[k]; P.workers[k] = { ...sailorWorker(P, s), used, did }; }   // Ersatz bringt keinen zweiten Einsatz
+      rate(P);
+      log(G, `🎖️ Der Erste Steuermann kommt zu ${P.name} und ersetzt ${old.name}.`);
+    } else if (kind === 'boost') {
+      const i = P.clerks.reduce((a, c, k) => (c.v > P.clerks[a].v ? k : a), 0), w = P.workers.find((x) => x.clerk === i);
+      P.gold -= BOOST_FEE; P.clerks[i].twice = true;
+      if (w) w.base.city = 2 * P.clerks[i].v;
+      rate(P);
+      log(G, `👥 ${P.name} verdoppelt den Grundwert eines Angestellten.`);
+    } else if (kind === 'again') {
+      const w = tiredClerk(P);
+      P.gold -= AGAIN_FEE; P.again = true; w.used = false; delete w.did;
+      log(G, `⏳ ${P.name} zahlt ${AGAIN_FEE} Gold: Ein Angestellter arbeitet noch einmal.`);
+    } else if (kind === 'double') {
+      const g = { ...P.echo.gain };
+      P.lore -= TRICK_LORE;
+      for (const k of ['wood', 'stone']) if (g[k]) { g[k] = inPort(P) ? g[k] : Math.min(g[k], cargoFree(P)); (inPort(P) ? P.stock : P.cargo)[k] += g[k]; }
+      for (const k of ['fame', 'gold', 'lore']) P[k] += g[k] || 0;
+      log(G, `⭐ ${P.name} verdoppelt die Belohnung aus „${P.echo.name}“: ${gainText(g)}.`);
+      delete P.echo;
+    } else if (kind === 'craft') P.craft = P.craft === 'wood' ? 'stone' : 'wood';
+    else if (kind === 'ward') P.ward = !P.ward;
     return true;
   }
   /* Aktionen ohne Arbeiter, die neben den Stadtaktionen stehen */
-  const extraOptions = (G, pi) => [pickupOption(G, pi), ...bribeOptions(G, pi), ...reloadOptions(G, pi)];
+  const extraOptions = (G, pi) => [pickupOption(G, pi), ...freeOptions(G, pi)];
 
   /* Für den Export: jeder Einsatz als Zeile, auch Flüge, die nicht im Logbuch stehen */
   function record(G, P, w, a) {
@@ -1622,19 +1669,18 @@
   function act(G, a) {
     if (G.over || G.pending) return false;
     const pi = G.current, P = G.players[pi];
-    if (a.type === 'refresh') return refresh(G, pi, a.pay);
+    if (a.type === 'plan') return develop(G, pi, a.id);
+    if (a.type === 'pass') { P.passed = true; log(G, `${P.name} passt.`); nextTurn(G); return true; }
+    if (mustPlan(P)) return false;                        // erst entwickeln, dann ziehen
     if (a.type === 'pickup') return pickup(G, pi, a);
-    if (a.type === 'bribe') return bribe(G, pi, a.id);
-    if (a.type === 'reload') return reload(G, pi, a.id, a.give);
-    if (a.type === 'voucher') {
-      const o = voucherOptions(G, pi).find((x) => x.id === a.id);
-      if (!o || !o.ok) return false;
-      P.vouchers[o.voucher]--;
-      log(G, `🎟️ ${P.name} löst einen Gutschein ein: ${VOUCHERS[o.voucher].name}.`);
-      doCity(G, pi, a.id, voucherValue(P), a.give);
+    if (a.type === 'free') return doFree(G, pi, a.id, a.give);
+    if (a.type === 'gift') {
+      if (!giftOptions(G, pi).some((x) => x.id === a.id && x.ok)) return false;
+      spend(P, 'gilde');
+      log(G, `🎟️ ${P.name} löst das Geschenk der Gilde ein.`);
+      doCity(G, pi, a.id, 0, undefined, true);
       return true;
     }
-    if (a.type === 'pass') { P.passed = true; log(G, `${P.name} passt.`); nextTurn(G); return true; }
     if (a.type === 'end') {                               // Zug beenden, ohne die Runde zu passen
       if (!G.done.ether && !G.done.city) return false;
       const lost = P.workers[idle(G, pi)];
@@ -1658,10 +1704,9 @@
       if (isl.level === 2) P.deeds.high++;
       if (isl.level === 0) P.deeds.low++;
       G.done.ether = true;
-      const mended = w.skill === 'zimmer' ? Math.min(P.damage, boost(w)) : 0;
-      if (mended) { P.damage -= mended; log(G, `🔧 ${w.name} flickt das Schiff von ${P.name}: ${mended} Schaden weniger.`); }
       startHarvest(G, pi, isl, value, w.skill, boost(w));
-      return true;                       // Zugwechsel erst nach resolve()
+      if (!G.pending) afterAction(G);                     // der Hort fragt nichts
+      return true;                       // sonst Zugwechsel erst nach resolve()
     } else if (a.type === 'board') {
       const isl = boardable(G, pi, a.worker).find((i) => i.q === a.q && i.r === a.r);
       if (!isl) return false;
@@ -1678,9 +1723,7 @@
       G.flags[pi]++;
       P.fame += RESCUE_FAME;
       P.deeds.intercepts = (P.deeds.intercepts || 0) + 1;
-      const bounty = w.skill === 'kanonier' ? 1 : 0;
-      P.gold += bounty;
-      const summary = `+${RESCUE_FAME} Ruf, +1 Fähnchen${bounty ? ', +1 Gold' : ''}`;
+      const summary = `+${RESCUE_FAME} Ruf, +1 Fähnchen`;
       G.tales.push({ n: (G.taleNo = (G.taleNo || 0) + 1), player: pi, icon: '🛡️', ...RESCUES[t.owner === null ? 'city' : t.owner === pi ? 'own' : 'rival'], summary, sound: 'crash' });
       log(G, `🛡️ ${P.name}: Insel (Wucht ${t.force}) vor der Stadt abgefangen, ${summary}.`);
     } else if (a.type === 'fight') {
@@ -1691,16 +1734,14 @@
         log(G, `✈️ ${P.name} stürmt heran und greift ${G.players[t.index].name} an.`);
         arrive(G, pi);
       }
-      fight(G, pi, t, fightValue(w));
+      fight(G, pi, t, fightValue(w, t.type === 'ship'));
     } else if (a.type === 'ride') {
       if (!canRide(G, pi)) return false;
       P.rode = true;
       use(w, DID.ride);
       record(G, P, w, a);
       G.done.ether = true;
-      const need = RIDE_NEED - dieBonus(P), roll = 1 + int(G, 6);
-      if (roll < need && canReroll(P)) { G.pending = { player: pi, ride: true, roll, need }; return true; }
-      finishRide(G, pi, roll, need);
+      finishRide(G, pi, 1 + int(G, 6));
       afterAction(G);
       return true;
     } else if (a.type === 'city') {
@@ -1723,9 +1764,11 @@
     return s;
   }
 
-  const api = { MAX_CREW, DULL_VALUE, RAID_GAP, crewSize, crewFull, publicNeeds, raids, foes, trackLore, BROKEN_FAME, reloadOptions, PICKUP_FEE, BRIBE_FEE, pickupOption, bribeOptions, extraOptions, isHuman, payRange, guardValue, FLAG_FAME, monumentNeeds, baseValue, riskNeed, hull, stakes, outsider, RANK_GAP, MAX_HOLDS, SKILLS, skillText, boost, TIERS, sailorTotal, STAFF, ERRANDS, FINDS, REQUESTS, SPIKE, fightValue, hasRoom, sailorRoom, hireFee, trackGold, buildCost, prey, canRide, dieBonus, RIDE_FAME, RIDE_NEED, RIDE_DMG, R, HULL, MAX_ROUND, MAX_LEVEL, LEVEL_TEXT, BEASTS, VOUCHERS, voucherOptions, refreshOptions, reward, rewardText, guns, gainLevel, inFinale, lastRound, startSpots, place, spillRange, jettison, log, note, copy, DIRS, DIR_NAMES, LEVELS, HEROES, heroOf, faceOf, EVENTS, BUILDINGS, PUBLIC, TRACKS, ALL,
+  const api = { MAX_CREW, DULL_VALUE, RAID_GAP, crewSize, crewFull, publicNeeds, seatNeeds, raids, foes, BROKEN_FAME, PICKUP_FEE, pickupOption, freeOptions, extraOptions, giftOptions, gainText, isHuman, payRange, guardValue, FLAG_FAME, baseValue, riskNeed, hull, stakes, outsider, RANK_GAP, SKILLS, JOBS, jobOf, skillText, boost, ERRANDS, FINDS, REQUESTS, SPIKE, fightValue, buildCost, prey, canRide, canReroll, eventGuard, RIDE_FAME, RIDE_NEED, RIDE_DMG, R, HULL, MAX_ROUND, MAX_LEVEL, BEASTS, calm, reward, rewardText, hitsOf, inFinale, lastRound, startSpots, place, spillRange, jettison, log, note, copy, DIRS, DIR_NAMES, LEVELS, HEROES, heroOf, faceOf, EVENTS, BUILDINGS, COUNT, KINDS, PUBLIC, CENTERS, TRACKS, AREAS, PLANS, ALL,
+    TRAIN_FEE, BOOST_FEE, AGAIN_FEE, TRICK_LORE, CANNON_FEE, HARPOON_FEE, MAX_CANNONS, MAX_TOWERS, MAX_WORKS,
+    has, openPlans, mustPlan, active, unlocked, mateReady, areaScore, homeCount, homeIntact,
     dist, isCity, inPort, inBoard, newGame, act, odds, resolve, forecast, range, reachable, harvestable, boardable, boardValue, targets,
-    workersFor, idle, cityOptions, cargoUsed, cargoFree, score, trackSwing, swingText, CONTEST, intact, works, threats, interceptable, RESCUE_FAME, repairable, shieldLeft, gunLeft, gunStatus, secondWind, again, tableOf, rivals, listText, contestIn, publicCost, pubAt, TRIO_TEXT };
+    workersFor, idle, cityOptions, cargoUsed, cargoFree, score, intact, works, threats, interceptable, RESCUE_FAME, repairable, shieldLeft, gunLeft, tableOf, rivals, listText, publicCost, pubAt };
   root.Aether = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

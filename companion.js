@@ -30,7 +30,9 @@
     const when = b.fuse > 1 ? `in ${b.fuse} Runden` : 'am Ende dieser Runde';
     if (b.boss) return `greift ${when} an und trifft bei jedem ein Gebäude`;
     const i = A.prey(G, b);
-    return `greift ${when} an: ${i === null ? 'alle Schiffe liegen sicher im Hafen' : i === me ? 'dein Schiff ist am nächsten' : `${G.players[i].name} ist am nächsten`}`;
+    if (b.nest) return `greift nicht an, aber ${when} kommt ein Monster heraus (noch ${b.brood.length})`;
+    if (b.city) return `greift ${when} die Stadt an: ${A.CENTERS.some((id) => A.works(G, id)) ? 'eines der Zentren' : 'ein Viertel'}. Ein bereiter Wachturm fängt das ab`;
+    return `greift ${when} an, eine Runde später die Stadt: ${i === null ? 'alle Schiffe liegen sicher im Hafen' : i === me ? 'dein Schiff ist am nächsten' : `${G.players[i].name} ist am nächsten`}`;
   }
 
   function warning(G) {
@@ -38,11 +40,13 @@
     if (next.players[me].damage > P.damage) return '⚠️ Achtung: Bleiben wir hier, rammt uns beim nächsten Wind eine Insel!';
     const hit = next.hits.find((h) => h.city && [null, me].includes(h.city.owner));
     if (hit) return `⚠️ Beim nächsten Wind trifft eine Insel (Wucht ${hit.city.force}) ${hit.city.owner === me ? 'unser Viertel' : 'die öffentlichen Gebäude'}. Fangen wir sie ab?`;
-    const hunter = G.beasts.find((b) => !b.boss && !A.BEASTS[b.kind]?.calm && b.fuse <= 1 && A.prey(next, b) === me);
+    const raider = G.beasts.find((b) => b.city && b.fuse <= 1);
+    if (raider && !A.gunLeft(G, P)) return `⚠️ ${raider.name} greift am Ende der Runde die Stadt an! Besiegen wir sie vorher?`;
+    const hunter = G.beasts.find((b) => !b.boss && !b.nest && !b.city && !A.BEASTS[b.kind]?.calm && b.fuse <= 1 && A.prey(next, b) === me);
     if (hunter) return `⚠️ ${hunter.name} greift am Ende der Runde unser Schiff an! Besiegen oder in den Hafen.`;
     const wyrm = G.beasts.some((b) => b.boss && b.fuse <= 1);
     if (wyrm && !A.gunLeft(G, P) && !A.shieldLeft(P)) {
-      return `⚠️ Am Ende der Runde trifft der Schlundwyrm ${P.houses + P.works + P.labs ? 'unser Viertel' : 'die öffentlichen Gebäude'}!${A.reloadOptions(G, me).length ? ' Laden wir die Abwehr neu.' : ''}`;
+      return `⚠️ Am Ende der Runde trifft der Schlundwyrm ${A.homeCount(P) ? 'unser Viertel' : 'die öffentlichen Gebäude'}!${A.freeOptions(G, me).some((o) => o.id.startsWith('reload:')) ? ' Laden wir die Abwehr neu.' : ''}`;
     }
     if (P.damage >= 3) return '⚠️ Der Rumpf ächzt. Ab in den Hafen und reparieren, das kostet Material.';
     if (!A.cargoFree(P)) return 'Der Frachtraum ist voll. Entladen können wir nur im Hafen.';
@@ -53,10 +57,10 @@
   /* Vorschlag für den nächsten Zug samt Begründung */
   function advice(G) {
     const a = AI.choose(G), P = G.players[me];
-    if (a.type === 'voucher') return { action: a, text: `Löse deinen Gutschein ein: „${A.voucherOptions(G, me).find((x) => x.id === a.id).label}“.` };
+    if (a.type === 'plan') return { action: a, text: planAdvice(G, a.id) };
+    if (a.type === 'gift') return { action: a, text: `Löse das Geschenk der Gilde ein: „${A.giftOptions(G, me).find((x) => x.id === a.id).label}“.` };
     if (a.type === 'pickup') return { action: a, text: 'Lass die Fracht vom Flugschiff abholen, dann sparen wir den Rückflug.' };
-    if (a.type === 'bribe') return { action: a, text: 'Bestich in der Taverne: „' + A.bribeOptions(G, me).find((x) => x.id === a.id).label + '“.' };
-    if (a.type === 'reload') return { action: a, text: 'Lade die Abwehr neu: „' + A.reloadOptions(G, me).find((x) => x.id === a.id).label + '“. Sonst trifft der Wyrm.' };
+    if (a.type === 'free') return { action: a, text: `Nutze „${A.freeOptions(G, me).find((x) => x.id === a.id).label}“. Das kostet keinen Arbeiter.` };
     if (a.type === 'end') return { action: a, text: 'Mehr lohnt sich in diesem Zug nicht. Du kannst ihn beenden.' };
     if (a.type === 'pass') return { action: a, text: 'Viel bleibt diese Runde nicht zu tun. Du kannst passen.' };
     const w = P.workers[a.worker];
@@ -78,9 +82,17 @@
     return { action: a, text: `Ich würde ${who} nehmen und ${what}` };
   }
 
+  /* Warum gerade diese Blaupause */
+  function planAdvice(G, id) {
+    const P = G.players[me], p = A.PLANS[id], area = A.AREAS[p.area], n = P.tracks[p.area] + 1;
+    const why = n === 4 ? `Das ist der vierte Balken: ${area.four[0]} (braucht dazu: ${A.PUBLIC[area.center].name}).`
+      : n % 2 === 0 ? `Mit ${n} Balken zählt ${area.name} am Ende mehr: ${area.rule}, mal ${n / 2}.` : `Sie bringt den ${n}. Balken in ${area.name}.`;
+    return `Ich würde „${p.name}“ entwickeln (${p.text}). ${why}`;
+  }
+
   /* Was seit dem letzten eigenen Zug passiert ist (nur das Wichtige) */
   function news(lines) {
-    return lines.filter((l) => /🗯️|📣|🐙|💨|🪨|🌪️|🏰|🐉|🏛️|💥|⚔️|🏆|☄️|🏚️|🔥|🔮|📌|📐|🔱|🔖/.test(l)).slice(-3);
+    return lines.filter((l) => /🗯️|📣|🐙|💨|🪨|🌪️|🏰|🐉|🏛️|💥|⚔️|🏆|☄️|🏚️|🔥|🔮|📌|📐|🔱|🔖|🕳️|🛡️|📜|🎖️/.test(l)).slice(-3);
   }
 
   /* Was ein Kampf bringt und kostet, in Worten */
@@ -140,17 +152,17 @@
       out.push(`🏛️ ${b.name} errichten: +${b.fame * Math.min(1 + G.flags[me], 3)} Ruf für dich` +
         (flagged(G).length ? `, aber auch ${A.listText(flagged(G).map((i) => G.players[i].name))} ${flagged(G).length > 1 ? 'kassieren' : 'kassiert'}` : ''));
     }
-    const raid = ether.flatMap(({ w, i }) => A.raids(G, me, i).map((t) => ({ t, p: preview(G, t, A.fightValue(w)) }))).sort((a, b) => b.p.chance - a.p.chance)[0];
+    const raid = ether.flatMap(({ w, i }) => A.raids(G, me, i).map((t) => ({ t, p: preview(G, t, A.fightValue(w, true)) }))).sort((a, b) => b.p.chance - a.p.chance)[0];
     if (raid) out.push(`✈️ ${G.players[raid.t.index].name} in einem Einsatz anfliegen und angreifen: ${raid.p.chance} % auf ${raid.p.win}`);
     const order = list.filter((o) => o.id.startsWith('order:')).map((o) => G.orders[+o.id.split(':')[1]]).sort((a, b) => b.fame - a.fame)[0];
     if (order) out.push(`📦 „${order.name}“ liefern: +${order.fame} Ruf, ${order.gold} Gold, 1 Fähnchen. Sicher.`);
     const request = list.find((o) => o.id.startsWith('request:'));
-    if (request) out.push(`📌 ${request.label}: ${request.detail}${request.swing ? ` · Endwertung: ${request.swing}` : ''}`);
+    if (request) out.push(`📌 ${request.label}: ${request.detail}`);
     if (ether.length && !A.inPort(P) && (A.cargoUsed(P) || P.towed.length || P.damage >= 3))
       out.push('⚓ Heimfliegen: Fracht entladen, Schlepp andocken, Schäden reparieren (1 Material je Schaden)');
     if (ether.length) {
-      const strong = Math.max(...ether.map(({ w }) => A.fightValue(w)));
-      const fights = A.targets(G, me).map((t) => ({ t, p: preview(G, t, strong) })).sort((a, b) => b.p.chance - a.p.chance);
+      const strong = (ship) => Math.max(...ether.map(({ w }) => A.fightValue(w, ship)));
+      const fights = A.targets(G, me).map((t) => ({ t, p: preview(G, t, strong(t.type === 'ship')) })).sort((a, b) => b.p.chance - a.p.chance);
       if (fights.length) {
         const { t, p } = fights[0];
         const name = t.type === 'ship' ? G.players[t.index].name : G.beasts.find((b) => b.q === t.q && b.r === t.r).name;
@@ -171,9 +183,9 @@
     const missing = Object.entries(A.PUBLIC).filter(([id]) => !G.built[id]).map(([, b]) => b.name);
     const mine = A.score(G, me).total, theirs = A.rivals(G, me).map((i) => `${G.players[i].name} ${A.score(G, i).total}`);
     const goal = [
-      missing.length ? `Der Stadt fehlen noch: ${missing.join(', ')}.` : 'Das Denkmal steht, die Stadt ist wieder ganz.',
-      G.finale ? `Die Partie endet nach Runde ${A.lastRound(G)}.` : `Steht das Denkmal, folgen noch genau 3 Runden. Spätestens nach Runde ${A.MAX_ROUND} ist Schluss.`,
-      ...(A.monumentNeeds(G).length ? [`Das Denkmal lässt sich erst errichten, wenn auch ${A.monumentNeeds(G).join(', ')} ${A.monumentNeeds(G).length > 1 ? 'stehen' : 'steht'}.`] : []),
+      missing.length ? `Der Stadt fehlen noch: ${missing.join(', ')}.` : 'Der Regierungssitz steht, die Stadt ist wieder ganz.',
+      G.finale ? `Die Partie endet nach Runde ${A.lastRound(G)}.` : `Steht der Regierungssitz, folgen noch genau 3 Runden. Spätestens nach Runde ${A.MAX_ROUND} ist Schluss.`,
+      ...(A.seatNeeds(G).length ? [`Der Regierungssitz lässt sich erst errichten, wenn auch ${A.listText(A.seatNeeds(G))} ${A.seatNeeds(G).length > 1 ? 'stehen' : 'steht'}.`] : []),
       `Gewonnen hat, wer am Ende die meisten Punkte hat. Stand jetzt: du ${mine}, ${theirs.join(', ')}.`,
     ];
     const left = A.lastRound(G) - G.round;
@@ -201,7 +213,7 @@
     return MOMENTS.filter(([id, when]) => !seen.has(id) && when(G)).map(([id, , text]) => { seen.add(id); return text; });
   }
 
-  const INTRO = 'Ich bin Pixel, dein Lotsenfunke! Unser Ziel: am Ende die meisten Punkte haben und den Rat führen. Dafür zählen Ruf, Wohnhäuser und Einfluss. Fang so an: Flieg zu einer grünen oder blaugrauen Insel auf gleicher Höhe und ernte sie.';
+  const INTRO = 'Ich bin Pixel, dein Lotsenfunke! Unser Ziel: am Ende die meisten Punkte haben und den Rat führen. Dafür zählen Ruf, Wohnhäuser und was du aus deinen Blaupausen machst. Jede Runde wählst du zuerst eine Blaupause. Dann fang so an: Flieg zu einer grünen oder blaugrauen Insel auf gleicher Höhe und ernte sie.';
 
   const api = { seat, threat, place, warning, advice, news, islandHelp, preview, report, moments, INTRO };
   root.AetherCompanion = api;

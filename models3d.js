@@ -386,6 +386,31 @@ function beast(b) {
       [-0.1, 0, 0.1].forEach((x) => { box(0.08, 0.02, 0.32, dark, x, -0.03, -0.32).rotation.set(0.35, -x * 3, 0); });
       return;
     }
+    if (b.kind === 'hort') {                                        // Monsterhort: aufgeplatzte Insel mit glühendem Schlund und Eiern
+      const rock = flatM('#4b3a4e'), rock2 = flatM('#33263a'), horn = mat('#e8dcc0'), maw = mat('#ff5a2c', { emissive: '#c03a0e' }), egg = mat('#c9f27a', { emissive: '#4d7a14', roughness: 0.3 });
+      cyl(0.82, 0.3, 0.45, rock2, 0, -0.5, 0, into, 7);
+      add(new T.ConeGeometry(0.34, 0.45, 5), rock2, 0.05, -0.93, 0).rotation.x = Math.PI;
+      cyl(0.5, 0.82, 0.42, rock, 0, -0.08, 0, into, 7);
+      cyl(0.34, 0.3, 0.06, maw, 0, 0.13, 0, into, 10);
+      for (let k = 0; k < 9; k++) {
+        const a = k * Math.PI * 2 / 9, c = add(new T.ConeGeometry(0.07, 0.4 + (k % 3) * 0.1, 5), horn, Math.sin(a) * 0.46, 0.26, Math.cos(a) * 0.46);
+        c.rotation.set(-Math.cos(a) * 0.45, 0, Math.sin(a) * 0.45);
+      }
+      [[0.62, 0.3], [-0.6, 0.35], [-0.3, -0.66], [0.45, -0.55]].forEach(([x, z]) => { ball(0.11, egg, x, -0.02, z).scale.y = 1.35; });
+      [-0.1, 0.1].forEach((x) => ball(0.05, eye, x, 0.2, 0.12));
+      return;
+    }
+    if (b.kind === 'mutter') {                                      // Hortmutter: gepanzerter Leib auf sechs Beinen, Zangen, Eier auf dem Rücken
+      const shell = flatM('#7a2440', { metalness: 0.3 }), dark = flatM('#3a1526'), horn = mat('#e8dcc0'), egg = mat('#c9f27a', { emissive: '#4d7a14', roughness: 0.3 });
+      oval(shell, 0, 0.16, -0.2, 0.42, 0.32, 0.5); oval(dark, 0, 0.1, 0.32, 0.27, 0.22, 0.26);
+      [[0, 0.5, -0.2], [0.18, 0.44, -0.36], [-0.18, 0.44, -0.36], [0.16, 0.45, -0.02], [-0.16, 0.45, -0.02]].forEach(([x, y, z]) => ball(0.1, egg, x, y, z));
+      [-1, 1].forEach((s) => {
+        [0.16, -0.12, -0.4].forEach((z, k) => { const knee = V(s * 0.66, 0.34, z * 1.3); strut(V(s * 0.3, 0.1, z), knee, 0.045, dark); strut(knee, V(s * 0.86, -0.3, z * 1.6 + (k - 1) * -0.08), 0.03, shell); });
+        ball(0.05, eye, s * 0.11, 0.23, 0.5); ball(0.03, eye, s * 0.2, 0.17, 0.46);
+        const c = add(new T.ConeGeometry(0.06, 0.34, 5), horn, s * 0.15, 0.02, 0.66); c.rotation.set(Math.PI / 2, 0, s * 0.35);
+      });
+      return;
+    }
     /* Ätherqualle: leuchtender Schirm mit Fangarmen */
     const bell = mat('#c77dff', { emissive: '#5b1f9c', roughness: 0.25 }), rimM = mat('#ff9de2', { emissive: '#8c2f78' }), arm = mat('#e3b5ff', { emissive: '#6a35a0' });
     add(new T.SphereGeometry(0.42, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), bell, 0, 0.12, 0).scale.y = 0.95;
@@ -488,7 +513,7 @@ function wreck(x, y, z, w, h, d, wall, roof, turn) {
 }
 /* Nr. 44: Baustelle eines noch nicht errichteten Gebäudes: Grundmauern in seinem Umriss, Pfähle mit Schnur,
    Holz und Stein auf Stapeln, dazu eine Tafel in der Farbe des späteren Dachs */
-const SITE_COLOR = { handel: '#2f7d6d', taverne: '#8c2f2f', rat: '#3d55a5', denkmal: '#ffd15c' };
+const SITE_COLOR = { handel: '#d9ae2f', taverne: '#2f6fc8', rat: '#3d55a5', denkmal: '#b5302f' };
 function site(pub, p, top) {
   const stone = mat('#a39a8a', { flatShading: true, roughness: 0.95 }), stone2 = mat('#8a8172', { flatShading: true, roughness: 0.95 }), earth = mat('#5c4632', { roughness: 1 });
   const wood = mat('#8a5f38'), g = new T.Group(); g.position.y = top; into.add(g);
@@ -526,14 +551,6 @@ function site(pub, p, top) {
     board(0.4, 0.72);
     return;
   }
-  if (pub === 'denkmal') {
-    cyl(0.62, 0.62, 0.02, earth, 0, 0.01, 0, g, 8);
-    for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4, b = a + Math.PI / 4; if (k !== 1) wallRow(Math.sin(a) * 0.52, Math.cos(a) * 0.52, Math.sin(b) * 0.52, Math.cos(b) * 0.52, 0.12); }
-    cyl(0.2, 0.22, 0.1, stone, 0, 0.05, 0, g, 4);
-    pegs([[-0.55, -0.4], [0.55, -0.4], [0.55, 0.4], [-0.55, 0.4]]);
-    stacks(0.12, 0.3, 0.8); board(-0.3, 0.62);
-    return;
-  }
   g.rotation.y = Math.atan2(world(p).x, world(p).z);
   room(-0.05, 0, 0.78, 0.68, 0.14); room(0.5, 0, 0.3, 0.42, 0.1);
   pegs([[-0.52, -0.42], [0.7, -0.42], [0.7, 0.42], [-0.52, 0.42]]);
@@ -541,32 +558,40 @@ function site(pub, p, top) {
 }
 /* Öffentliches Gebäude, heil oder beschädigt */
 function brokenBuilding(pub, p, top) {
-  if (pub === 'denkmal') {                                           // die Säule ist abgebrochen, ihre Spitze liegt davor
-    const pale = mat('#e9e4f5', { flatShading: true });
-    cyl(0.5, 0.62, 0.18, mat('#aaa6b8'), 0, top + 0.09, 0, into, 8);
-    cyl(0.35, 0.42, 0.18, mat('#c3bfd0'), 0, top + 0.27, 0, into, 8);
-    cyl(0.16, 0.2, 0.5, pale, 0, top + 0.6, 0, into, 4).rotation.z = 0.06;
-    const tip = cyl(0.12, 0.16, 0.7, pale, 0.38, top + 0.3, 0.3, into, 4); tip.rotation.set(0.5, 0.4, -1.25);
-    ball(0.15, mat('#ffd15c', { metalness: 0.9, roughness: 0.4 }), 0.62, top + 0.14, 0.42);
-    for (let k = 0; k < 8; k++) box(0.09, 0.07, 0.08, pale, Math.sin(k * 2.4) * 0.45, top + 0.2, Math.cos(k * 2.4) * 0.45).rotation.set(k, k * 2, k);
-    return;
-  }
-  const wall = { handel: '#a98247', taverne: '#8f5a3a' }[pub], roof = SITE_COLOR[pub], turn = Math.atan2(world(p).x, world(p).z);
+  const wall = { handel: '#a98247', taverne: '#a7a2b4', denkmal: '#8d8676' }[pub], roof = SITE_COLOR[pub], turn = Math.atan2(world(p).x, world(p).z);
   wreck(0, top, 0, 0.8, 0.62, 0.7, wall, roof, turn);
   wreck(Math.cos(turn) * 0.5, top, -Math.sin(turn) * 0.5, 0.34, 0.4, 0.42, wall, roof, turn);
 }
 function publicBuilding(pub, p, top) {
-  if (pub === 'denkmal') {
-    cyl(0.5, 0.62, 0.18, mat('#aaa6b8'), 0, top + 0.09, 0, into, 8);
-    cyl(0.35, 0.42, 0.18, mat('#c3bfd0'), 0, top + 0.27, 0, into, 8);
-    cyl(0.12, 0.2, 1.3, mat('#e9e4f5'), 0, top + 1.0, 0, into, 4);
-    ball(0.17, mat('#ffd15c', { metalness: 0.9, roughness: 0.25, emissive: '#6a4a00' }), 0, top + 1.8, 0);
+  if (pub === 'rat') return councilHall(top);
+  const turn = Math.atan2(world(p).x, world(p).z), roof = SITE_COLOR[pub];       // Tür nach außen
+  const g = new T.Group(); g.position.y = top; g.rotation.y = turn;
+  if (pub === 'denkmal') {                                           // Militärakademie: Kaserne mit Zinnen, Eckturm und roter Fahne
+    into.add(g);
+    const wall = mat('#b9b2a2', { flatShading: true }), dark = mat('#4a3020');
+    box(1.0, 0.46, 0.6, wall, -0.05, 0.23, 0, g);
+    for (let k = 0; k < 6; k++) [-0.27, 0.27].forEach((z) => box(0.1, 0.1, 0.07, wall, -0.5 + k * 0.18, 0.51, z, g));
+    box(0.18, 0.28, 0.03, dark, -0.1, 0.14, 0.3, g);
+    [-0.38, 0.16].forEach((x) => box(0.1, 0.12, 0.02, glow, x, 0.28, 0.305, g));
+    cyl(0.2, 0.23, 1.05, wall, 0.46, 0.52, -0.08, g, 8);
+    for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3; box(0.09, 0.11, 0.09, wall, 0.46 + Math.sin(a) * 0.18, 1.09, -0.08 + Math.cos(a) * 0.18, g); }
+    cyl(0.014, 0.014, 0.6, dark, 0.46, 1.35, -0.08, g, 6);
+    box(0.3, 0.17, 0.015, mat(roof), 0.62, 1.55, -0.08, g);
     return;
   }
-  if (pub === 'rat') return councilHall(top);
-  const wall = { handel: '#d8a657', taverne: '#b9744a' }[pub];
-  const roof = { handel: '#2f7d6d', taverne: '#8c2f2f' }[pub];
-  const turn = Math.atan2(world(p).x, world(p).z);                  // Tür nach außen
+  if (pub === 'taverne') {                                           // Forschungszentrum: Sternwarte mit blauer Kuppel und Fernrohr
+    into.add(g);
+    const wall = mat('#e4deef', { flatShading: true });
+    cyl(0.4, 0.44, 0.5, wall, -0.08, 0.25, 0, g, 14);
+    torus(0.42, 0.03, brass, -0.08, 0.5, 0, g, 20).rotation.x = Math.PI / 2;
+    add(new T.SphereGeometry(0.4, 18, 9, 0, Math.PI * 2, 0, Math.PI / 2), mat(roof, { roughness: 0.3 }), -0.08, 0.5, 0, g);
+    strut(V(-0.08, 0.68, 0.1), V(0.14, 1.12, 0.5), 0.075, brass, g); strut(V(0.14, 1.12, 0.5), V(0.19, 1.22, 0.59), 0.095, iron, g);
+    box(0.34, 0.34, 0.4, wall, 0.48, 0.17, 0, g); box(0.4, 0.05, 0.46, mat(roof), 0.48, 0.36, 0, g);
+    box(0.14, 0.24, 0.03, mat('#4a3020'), -0.08, 0.12, 0.43, g);
+    [-0.3, 0.14].forEach((x) => box(0.08, 0.13, 0.02, glow, x, 0.28, 0.385, g));
+    return;
+  }
+  const wall = '#e0cfa4';                                            // Wirtschaftszentrum: Markthaus mit goldenem Dach
   house(0, top, 0, 0.8, 0.62, 0.7, wall, roof, turn);
   house(Math.cos(turn) * 0.5, top, -Math.sin(turn) * 0.5, 0.34, 0.4, 0.42, wall, roof, turn);
 }
@@ -713,7 +738,7 @@ function cityTile(G, p) {
    Zu dritt hat jeder ein Drittel vor seinem Viertel: zwei Buchten, dahinter Reihen zu vier. Der Weg zum Steg bleibt frei. */
 const DOCKS = [[-30, 30], [-15, 15, -45, 45], [-15, 15, -45, 45]].flatMap((list, row) => list.map((deg) => [row, deg * Math.PI / 180]));
 /* Was auf den Plattformen steht; ein ! heißt beschädigt */
-const dockItems = (P) => [['haus', P.houses], ['werk', P.works], ['labor', P.labs]]
+const dockItems = (P) => [['haus', P.houses], ['turm', P.towers || 0], ['werk', P.works], ['labor', P.labs]]
   .flatMap(([kind, n]) => Array.from({ length: n }, (_, i) => kind + (i >= n - (P.broken?.[kind] || 0) ? '!' : ''))).concat(Array(P.plots).fill('frei')).slice(0, 9);
 const homeOf = (k, trio) => { const q = A.DIRS[trio ? trio[k] : k ? 1 : 4], c = world({ q: q[0], r: q[1] }); return Math.atan2(c.x, c.z); };
 function dockAt(k, trio, n) {
@@ -753,10 +778,23 @@ function docks(P, k, trio, flags) {
     else if (kind === 'haus!') wreck(0, 0.04, 0, 0.4, 0.3, 0.36, '#c4b391', '#8f3a2a', 0);
     else if (kind === 'werk!') { wreck(0.03, 0.04, 0, 0.5, 0.24, 0.36, '#8a4a2d', '#3a3230', 0); brokenChimney(); }
     else if (kind === 'labor!') brokenLab();
+    else if (kind === 'turm') watchtower();
+    else if (kind === 'turm!') wreck(0, 0.04, 0, 0.32, 0.42, 0.32, '#8d8676', '#6f2422', 0);
     else if (kind === 'werk') workshop();
     else laboratory();
     into = outer;
   }); });
+}
+/* Wachturm: schlanker Steinturm mit Zinnen, Geschütz und roter Fahne */
+function watchtower() {
+  const wall = mat('#b9b2a2', { flatShading: true }), dark = mat('#4a3020');
+  cyl(0.15, 0.2, 0.62, wall, 0, 0.35, 0, into, 8);
+  cyl(0.21, 0.17, 0.08, wall, 0, 0.69, 0, into, 8);
+  for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3; box(0.07, 0.09, 0.07, wall, Math.sin(a) * 0.17, 0.77, Math.cos(a) * 0.17).rotation.y = a; }
+  box(0.09, 0.15, 0.02, dark, 0, 0.12, 0.19); box(0.05, 0.1, 0.02, glow, 0, 0.45, 0.165);
+  strut(V(0, 0.79, 0), V(0, 0.87, 0.3), 0.035, iron);
+  cyl(0.01, 0.01, 0.4, dark, -0.1, 0.95, -0.1, into, 6);
+  box(0.17, 0.1, 0.012, mat('#d8403c'), -0.01, 1.08, -0.1);
 }
 /* Werkstatt: flacher Backsteinschuppen, hoher Schlot, großes Zahnrad vorn */
 function workshop() {

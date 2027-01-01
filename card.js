@@ -131,6 +131,7 @@
   const ART = {
     haus: '<path d="M15 20h22v17H15z" fill="#f0e0c0"/><path d="M11 22 26 8l15 14z" fill="#b8432f"/><path d="M32 9h4v8h-4z" fill="#7d5446"/><path d="M23 28h6v9h-6z" fill="#4a3020"/><path d="M17 25h4v5h-4zM31 25h4v5h-4z" fill="#ffd98a"/>',
     werk: '<path d="M14 23h28v14H14z" fill="#a4532f"/><path d="M13 20h30v4H13z" fill="#3a3230"/><path d="M16 5h6v16h-6z" fill="#a4532f"/><path d="M15 8h8v2h-8z" fill="#3a3230"/><circle cx="24" cy="3" r="2.5" fill="#cfc8d8"/><circle cx="33" cy="30" r="6" fill="none" stroke="#e9b95b" stroke-width="3"/><circle cx="33" cy="30" r="9" fill="none" stroke="#e9b95b" stroke-width="2.5" stroke-dasharray="3 4"/>',
+    turm: '<path d="M19 16h14l2 21H17z" fill="#b9b2a2"/><path d="M16 9h4v3h4V9h4v3h4V9h4v8H16z" fill="#8f8878"/><path d="M24 21h4v6h-4z" fill="#ffd98a"/><path d="M23 30h6v7h-6z" fill="#4a3020"/><path d="M26 9V1l9 3-9 3" fill="#f0524f" stroke="#4a3020"/>',
     labor: '<path d="M17 24h20v13H17z" fill="#e9e4f5"/><path d="M17 24a10 11 0 0 1 20 0z" fill="#4fe3d0"/><path d="M27 13V5" stroke="#8a86a0" stroke-width="1.5"/><circle cx="27" cy="4" r="2.5" fill="#ffd98a"/><path d="M15 23h24v2H15z" fill="#c99a4e"/><path d="M21 28h3v5h-3zM30 28h3v5h-3z" fill="#e0a840"/>',
     frei: '<path d="M25 9h2v26h-2z" fill="#c9a37a"/><path d="M27 10h14l-4 5 4 5H27z" fill="currentColor"/>',
     neu: '<path d="M24 17h5v7h7v5h-7v7h-5v-7h-7v-5h7z" fill="#a49cc8"/>',
@@ -180,16 +181,16 @@
     const P = G.players[i], h = A.heroOf(P);
     const cargo = seen ? { wood: seen.cargoWood, stone: seen.cargoStone } : P.cargo;
     const stock = seen ? { wood: seen.stockWood, stone: seen.stockStone } : P.stock;
-    const left = P.workers.filter((w) => !w.used || A.again(P, w)).length;
+    const left = P.workers.filter((w) => !w.used).length;
     return `<div class="card hero ${turn ? (i !== me ? 'acting' : 'mine') : 'idle'}" data-card="${i}" role="button" tabindex="0" style="--who:${h.color}" title="Anklicken: große Ansicht">
       <div class="head">${portrait(A.faceOf(P))}<div><h3>${i === me ? 'Du · ' : ''}${h.name}</h3><div class="dim">${h.title}</div>${turn ? `<div class="turn">${i !== me ? '⏳' : '▶'} am Zug</div>` : ''}</div></div>
       ${stats(seen || P)}
       <div class="line"><span>Schiff</span><span class="mini${A.hull(P) > A.HULL ? ' long' : ''}">${hold({ cargo, damage: P.damage, holds: P.holds }).map((x) => `<i class="${x ? 'full' : ''}">${x}</i>`).join('')}</span></div>
       ${depot(stock)}
       ${flagLine(G, i, h.color)}
-      <div class="line"><span>Viertel</span><span class="plates">${[...Array(P.houses).fill('haus'), ...Array(P.works).fill('werk'), ...Array(P.labs).fill('labor'), ...Array(P.plots).fill('frei')].map(plate).join('')}${Object.values(P.broken).some(Boolean) ? ` <span title="beschädigte Gebäude">⚠️ ${Object.values(P.broken).reduce((a, b) => a + b, 0)} beschädigt</span>` : ''}${A.shieldLeft(P) ? ` <span title="Ätherschild">🔮 ${A.shieldLeft(P)}</span>` : ''}${A.gunLeft(G, P) ? ` <span title="Stadtgeschütz">💥 ${A.gunLeft(G, P)}</span>` : ''}${P.spent?.shield ? ' <span title="Ätherschild vom Wyrm leergeschossen, neu laden">🔮 leer</span>' : ''}${P.spent?.gun ? ` <span title="Stadtgeschütz vom Wyrm leergeschossen, neu laden">💥 ${P.spent.gun} leer</span>` : ''}</span></div>
+      <div class="line"><span>Viertel</span><span class="plates">${[...Array(P.houses).fill('haus'), ...Array(P.towers).fill('turm'), ...Array(P.works).fill('werk'), ...Array(P.labs).fill('labor'), ...Array(P.plots).fill('frei')].map(plate).join('')}${Object.values(P.broken).some(Boolean) ? ` <span title="beschädigte Gebäude">⚠️ ${Object.values(P.broken).reduce((a, b) => a + b, 0)} beschädigt</span>` : ''}${A.shieldLeft(P) ? ` <span title="Ätherschild">🔮 ${A.shieldLeft(P)}</span>` : ''}${A.gunLeft(G, P) ? ` <span title="Wachtürme bereit">💥 ${A.gunLeft(G, P)}</span>` : ''}${P.spent?.shield ? ' <span title="Ätherschild vom Wyrm leergeschossen, neu laden">🔮 leer</span>' : ''}${P.spent?.gun ? ` <span title="Stadtgeschütz vom Wyrm leergeschossen, neu laden">💥 ${P.spent.gun} leer</span>` : ''}</span></div>
       ${P.finds.length ? `<div class="line"><span>Funde</span><span>${P.finds.map((id) => `<span title="${A.FINDS[id].name}: ${A.FINDS[id].text}">${A.FINDS[id].icon} ${A.FINDS[id].name}</span>`).join(' ')}</span></div>` : ''}
-      ${P.vouchers.hire || P.vouchers.trade ? `<div class="line"><span>Gutscheine</span><span>${Object.entries(A.VOUCHERS).filter(([id]) => P.vouchers[id]).map(([id, v]) => `🎟️ ${v.name}${P.vouchers[id] > 1 ? ` ×${P.vouchers[id]}` : ''}`).join(' ')}</span></div>` : ''}
+<div class="line" title="Balken: Militär, Forschung, Wirtschaft"><span>Balken</span><span>${Object.entries(A.AREAS).map(([id, a]) => `${a.icon} ${P.tracks[id]}`).join(' ')}</span></div>
       ${P.errands.length ? `<div class="line"><span>Versprochen</span><span>${P.errands.map((id) => `<span title="Erfüllt sich im Hafen">${A.ERRANDS[id].icon} ${A.ERRANDS[id].name}</span>`).join(' ')}</span></div>` : ''}
       <div class="dim">${A.inPort(P) ? 'im Hafen' : 'im Äther'} · Ebene ${A.LEVELS[P.level]} · Arbeiter frei ${left} 🔍</div>
     </div>`;
@@ -220,77 +221,69 @@
     });
     const guns = [0, 1, 2].map((k) => (k < P.cannons
       ? slot('full', CANNON, '+1 Kampf', 'Kanone', 'Erhöht deine Kampfkraft gegen Bestien und Schiffe um 1.')
-      : slot(G.built.handel && P.gold >= 3 ? 'open' : 'locked', CANNON, 'Kanone', 'Freier Geschützplatz', 'Jede Kanone gibt +1 Kampfkraft.',
-        [has(G.built.handel, 'Das Handelshaus steht'), has(P.gold >= 3, `3 Gold (du hast ${P.gold})`), has(false, 'Stadtaktion „Kanone kaufen“')])));
+      : slot(A.has(P, 'kanone') && P.gold >= 3 ? 'open' : 'locked', CANNON, 'Kanone', 'Freier Geschützplatz', 'Jede Kanone gibt +1 Kampfkraft.',
+        [has(A.has(P, 'kanone'), 'Blaupause „Kanonen“'), has(P.gold >= 3, `3 Gold (du hast ${P.gold})`), has(false, 'Stadtaktion „Kanone kaufen“')])));
     const hooks = Array.from({ length: P.harpoons }, (_, k) => (k < P.towed.length
       ? slot('full', '🪨', 'im Schlepp', 'Bruchstück im Schlepp', `Im Hafen wird daraus ein Bauplatz in deinem Viertel. ${hookText}`, [has(A.inPort(P), 'In den Hafen fliegen')])
       : slot('open', '🪝', 'frei', 'Freie Harpune', `Damit schleppst du kahle Inseln ab. ${hookText}`,
         [has(false, 'Neben eine kahle Insel fliegen'), has(false, 'Arbeiterwert mindestens so hoch wie ihr Widerstand ⬡'), has(false, 'Aktion „Entern“')])));
-    if (P.harpoons < 2) hooks.push(slot(G.built.handel && P.gold >= 4 ? 'open' : 'locked', '🪝', 'Harpune', 'Platz für eine zweite Harpune',
+    if (P.harpoons < 2) hooks.push(slot(A.has(P, 'entern') && P.gold >= 4 ? 'open' : 'locked', '🪝', 'Harpune', 'Platz für eine zweite Harpune',
       'Zwei Haken schleppen zwei kahle Inseln zugleich: zwei Bauplätze mit einer Heimreise.',
-      [has(G.built.handel, 'Das Handelshaus steht'), has(P.gold >= 4, `4 Gold (du hast ${P.gold})`), has(false, 'Stadtaktion „Zweite Harpune kaufen“')]));
+      [has(A.has(P, 'entern'), 'Blaupause „Enterspezialist“'), has(P.gold >= 4, `4 Gold (du hast ${P.gold})`), has(false, 'Stadtaktion „Zweite Harpune kaufen“')]));
 
     /* Personal */
     const names = { hero: ['★', 'Anführer'], sailor: ['⚓', 'Matrose'], clerk: ['🏛', 'Angestellter'] };
-    /* Kampf und Abfangen weichen vom Ätherwert ab: ohne Werkstätten, Raufbold nur im Kampf */
+    /* Kampf und Abfangen weichen vom Ätherwert ab: gegen Schiffe ohne Wachtürme, Raufbold nur gegen Monster */
     const fightNote = (w) => {
       if (w.kind === 'clerk') return '';
-      const hit = A.fightValue(w), guard = A.baseValue(w);
-      if (hit !== guard) return `Im Kampf zählt Wert ${hit}, beim Abfangen ${guard}. `;
-      return hit !== w.ether ? `Im Kampf und beim Abfangen zählt Wert ${hit}. ` : '';
+      const hunt = A.fightValue(w), plain = A.baseValue(w);
+      return hunt === w.ether && plain === w.ether ? '' : `Gegen Monster zählt Wert ${hunt}, gegen Schiffe und beim Abfangen ${plain}. `;
     };
     const crew = P.workers.map((w) => {
       const [icon, role] = names[w.kind];
-      const skill = A.SKILLS[w.skill], name = w.kind === 'sailor' ? w.name : role;
+      const skill = A.SKILLS[w.skill] || A.JOBS[w.job], name = w.kind === 'sailor' ? w.name : role;
       const value = w.kind === 'hero' ? `Äther ${w.ether} · Stadt ${w.city}` : (w.ether ?? w.city);
       const where = w.kind === 'hero' ? `Äther ${w.ether}, Stadt ${w.city}. Im Hafen wählst du: Äther oder Stadtaktion. Draußen arbeitet er nur im Äther.` : w.kind === 'sailor' ? `Arbeitet im Äther mit Wert ${w.ether}.` : `Arbeitet in der Stadt mit Wert ${w.city}.`;
-      const can = w.kind === 'clerk' ? 'Kann: bauen, liefern, reparieren, handeln, anheuern, Einfluss.'
+      const can = w.kind === 'clerk' ? 'Kann: bauen, liefern, reparieren, handeln, Leute verbessern.'
         : `Kann: fliegen, ernten, entern, kämpfen, abfangen${w.kind === 'hero' ? ', im Hafen auch Stadtaktionen' : ''}.`;
-      const extra = w.kind === 'hero' ? h.text : skill ? `${skill.icon} ${skill.name}: ${A.skillText(w)}.` : w.kind === 'sailor' ? 'Ohne besondere Fähigkeit.' : '';
-      return slot(w.used && !A.again(P, w) ? 'full used' : 'full', skill ? icon + skill.icon : icon, `${name}<em class="val">${value}</em>`, w.kind === 'sailor' ? `${name}, Matrose` : name,
-        `${where} ${can} ${extra} ${A.again(P, w) ? `Schon eingesetzt (${w.did}), hat diese Runde noch einen Einsatz.` : w.used ? `Diese Runde schon eingesetzt (${w.did}).` : 'Noch frei.'} ${fightNote(w)}Werkstätten geben +1, nur nicht im Kampf und beim Abfangen.`);
+      const extra = w.kind === 'hero' ? h.text : skill ? `${skill.icon} ${skill.name}: ${w.skill ? A.skillText(w) : skill.text}.` : 'Noch nicht verbessert.';
+      return slot(w.used ? 'full used' : 'full', skill ? icon + skill.icon : icon, `${name}<em class="val">${value}</em>`, w.kind === 'sailor' ? `${name}, Matrose` : name,
+        `${where} ${can} ${extra} ${w.used ? `Diese Runde schon eingesetzt (${w.did}).` : 'Noch frei.'} ${fightNote(w)}Werkstätten geben +1 in der Stadt, Wachtürme +1 im Äther.`);
     });
-    for (const id of P.staff) { const s = A.STAFF[id]; crew.push(slot('full', s.icon, s.name, s.name, `Fachkraft: ${s.text}. Wirkt von selbst, braucht keinen Zug.`)); }
     for (const s of P.sailors.filter((x) => x.waiting)) crew.push(slot('full used', '⚓', `${s.name}<em class="val">${s.v}</em>`, `${s.name}, Matrose`, `${s.skill ? A.SKILLS[s.skill].name : 'Ohne besondere Fähigkeit'}. Wartet im Hafen und geht an Bord, sobald dein Schiff einläuft.`));
-    const hire = A.hireFee(3, P), maxSailors = A.sailorRoom(P);
-    for (let k = P.sailors.length; k < maxSailors; k++) crew.push(slot(G.built.taverne ? 'open' : 'locked', '⚓', 'Matrose', 'Platz für einen Matrosen',
-      `Ein weiterer Arbeiter für den Äther mit Fähigkeit. In der Taverne warten: ${G.tavern.map((s) => `${s.name} (Wert ${s.v} +${s.plus} ${A.SKILLS[s.skill].name})`).join(', ')}.`,
-      [has(G.built.taverne, 'Die Taverne steht'), has(P.gold >= hire, `ab ${hire} Gold, je nach Wert deines Arbeiters und Art des Matrosen (du hast ${P.gold})`), has(false, 'Stadtaktion „Matrosen anheuern“')]));
     if (!A.crewFull(P)) crew.push(slot(P.plots > 0 ? 'open' : 'locked', '👥', 'mehr Leute', 'Noch mehr Personal',
-      'Das 1., 3. und 5. Wohnhaus bringt einen Angestellten, das 2., 4. und 6. Platz für einen weiteren Matrosen. Höchstens 8 Leute samt Anführer.', [has(P.plots > 0, 'Ein freier Bauplatz'), has(false, 'Wohnhaus bauen')]));
-    const open = Object.entries(A.STAFF).filter(([id]) => !P.staff.includes(id));
-    if (open.length) crew.push(slot(G.built.taverne ? 'open' : 'locked', '🤝', 'Fachleute', 'Fachleute anstellen',
-      open.map(([, s]) => `${s.icon} ${s.name} (${s.gold} Gold): ${s.text}.`).join(' '),
-      [has(G.built.taverne, 'Die Taverne steht'), has(false, 'Stadtaktion „… anstellen“')]));
+      'Das 1., 3. und 5. Wohnhaus bringt einen Angestellten, das 2., 4. und 6. einen Matrosen. Höchstens 8 Leute samt Anführer.', [has(P.plots > 0, 'Ein freier Bauplatz'), has(false, 'Wohnhaus bauen')]));
+    for (const [id, s] of [...Object.entries(A.SKILLS).filter(([, x]) => x.plan), ...Object.entries(A.JOBS)]) {
+      const plan = s.plan || id;
+      if (A.jobOf(P, id) || P.sailors.some((x) => x.skill === id)) continue;
+      if (A.has(P, plan)) crew.push(slot(P.gold >= A.TRAIN_FEE ? 'open' : 'locked', s.icon, s.name, `${s.name} ausbilden`, `${s.plan ? s.text(2) : s.text}.`,
+        [has(true, `Blaupause „${A.PLANS[plan].name}“`), has(P.gold >= A.TRAIN_FEE, `${A.TRAIN_FEE} Gold (du hast ${P.gold})`), ...(s.plan ? [has(A.inPort(P), 'Dein Schiff liegt im Hafen')] : []), has(false, 'Stadtaktion im Reiter „Leute“')]));
+    }
 
     /* Viertel */
     const build = (id, icon) => {
       const b = A.BUILDINGS[id];
       const c = A.buildCost(P, id, 2);
-      return [has(P.plots > 0, `Freier Bauplatz (du hast ${P.plots})`), has(P.stock.wood >= c.wood, `${c.wood} Holz im Lager (${P.stock.wood})`),
+      return [...(b.plan ? [has(A.has(P, b.plan), `Blaupause „${A.PLANS[b.plan].name}“`)] : []), has(P.plots > 0, `Freier Bauplatz (du hast ${P.plots})`), has(P.stock.wood >= c.wood, `${c.wood} Holz im Lager (${P.stock.wood})`),
         has(P.stock.stone >= c.stone, `${c.stone} Stein im Lager (${P.stock.stone})`), ...(b.lore ? [has(P.lore >= b.lore, `${b.lore} Wissen (${P.lore})`)] : []),
         has(false, `Stadtaktion „${b.name} bauen“ ${icon}`)];
     };
     const houses = [];
     const put = (n, icon, id) => { for (let k = 0; k < n; k++) houses.push(slot('full', icon, A.BUILDINGS[id].name, A.BUILDINGS[id].name, A.BUILDINGS[id].text)); };
-    put(P.houses, plate('haus'), 'haus'); put(P.works, plate('werk'), 'werk'); put(P.labs, plate('labor'), 'labor');
+    put(P.houses, plate('haus'), 'haus'); put(P.towers, plate('turm'), 'turm'); put(P.works, plate('werk'), 'werk'); put(P.labs, plate('labor'), 'labor');
     for (let k = 0; k < P.plots; k++) houses.push(slot('open', plate('frei'), 'Bauplatz', 'Freier Bauplatz',
-      'Hier kannst du eines bauen: Wohnhaus (2 Holz, 1 Stein), Werkstatt (1 Holz, 2 Stein, höchstens zwei) oder Labor (1 Holz, 2 Stein, 1 Wissen). Ein Stadtarbeiter ab Wert 3 spart 1 Material.',
+      'Hier kannst du eines bauen: Wohnhaus, mit der passenden Blaupause auch Wachturm, Werkstatt oder Labor. Ein Stadtarbeiter ab Wert 3 spart 1 Material.',
       build('haus', '🏠')));
     houses.push(slot('locked', plate('neu'), 'neuer Platz', 'Neuen Bauplatz holen', 'Bauplätze sind geenterte, kahle Inseln, die du in den Hafen schleppst.',
       [has(P.towed.length, 'Ein kahles Bruchstück entern'), has(false, 'Mit dem Bruchstück in den Hafen fliegen')]));
 
-    /* Einfluss */
-    const at = G.players.indexOf(P), points = A.score(G, at).parts, foes = A.rivals(G, at).map((k) => G.players[k]);
-    const icons = { militaer: '⚔️', wirtschaft: '💰', forschung: '🔬' };
-    const tracks = Object.entries(A.TRACKS).map(([id, name]) => {
-      const n = P.tracks[id];
-      const done = n ? ` Du hast: ${A.LEVEL_TEXT[id].slice(0, n).map((t, k) => `${k + 1}. ${t}`).join(' · ')}.` : '';
-      const next = n < A.MAX_LEVEL ? ` Nächste Stufe: ${A.LEVEL_TEXT[id][n]} (${A.swingText(G, A.trackSwing(G, at, id))}).` : '';
-      const now = id === 'militaer' && n ? ` ${A.gunStatus(G, P)}` : '';
-      return slot(n ? 'full' : G.built.rat ? 'open' : 'locked', icons[id], `${name}<em class="pips">${Array.from({ length: A.MAX_LEVEL }, (_, k) => `<b class="${k < n ? 'on' : ''}"></b>`).join('')}</em><em class="val">${points[name]} P.</em>`, `Einfluss: ${name}`,
-        `Endwertung: Stufe ${n} gegen ${A.listText(foes.map((R) => R.tracks[id]))} = ${points[name]} Punkte (${foes.length > 1 ? A.TRIO_TEXT : `höhere Stufe ${A.CONTEST}, Gleichstand ${A.CONTEST / 2}`}).${next}${done}${now}`,
-        n >= A.MAX_LEVEL ? [] : [has(G.built.rat, 'Der Regierungssitz steht'), has(P.gold >= A.trackGold(P, id) || P.lore >= A.trackLore(P, id), `${A.trackGold(P, id)} Gold oder ${A.trackLore(P, id)} Wissen`), has(false, `Stadtaktion „Einfluss: ${name}“`)]);
+    /* Blaupausen: je Bereich die Balken, der Bonus und die Endwertung */
+    const at = G.players.indexOf(P);
+    const tracks = Object.entries(A.AREAS).map(([id, a]) => {
+      const n = P.tracks[id], s = A.areaScore(G, at, id), own = P.plans.filter((x) => A.PLANS[x].area === id).map((x) => A.PLANS[x].name);
+      return slot(n ? 'full' : 'open', a.icon, `${a.name}<em class="pips">${Array.from({ length: A.MAX_LEVEL }, (_, k) => `<b class="${k < n ? 'on' : ''}"></b>`).join('')}</em><em class="val">${s.points} P.</em>`, `${a.name}: ${n} Balken`,
+        `${own.length ? `Entwickelt: ${own.join(', ')}. ` : ''}Vierter Balken: ${a.four[0]}, ${a.four[1]}. Endwertung: ${a.rule}, mal Stufe ${s.tier} (je 2 Balken 1). Jetzt ${s.n} ${a.unit}: ${s.worth} Punkte.`,
+        [has(s.open, `${A.PUBLIC[a.center].name} steht heil`), has(n >= 4, 'vier Balken für den Bonus')]);
     });
 
     const html = `<div class="sheet" style="--who:${h.color}">
@@ -305,7 +298,7 @@
             <div class="hull"><div class="bow"><small>Bug</small>${hooks.join('')}</div><div class="hold"><small>Frachtraum</small><div>${cargo.join('')}</div></div></div>
             <div class="ports"><small>Geschütze</small>${guns.join('')}</div>
           </div></section>
-        <section><div class="quarter">${group('🏘️ Viertel', houses)}</div>${group('👥 Personal', crew)}${group('📜 Einfluss', tracks)}</section>
+        <section><div class="quarter">${group('🏘️ Viertel', houses)}</div>${group('👥 Personal', crew)}${group('📐 Blaupausen', tracks)}</section>
       </div>
       <div class="explain" role="status" hidden></div>
     </div>`;

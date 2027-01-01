@@ -138,7 +138,7 @@ dialog.event h2 { margin: 0 0 var(--s1); text-shadow: 0 2px 8px #000; }
 .personal .slot { width: 80px; height: 80px; border-radius: 50%; }
 .einfluss .slot { width: 96px; height: 84px; }
 .val { position: absolute; left: 50%; bottom: -8px; transform: translateX(-50%); padding: 0 var(--s2); border: 1px solid var(--brass); border-radius: var(--r-pill); background: var(--edge); font: 700 var(--fs-xs)/17px var(--serif); color: var(--gold); white-space: nowrap; }
-.pips { display: flex; justify-content: center; gap: 2px; margin-top: var(--s1); }
+.pips { display: flex; justify-content: center; gap: 2px; margin: 2px 0 var(--s2); }
 .pips b { width: 9px; height: 5px; border-radius: 3px; background: var(--edge); box-shadow: inset 0 0 0 1px var(--line); }
 .pips b.on { background: var(--glow); }
 /* Erklärung als Sprechblase am Platz; die Karte selbst wird dadurch nicht länger */
@@ -172,19 +172,33 @@ dialog.event h2 { margin: 0 0 var(--s1); text-shadow: 0 2px 8px #000; }
 .quarter .slot:is(.open, .locked) .rim { fill: transparent; stroke: var(--gold); stroke-dasharray: 4 3; }
 .quarter .slot.locked .rim { stroke: var(--line); }
 
-/* Einfluss aller Spieler: je Bereich eine Leiste von 0 bis 6, die Steine tragen Farbe und Anfangsbuchstaben */
-.track { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--s1); }
-.track > * { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: var(--s1); min-width: 0; height: 56px; padding: var(--s1) 0; border: 1px solid var(--line); border-radius: var(--r-s); }
-.track > div { background: var(--inset); }
-.track small { color: var(--dim); font-size: var(--fs-xs); line-height: 1.1; }
-.track span { display: flex; justify-content: center; }
-.track [aria-pressed="true"] { border-color: var(--ether); box-shadow: var(--halo); }
-.stone { display: inline-grid; place-items: center; width: 24px; height: 24px; color: var(--edge); background: var(--who); border: 1px solid var(--edge); border-radius: 50%; font: 700 var(--fs-s)/1 var(--serif); }
-.stone.own { box-shadow: 0 0 0 2px var(--text); }
-.track .stone + .stone { margin-left: -6px; }
-.standing { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s4); padding-left: 2px; font-size: var(--fs-s); }
-.standing .stone { margin-right: var(--s1); }
-.influence .effect { min-height: 2.8em; margin-top: var(--s3); padding-top: var(--s2); border-top: 1px solid var(--line); }
+/* ---------- Entwickeln: drei Bereiche, je sechs Blaupausen, daneben die Balken ---------- */
+dialog.plans { width: min(1120px, 96vw); max-width: 96vw; padding: var(--s4) var(--s5); }
+.areas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s3); margin-top: var(--s2); }
+.area { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: var(--s2); padding: var(--s2) var(--s3); border: 2px solid var(--c); border-radius: var(--r-m); background: var(--inset); align-content: start; }
+.area h3 { grid-column: 1 / -1; margin: 0; color: var(--c); font-size: var(--fs-l); }
+.area:not(:has(.rail)) .plans-list { grid-column: 1 / -1; }
+.plans-list { display: grid; gap: var(--s1); align-content: start; }
+.opt.plan { display: flex; align-items: center; gap: var(--s2); min-height: 52px; margin: 0; padding: var(--s1) var(--s2); }
+.opt.plan > span { flex: 0 0 24px; font-size: var(--fs-l); text-align: center; }
+.opt.plan > div { min-width: 0; }
+.opt.plan small { line-height: 1.25; margin-top: 0; }
+.opt.plan:not(:disabled) { border-color: var(--c); }
+.opt.plan.has { background: color-mix(in srgb, var(--c) 24%, #10141f); border-color: var(--c); color: var(--text); opacity: 1; }
+.opt.plan.has small { color: var(--text); }
+.opt.plan .tip { color: var(--ether); font-weight: 700; }
+.rail { display: flex; flex-direction: column-reverse; gap: var(--s1); }
+.rail i { flex: 1; display: grid; place-items: center; min-height: 20px; border: 1px solid var(--line); border-radius: var(--s1); color: var(--dim); font: 700 var(--fs-s) var(--serif); }
+.rail i.key { border-color: var(--c); border-width: 2px; }
+.rail i.on { background: var(--c); border-color: var(--c); color: #14100a; }
+.areafoot { grid-column: 1 / -1; padding-top: var(--s1); border-top: 1px solid var(--line); font-size: var(--fs-s); line-height: 1.3; color: var(--dim); }
+.areafoot p { margin: 2px 0; }
+.areafoot .on { color: var(--text); }
+.areafoot .need { color: var(--warn); } .areafoot .need.ok { color: var(--ok); }
+@media (max-width: 760px) {
+  dialog.plans { padding: var(--s3); }
+  .areas { grid-template-columns: minmax(0, 1fr); }
+}
 
 /* ---------- Umbrüche ---------- */
 @media (max-height: 800px) {
@@ -207,9 +221,5 @@ dialog.event h2 { margin: 0 0 var(--s1); text-shadow: 0 2px 8px #000; }
   .townsheet .plates-city { grid-template-columns: 1fr 1fr; }
   .sheet .head { flex-wrap: wrap; }
   .talk .face.big { width: 76px; height: 76px; }
-  .track { gap: 2px; }
-  .track .stone { width: 18px; height: 18px; font-size: var(--fs-xs); }
-  .track .stone.own { box-shadow: 0 0 0 1px var(--text); }
-  .track .stone + .stone { margin-left: calc(-1 * var(--s1)); }
 }
 @media (prefers-reduced-motion: reduce) { dialog.talk, .playcard, .die, .cheer h2, .intro * { animation: none !important; } }

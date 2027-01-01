@@ -4,7 +4,6 @@
 
 export const HEROES = ['kaelen', 'gideon', 'rox', 'brida'];
 const LOOKS = ['f', 'm'];
-const TRACKS = ['militaer', 'wirtschaft', 'forschung'];
 export const MAX_BYTES = 300_000;                       // gemessen: ein Stand samt Verlauf bleibt unter 60.000
 export const KEEP_DAYS = 60;                            // so lange bleibt ein verlassener Raum bestehen
 
@@ -16,7 +15,7 @@ const fail = (status, error) => ({ status, body: { error } });
 
 function seatFrom(data) {
   if (!HEROES.includes(data?.hero) || !LOOKS.includes(data?.look)) return null;
-  const picks = Array.isArray(data.picks) ? data.picks.filter((p) => TRACKS.includes(p)).slice(0, 1) : [];
+  const picks = Array.isArray(data.picks) ? data.picks.filter((p) => typeof p === 'string' && /^[a-z]{1,12}$/.test(p)).slice(0, 1) : [];   // Blaupause, mit der Brida beginnt
   return { hero: data.hero, look: data.look, picks };
 }
 

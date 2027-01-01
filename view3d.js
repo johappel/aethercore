@@ -202,11 +202,11 @@
         if (P.damage > o.damage) effect(low, '💥 Schaden', '#ff7a5c', arrive, blowing ? '' : 'damage');
         if (P.wood > o.wood) effect(low, `+${P.wood - o.wood} 🌲`, '#7dff9a', hold, 'harvest');
         if (P.stone > o.stone) effect(low, `+${P.stone - o.stone} ⛰️`, '#cfe6ff', hold + 200, 'harvest');
-        if (P.houses + P.works + P.labs > o.built) effect({ q: 0, r: 0, h: 1.2 }, '🔨 Gebaut', PLAYER_COLOR[k], 0, 'build');
+        if (A.homeCount(P) > o.built) effect({ q: 0, r: 0, h: 1.2 }, '🔨 Gebaut', PLAYER_COLOR[k], 0, 'build');
       });
       if (blowing) { sound('wind'); (G.hits || []).forEach(crash); }
       before = G.players.map((P) => ({ towed: P.towed.length, plots: P.plots, damage: P.damage, port: A.inPort(P),
-        wood: P.cargo.wood, stone: P.cargo.stone, built: P.houses + P.works + P.labs }));
+        wood: P.cargo.wood, stone: P.cargo.stone, built: A.homeCount(P) }));
     }
 
     /* Spielstand mit den Zwischenpositionen dieses Bilds */
@@ -362,19 +362,15 @@
           if (window.matchMedia('(hover: none)').matches) signsUp.push({ str: A.PUBLIC[pub].name, v: { ...c, y: 1.7 } });
           [[-0.35, -0.2, 0.5], [0.3, -0.15, 0.25], [0.05, 0.35, 0.36]].forEach(([dx, dz, hh]) =>
             box({ x: c.x + dx, z: c.z + dz }, top, top + hh, 0.17, 0.13, '#77706a', { n: 4 }));
-        } else if (pub === 'denkmal') {
-          box(c, top, top + 0.3, 0.6, 0.5, '#aaa6b8', { n: 4 });
-          box(c, top + 0.3, top + 1.7, 0.22, 0.12, '#e9e4f5', { n: 4 });
-          box(c, top + 1.7, top + 2.0, 0.18, 0, '#ffd15c', { n: 4 });
         } else {
-          const wall = { handel: '#d8a657', taverne: '#b9744a' }[pub];
-          const roof = { handel: '#2f7d6d', taverne: '#8c2f2f' }[pub];
+          const wall = { handel: '#e0cfa4', taverne: '#e4deef', denkmal: '#b9b2a2' }[pub];
+          const roof = { handel: '#d9ae2f', taverne: '#2f6fc8', denkmal: '#b5302f' }[pub];
           box(c, top, top + 0.75, 0.62, 0.62, wall, { n: 4 });
           box(c, top + 0.75, top + 1.35, 0.75, 0, roof, { n: 4 });
         }
       } else {                                                     // die Spielerviertel
         const i = owner, P = G.players[i];
-        const list = [...Array(P.houses).fill('#f0e0c0'), ...Array(P.works).fill('#c77d3a'), ...Array(P.labs).fill('#7fd6c2')];
+        const list = [...Array(P.houses).fill('#f0e0c0'), ...Array(P.towers).fill('#b9b2a2'), ...Array(P.works).fill('#c77d3a'), ...Array(P.labs).fill('#7fd6c2')];
         const spots = [[-0.4, -0.3], [0.35, -0.3], [-0.45, 0.2], [0.4, 0.2], [0, 0.45], [0, -0.55], [0, 0]];
         list.slice(0, 7).forEach((col, k) => {
           const t = { x: c.x + spots[k][0], z: c.z + spots[k][1] };
@@ -438,10 +434,10 @@
       G.islands.forEach((i) => things.push({ p: i, y: high(i), draw: (c, y) => island(i, c, y) }));
       G.players.forEach((s, i) => things.push({ p: s, y: high(s), draw: (c, y) => ship(s, i, c, y) }));
       G.beasts.forEach((b) => things.push({ p: b, y: high(b), draw: (c, y) => {
-        if (!models) text(b.boss ? '🐉' : b.kind === 'wal' ? '🐋' : '🦑', { ...c, y: y + 0.25 }, '#fff', b.boss ? 1.6 : 1.0);
+        if (!models) text(b.boss ? '🐉' : b.kind === 'wal' ? '🐋' : b.nest ? '🕳️' : '🦑', { ...c, y: y + 0.25 }, '#fff', b.boss ? 1.6 : 1.0);
         if (b.fallen) return;
         text(`Stärke ${b.power}${b.hp > 1 || b.boss ? ' ♥' + b.hp : ''}`, { ...c, y: y - 0.6 }, '#ff9b8a', 0.32, 11);
-        text(`⏳ ${b.fuse}`, { ...c, y: y - 1.0 }, b.kind === 'wal' ? '#9be8ff' : b.fuse > 1 ? '#ffe08a' : '#ff5c4d', 0.32, 11);
+        text(b.nest ? `⏳ ${b.fuse} · noch ${b.brood.length}` : b.city ? `🏰 ${b.fuse}` : `⏳ ${b.fuse}`, { ...c, y: y - 1.0 }, b.kind === 'wal' ? '#9be8ff' : b.fuse > 1 ? '#ffe08a' : '#ff5c4d', 0.32, 11);
       } }));
       if (!models) A.DIRS.forEach((d) => {                   // Holzstege von der Stadt in den Hafen
         const from = world({ q: d[0], r: d[1] }), to = world({ q: d[0] * 2, r: d[1] * 2 });
