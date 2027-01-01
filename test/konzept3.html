@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aethercore drittes Konzept</title>
+<meta name="claude:search" content="Spielbare Skizze des dritten Regelkonzepts für das Brettspiel Aethercore. Man wählt jede Runde eine Blaupause aus Militär, Forschung oder Wirtschaft, sieht die Balken wachsen, die Stadtaktionen sich öffnen und die Punkte am Ende. Dunkle Oberfläche im Stil des Spiels mit drei farbigen Spalten, dazu ein Bild der Stadt, Personen und offene Fragen.">
+<style>
+/* Entwurf zum Ansehen, wird nicht ausgeliefert (siehe .assetsignore). Regeln: DRITTES-KONZEPT.md */
+@font-face{font-family:Alegreya;font-weight:400 700;font-display:swap;src:url(fonts/alegreya.woff2) format('woff2'),url(../fonts/alegreya.woff2) format('woff2')}
+@font-face{font-family:'Alegreya SC';font-weight:700;font-display:swap;src:url(fonts/alegreya-sc-700.woff2) format('woff2'),url(../fonts/alegreya-sc-700.woff2) format('woff2')}
+:root{--bg:#0d0a1f;--panel:#1a2030;--panel2:#222a3b;--inset:#0a0e18;--ink:#e8eef6;--dim:#b0b9cb;--line:#454e62;--gold:#e6bd72;--ether:#8ff0f5;
+--mil:#f0524f;--for:#4aa3ff;--wir:#f5cf3d}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;color-scheme:dark;background:var(--bg);color:var(--ink);font:17px/1.5 Alegreya,'Palatino Linotype',serif;overflow-x:clip}
+section,header{padding:clamp(24px,4vw,52px) max(4vw,16px)}
+section>*,header>*{max-width:1240px;margin-inline:auto}
+section:nth-of-type(even){background:#151a2b}
+h1,h2,h3{font-family:'Alegreya SC',Alegreya,serif;line-height:1.1;margin:0;color:var(--gold);text-wrap:balance}
+h1{font-size:clamp(32px,5vw,46px)}h2{font-size:clamp(26px,3.6vw,34px)}h3{font-size:20px}
+p{margin:8px 0 0}header p,.lead{max-width:68ch}
+header{padding-bottom:20px}
+.dim{color:var(--dim)}small,.small{font-size:15px;line-height:1.35}
+button{font:inherit;color:inherit;cursor:pointer;border-radius:6px;border:1px solid #9c7d46;background:linear-gradient(#384257,#222a3b);min-height:44px;padding:6px 14px}
+button:hover:not(:disabled){border-color:var(--ether)}button:focus-visible{outline:2px solid var(--ether);outline-offset:2px}
+button:disabled{cursor:default}
+.main{background:linear-gradient(#f3d590,#c99a4e);color:#2a1a06;font-weight:700}
+.quiet{background:none;border-color:var(--line)}
+svg.i{width:1.35em;height:1.35em;vertical-align:-.3em;flex:none}
+
+/* Spieltisch */
+#table{padding-top:0}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:0 auto 10px;padding:0;list-style:none}
+.steps li{padding:8px 12px;border:1px solid var(--line);border-radius:6px;background:var(--inset);color:var(--dim);line-height:1.25}
+.steps b{display:block;font-size:18px}.steps .now{background:linear-gradient(175deg,#c4fcff,#52cfdd 50%,#3aa9b8);color:#04222a;border-color:transparent}
+.bar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-bottom:14px}
+.bar p{margin:0;flex:1 1 260px}.bar b{color:var(--gold)}
+.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.col{display:grid;grid-template-columns:minmax(0,1fr) 34px;gap:10px;padding:12px;border:3px solid var(--c);border-radius:10px;background:var(--panel);grid-template-rows:auto 1fr auto}
+.col h3{color:var(--c);grid-column:1/-1;display:flex;gap:8px;align-items:center;font-size:24px}
+.opts{display:grid;gap:6px;grid-auto-rows:1fr}
+.opt{display:flex;gap:9px;align-items:center;text-align:left;width:100%;padding:7px 9px;border-color:var(--line);line-height:1.2}
+.opt b,.opt span{display:block}.opt span{font-size:14.5px;color:var(--dim)}
+.opt svg{width:28px;height:28px}
+.opt:not(:disabled){border-color:var(--c)}
+.opt.has{background:color-mix(in srgb,var(--c) 26%,var(--inset));border-color:var(--c)}.opt.has span{color:var(--ink)}
+.opt.has b::after{content:'\00a0✓';color:var(--c)}
+.opt:disabled:not(.has){background:var(--inset)}
+.rail{display:flex;flex-direction:column-reverse;gap:5px}
+.rail i{flex:1;min-height:34px;border:1.5px solid var(--line);border-radius:4px;background:var(--inset);display:grid;place-items:center;font:700 14px Alegreya,serif;color:var(--dim)}
+.rail i.on{background:var(--c);border-color:var(--c);color:#14100a}
+.foot{grid-column:1/-1;display:grid;gap:6px;border-top:1px solid var(--line);padding-top:10px}
+.foot p{margin:0;font-size:15px;line-height:1.3;color:var(--dim)}.foot p.ok{color:var(--ink)}.foot p b{color:var(--c)}
+.foot button{text-align:left;padding:6px 10px;line-height:1.2;font-size:16px}.foot button[aria-pressed=true]{border-color:var(--c);box-shadow:inset 4px 0 var(--c)}
+
+.city{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-top:18px}
+.tab{background:var(--panel2);border:1px solid #9c7d46;border-radius:10px;padding:12px}
+.tab h3{padding-bottom:6px;border-bottom:1px solid var(--line)}
+.tab ul{list-style:none;margin:0;padding:0}.tab li{padding:6px 0 6px 10px;border-left:4px solid transparent;margin-top:4px;line-height:1.2;font-size:16px}
+.tab li span{display:block;font-size:14px;color:var(--dim)}
+.tab li.open{border-color:var(--c)}.tab li.new{background:color-mix(in srgb,var(--c) 30%,transparent)}
+.tab li.shut{color:#98a2b6;border-left-style:dotted;border-color:var(--c)}.tab li.shut span{color:#98a2b6}
+.tab.closed{background:var(--inset);border-color:var(--line)}
+
+/* Endwertung */
+.score{display:grid;gap:12px;margin-top:18px}
+.row{display:grid;grid-template-columns:minmax(0,250px) auto minmax(0,1fr);gap:8px 20px;align-items:center;padding:12px 14px;border:2px solid var(--c);border-radius:10px;background:var(--panel)}
+.row b{display:flex;gap:8px;align-items:center}
+.count{display:flex;align-items:center;gap:8px}.count button{width:44px;padding:0;font-size:22px}.count output{width:2ch;text-align:center;font-size:24px;font-variant-numeric:tabular-nums}
+.meter{display:flex;align-items:center;gap:12px}.meter i{height:26px;border-radius:4px;background:var(--c);flex:none;transition:width .25s}
+.meter div{flex:1;display:flex;align-items:center;gap:10px}.meter strong{font-size:28px;color:var(--c);line-height:1;white-space:nowrap}
+.paper{display:none}.sum{font-size:22px;margin-top:14px}
+
+.pic{overflow-x:auto;margin-top:18px}.pic svg{display:block;width:100%;min-width:760px;height:auto;border-radius:10px}
+.pic text{font-family:Alegreya,serif;font-size:18px;fill:var(--ink)}
+.pic .t{font-weight:700;font-size:20px}
+
+.folk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px;margin-top:18px}
+.folk h3{margin-bottom:10px}
+.folk div.way{display:grid;grid-template-columns:52px minmax(0,1fr);gap:12px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}
+.way>span{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;border:3px solid var(--c);background:var(--inset)}.way svg.i{width:30px;height:30px}
+.way p{margin:0;line-height:1.3}
+table{width:100%;border-collapse:collapse;margin-top:16px}th,td{text-align:left;vertical-align:top;padding:9px 12px 9px 0;border-bottom:1px solid var(--line)}thead th{color:var(--gold)}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px 40px}
+ol.q{padding-left:1.3em;margin:14px 0 0;columns:2;column-gap:40px}ol.q li{break-inside:avoid;margin-bottom:12px}ol.q li::marker{color:var(--gold);font-weight:700}
+@media(max-width:1000px){.city{grid-template-columns:repeat(2,minmax(0,1fr))}.cols{gap:8px}.col{padding:9px;gap:8px;grid-template-columns:minmax(0,1fr) 24px}.opt svg{display:none}}
+@media(max-width:660px){.cols,.folk,.two{grid-template-columns:minmax(0,1fr)}.opt svg{display:block}.steps small{display:none}.steps li{padding:8px}.steps b{font-size:16px}ol.q{columns:1}
+.row{grid-template-columns:minmax(0,1fr) auto}.meter{grid-column:1/-1}th,td{font-size:15px;padding-right:8px}}
+@media(max-width:480px){.city{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+/* PDF: A4 quer, ein Abschnitt je Seite, ohne Bedienung */
+@page{size:A4 landscape;margin:0}
+@media print{*{-webkit-print-color-adjust:exact;print-color-adjust:exact}html,body{background:var(--bg)}
+section,header{padding:26px 44px}section{break-before:page}section>*,header>*{max-width:none}section:last-of-type{break-before:auto}#table{break-before:auto;min-height:0;padding-top:0}header{padding-bottom:8px}
+header,#table{zoom:.76}section:nth-of-type(even){background:var(--bg)}
+#undo,#fresh,#next,.bar:has(#pre),.screen,.count button{display:none!important}
+.col,.tab,.row,.way,tr,.pic,ol.q li{break-inside:avoid}.pic svg{min-width:0}
+.city{grid-template-columns:repeat(5,minmax(0,1fr))}.opt svg{display:block}.paper{display:block!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Aethercore, drittes Konzept</h1>
+  <p>Jede Runde wählst du zuerst <b>eine Blaupause</b>. Sie öffnet dir etwas Neues in der Stadt und bringt einen Balken in ihrem Bereich. <span class="screen">Probier es aus: </span>Der Tisch steht mitten in einer Beispielpartie.</p>
+  <p class="dim small">Entwurf vom 31.12.2026 nach Frithjofs Skizze, ergänzt aus dem Konzept der zweiten Ausgabe, mit Frithjofs Antworten vom 01.01.2027. Noch nicht gebaut.</p>
+</header>
+
+<section id="table" aria-label="Entwicklungsphase zum Ausprobieren">
+  <ol class="steps" id="steps">
+    <li><b>1. Entwickeln</b><small>Alle wählen eine Blaupause</small></li>
+    <li><b>2. Ziehen</b><small>Reihum, in Äther und Stadt</small></li>
+    <li><b>3. Wind</b><small>Die Inseln treiben</small></li>
+  </ol>
+  <div class="bar"><p id="say" aria-live="polite"></p><button class="main" id="next"></button><button class="quiet" id="undo">Zurück</button><button class="quiet" id="fresh">Neue Partie</button></div>
+  <div class="cols" id="cols"></div>
+  <div class="bar" style="margin:14px auto 0"><p class="small dim">Ganze Partie mit 12 Blaupausen ansehen:</p><span id="pre" style="display:flex;flex-wrap:wrap;gap:8px"></span></div>
+</section>
+
+<section>
+  <h2>Was du damit in der Stadt tun kannst</h2>
+  <p class="lead">Helle Einträge sind offen, matte warten auf ihre Blaupause. <span class="screen">Die Liste folgt deiner Wahl oben.</span></p>
+  <div class="city" id="city"></div>
+</section>
+
+<section>
+  <h2>Was deine Balken am Ende bringen</h2>
+  <p class="lead">Je zwei Balken erhöhen die Stufe um 1. Sie zählt nur, wenn das Zentrum steht. <span class="screen">Das schaltest du oben unter jeder Spalte um.</span></p>
+  <div class="score" id="score"></div>
+  <p class="sum" id="sum"></p>
+  <p class="dim small">Zum Vergleich, heute im Schnitt je Spieler zu zweit (400 KI-Partien): 1,2 besiegte Bestien, 8,5 Ereignisse, 3,1 heile Gebäude. Mit diesen Werten bringt Forschung bei 6 Balken 12 Ruf, Militär und Wirtschaft nur je 3. Hier muss noch ausgeglichen werden.</p>
+  <div class="paper" id="games"></div>
+</section>
+
+<section>
+  <h2>Eine Stadt, drei Zentren</h2>
+  <p class="lead">Die Zentren bauen alle gemeinsam aus dem Stadtlager. Steht eines, gelten dort Bonus und Endwertung für jeden, der genug Balken hat. Im eigenen Viertel genügt die eigene Blaupause.</p>
+  <div class="pic"><svg viewBox="0 0 1000 470" role="img" aria-label="Die Stadt auf einer schwebenden Insel: in der Mitte der Turm mit dem Regierungssitz, daneben Militärakademie, Forschungszentrum und Wirtschaftszentrum, rechts das eigene Viertel mit Wohnhaus, Wachturm, Labor und Werkstatt.">
+    <defs>
+      <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#171238"/><stop offset="1" stop-color="#3d4f86"/></linearGradient>
+      <linearGradient id="rock" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6a5a6c"/><stop offset="1" stop-color="#2a2340"/></linearGradient>
+      <linearGradient id="wall" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#e2d2b0"/><stop offset="1" stop-color="#97866f"/></linearGradient>
+    </defs>
+    <rect width="1000" height="470" fill="url(#sky)"/>
+    <circle cx="120" cy="86" r="34" fill="#f4e3b8"/><circle cx="134" cy="78" r="30" fill="#1e1a47"/>
+    <g fill="#5668a3" opacity=".5"><path d="M0 330q90-34 190-6t170-8 190 10 210-12 240 8v150H0z"/></g>
+    <!-- Luftschiff -->
+    <g transform="translate(60 178)"><path d="M28 42l8 26M92 42l-8 26" stroke="#d9c79c" stroke-width="2"/><ellipse cx="60" cy="24" rx="62" ry="24" fill="#c9563f"/><path d="M0 24q60 16 122 0-6 24-62 24T0 24z" fill="#8e3730"/><path d="M34 66h54l-9 17H44z" fill="#8a5a34"/><path d="M118 24l20-14v28z" fill="#e6bd72"/></g>
+    <!-- Insel -->
+    <path d="M205 330h775l-46 48-90 20-70 46-96-30-92 50-102-48-94 14-84-52z" fill="url(#rock)"/>
+    <path d="M196 322q390-22 790 0l-8 20q-390 16-776 0z" fill="#58804f"/><path d="M202 342q390 16 776 0l-6 9q-380 14-764 0z" fill="#35543b"/>
+    <!-- Militärakademie -->
+    <g><path d="M222 322v-82h12v10h12v-10h12v10h26v-10h12v10h12v-10h12v82z" fill="url(#wall)"/><path d="M304 322V196h10v10h9v-10h10v10h9v-10h10v126z" fill="url(#wall)"/><path d="M258 322v-26q12-16 24 0v26z" fill="#3a2a22"/><path d="M328 196v-40l34 10-34 12" fill="#f0524f" stroke="#e8dcc0" stroke-width="2"/><path d="M322 226h10v18h-10z" fill="#3a2a22"/></g>
+    <!-- Forschungszentrum -->
+    <g><path d="M392 322v-62h92v62z" fill="url(#wall)"/><path d="M394 260a44 44 0 0 1 88 0z" fill="#4aa3ff"/><path d="M438 216a44 44 0 0 1 44 44h-24q0-26-20-44z" fill="#2a6fbd"/><path d="M434 242l42-38 10 11-42 38z" fill="#e6bd72"/><path d="M404 278h16v20h-16zM456 278h16v20h-16z" fill="#ffe3a0"/><path d="M429 322v-30h18v30z" fill="#3a2a22"/></g>
+    <!-- Turm -->
+    <g><path d="M512 322l10-210h58l10 210z" fill="url(#wall)"/><path d="M512 114h78l-12-22h-54z" fill="#b39a6e"/><path d="M522 92h58L551 34z" fill="#7a4a8f"/><path d="M551 34l29 58h-22z" fill="#573268"/><path d="M551 36V14" stroke="#e6bd72" stroke-width="3"/><path d="M536 136h30v26h-30zM537 184h28v20h-28zM537 226h28v20h-28z" fill="#ffe3a0"/><path d="M538 322v-36q13-16 26 0v36z" fill="#3a2a22"/></g>
+    <!-- Wirtschaftszentrum -->
+    <g><path d="M612 322v-66h104v66z" fill="url(#wall)"/><path d="M604 258l60-40 60 40z" fill="#f5cf3d"/><path d="M664 218l60 40h-32z" fill="#b8922a"/><path d="M622 262h10v60h-10zM648 262h10v60h-10zM670 262h10v60h-10zM696 262h10v60h-10z" fill="#f2e6c9"/><circle cx="664" cy="243" r="9" fill="#8a5f1c"/></g>
+    <!-- Viertel -->
+    <path d="M744 312v20" stroke="#e6bd72" stroke-width="2" stroke-dasharray="4 4"/>
+    <g><path d="M758 322v-36h42v36z" fill="url(#wall)"/><path d="M752 288l27-24 27 24z" fill="#b5533c"/><path d="M773 322v-20h12v20z" fill="#3a2a22"/>
+      <path d="M818 322l5-84h20l5 84z" fill="url(#wall)"/><path d="M812 240v-16h7v6h8v-6h12v6h8v-6h7v16z" fill="#f0524f"/><path d="M828 254h10v14h-10z" fill="#3a2a22"/>
+      <path d="M866 322v-38h40v38z" fill="url(#wall)"/><path d="M866 284a20 20 0 0 1 40 0z" fill="#4aa3ff"/><path d="M878 294h16v14h-16z" fill="#8ff0f5"/>
+      <path d="M922 322v-36h46v36z" fill="url(#wall)"/><path d="M918 288l14-14v14l14-14v14l14-14v14h12v6h-54z" fill="#f5cf3d"/><path d="M936 322v-22h18v22z" fill="#3a2a22"/></g>
+    <!-- Schilder -->
+    <g text-anchor="middle">
+      <text class="t" x="280" y="142" style="fill:#ff9c99">Militärakademie</text>
+      <text class="t" x="434" y="172" style="fill:#9fceff">Forschungs-<tspan x="434" dy="21">zentrum</tspan></text>
+      <text class="t" x="678" y="62" style="fill:#e9d3f5">Regierungssitz</text><text x="678" y="83">leitet das Ende ein</text>
+      <text class="t" x="672" y="206" style="fill:#f5cf3d">Wirtschaftszentrum</text>
+      <text class="t" x="864" y="160">Dein Viertel</text><text x="864" y="182">eigene Blaupausen genügen</text>
+      <path d="M612 62h-34" stroke="#e9d3f5" stroke-width="2"/>
+      <g style="font-size:16px"><text x="776" y="376" style="font-size:16px">Wohnhaus</text><text x="836" y="402" style="font-size:16px">Wachturm</text><text x="888" y="376" style="font-size:16px">Labor</text><text x="944" y="402" style="font-size:16px">Werkstatt</text></g>
+      <g stroke="#e8eef6" stroke-width="1.5"><path d="M779 330v30M833 330v56M886 330v30M945 330v56"/></g>
+    </g>
+  </svg></div>
+  <div class="two" style="margin-top:16px">
+    <p><b>Wachturm</b> zählt in der gemeinsamen Abwehr gegen den Wyrm und macht deine Matrosen stärker, zum Testen auch im Kampf gegen Monster. Höchstens 2. <b>Labor</b> bringt den Ätherschild, aber kein Gold mehr.</p>
+    <p><b>Werkstatt</b> macht deine Angestellten stärker und repariert einmal je Runde kostenlos 1 Schaden am Schiff. <b>Wohnhäuser</b> bringen Leute und brauchen keine Blaupause.</p>
+  </div>
+</section>
+
+<section>
+  <h2>Verbessern statt anheuern</h2>
+  <p class="lead">Neue Leute kommen mit den Wohnhäusern. Hast du die Blaupause, machst du aus ihnen mit einer Stadtaktion Fachleute.</p>
+  <div class="folk" id="folk"></div>
+</section>
+
+<section>
+  <h2>Was sich gegenüber der zweiten Ausgabe ändert</h2>
+  <table><thead><tr><th></th><th>Zweite Ausgabe</th><th>Drittes Konzept</th></tr></thead><tbody>
+    <tr><th>Einfluss</th><td>1 Marke je Runde, feste Stufen</td><td>1 Blaupause je Runde, freie Reihenfolge</td></tr>
+    <tr><th>Neues freischalten</th><td>Zentrum und Stufe 1</td><td>eigene Blaupause</td></tr>
+    <tr><th>Zentren</th><td>Orte zum Ausbilden und Handeln</td><td>schalten Bonus und Endwertung frei</td></tr>
+    <tr><th>Leute</th><td>Prüfung mit Würfel, +1 bis +3</td><td>immer +2, ohne Würfel</td></tr>
+    <tr><th>Punkte für Einfluss</th><td>wer im Bereich vorn liegt</td><td>was du selbst geschafft hast</td></tr>
+    <tr><th>Erfindungen</th><td>eigener Weg</td><td>in Reserve</td></tr>
+    <tr><th>Bleibt gleich</th><td colspan="2">Fähnchen, Wyrm auf der Anflugleiste, Trophäen, Korruption und Sabotage als Ereignisse, teurere Häuser</td></tr>
+  </tbody></table>
+</section>
+
+<section>
+  <h2>Frithjofs Antworten</h2>
+  <ol class="q">
+    <li><b>Handwerker:</b> Man wählt jede Runde neu zwischen Holz und Stein.</li>
+    <li><b>Zentren:</b> Sie gelten für alle.</li>
+    <li><b>Wachturm:</b> Der höhere Grundwert zählt auch im Kampf, zunächst zum Testen. Höchstens 2 je Spieler.</li>
+    <li><b>Verbessern:</b> 4 Gold für Matrosen und für Angestellte.</li>
+    <li><b>Angestellten verdoppeln:</b> Gilt nur für einen.</li>
+    <li><b>Erfindungen:</b> Sie kommen in die Reserve.</li>
+    <li><b>Höchste Stufe je Bereich:</b> Dafür gibt es keine eigenen Punkte, die neue Endwertung reicht.</li>
+    <li><b>Nachladen:</b> Wachturm 2 Gold oder 3 Rohstoffe, Ätherschild 2 Wissen.</li>
+    <li><b>Monsterhort:</b> Ab Runde 2, immer nur einer. Stärke 6, ein Treffer genügt.</li>
+  </ol>
+</section>
+
+<script>
+{
+const ICO = {"⭐":"<path d=\"M12 2l3 6.5 7 .8-5.2 4.8 1.5 7-6.3-3.6-6.3 3.6 1.5-7L2 9.3l7-.8z\" fill=\"#ffd45c\"/>","★":"<path d=\"M12 2l3 6.5 7 .8-5.2 4.8 1.5 7-6.3-3.6-6.3 3.6 1.5-7L2 9.3l7-.8z\" fill=\"#ffd45c\"/>","🪙":"<circle cx=\"12\" cy=\"12\" r=\"9.5\" fill=\"#e9b95b\"/><circle cx=\"12\" cy=\"12\" r=\"6\" fill=\"#f7d88a\"/><path d=\"M12 8v8\" fill=\"none\" stroke=\"#8a5f1c\" stroke-width=\"2\"/>","💰":"<path d=\"M9 3h6l-2 4h-2z\" fill=\"#a86a3c\"/><path d=\"M11 7h2c5 3 8 7 8 10 0 4-4 5-9 5s-9-1-9-5c0-3 3-7 8-10z\" fill=\"#a86a3c\"/><circle cx=\"12\" cy=\"15\" r=\"3.6\" fill=\"#e9b95b\"/>","📘":"<path d=\"M5 3h13a2 2 0 0 1 2 2v16H7a2 2 0 0 1-2-2z\" fill=\"#3f6fc4\"/><path d=\"M7 17h13v3H7z\" fill=\"#f2e3bd\"/><path d=\"M12 6l3 4-3 4-3-4z\" fill=\"#e9b95b\"/>","⏳":"<path d=\"M6 4h12c0 5-4 6-4 8s4 3 4 8H6c0-5 4-6 4-8s-4-3-4-8z\" fill=\"#f2e3bd\"/><path d=\"M8 19c1-3 3-3 4-5 1 2 3 2 4 5z\" fill=\"#e9b95b\"/><path d=\"M4 3h16M4 21h16\" fill=\"none\" stroke=\"#a86a3c\" stroke-width=\"2.4\"/>","🔮":"<path d=\"M6 19h12l2 3H4z\" fill=\"#e9b95b\"/><circle cx=\"12\" cy=\"11\" r=\"8.5\" fill=\"#b48cff\"/><circle cx=\"9\" cy=\"8\" r=\"2.6\" fill=\"#fff8\" stroke=\"none\"/>","💣":"<circle cx=\"10\" cy=\"15\" r=\"7.5\" fill=\"#4a4f5e\"/><path d=\"M15 10l3-3\" fill=\"none\" stroke=\"#e9b95b\" stroke-width=\"3\"/><path d=\"M20 1l1 3 3 1-3 1-1 3-1-3-3-1 3-1z\" fill=\"#ffd45c\"/>","🪝":"<circle cx=\"12\" cy=\"4\" r=\"2.4\" fill=\"none\" stroke=\"#e9b95b\" stroke-width=\"2\"/><path d=\"M12 6v10a5 5 0 0 1-9 2v-4M12 16a5 5 0 0 0 9 2v-4\" fill=\"none\" stroke=\"#c9ced8\" stroke-width=\"2.6\"/>","⚓":"<circle cx=\"12\" cy=\"4.5\" r=\"2.6\" fill=\"none\" stroke=\"#e9b95b\" stroke-width=\"2\"/><path d=\"M12 7v14M7 10h10M3 14c1 5 5 7 9 7s8-2 9-7\" fill=\"none\" stroke=\"#e9b95b\" stroke-width=\"2.6\"/>","🏰":"<path d=\"M3 21V5h3v3h2V5h3v3h2V5h3v3h2V5h3v16z\" fill=\"#b9b0c8\"/><path d=\"M10 21v-5a2 2 0 0 1 4 0v5z\" fill=\"#a86a3c\"/>","⚔":"<path d=\"M4 4l13 13M20 4 7 17\" fill=\"none\" stroke=\"#c9ced8\" stroke-width=\"2.8\"/><path d=\"M13 20l7-7M4 13l7 7\" fill=\"none\" stroke=\"#e9b95b\" stroke-width=\"2.8\"/>","🔬":"<path d=\"M9 3h6M10 3v6L4 19q0 2 2 2h12q2 0 2-2L14 9V3z\" fill=\"#dff4ff\"/><path d=\"M7.5 15h9L19 19q0 1-1 1H6q-1 0-1-1z\" fill=\"#5fbf6a\"/>","👥":"<circle cx=\"16\" cy=\"8\" r=\"3.5\" fill=\"#d9a27c\"/><path d=\"M11 21c0-10 10-10 11 0z\" fill=\"#2b5d94\"/><circle cx=\"8\" cy=\"9\" r=\"4\" fill=\"#e8b58c\"/><path d=\"M1 21c0-11 13-11 14 0z\" fill=\"#2f7d5c\"/>","🛡":"<path d=\"M12 2l9 3c0 9-3 14-9 17-6-3-9-8-9-17z\" fill=\"#c9ced8\"/><path d=\"M12 5l6 2c0 6-2 10-6 12z\" fill=\"#3f6fc4\"/>","🎲":"<path d=\"M4 4h16v16H4z\" fill=\"#f2e3bd\" stroke-linejoin=\"round\"/><path d=\"M8 8h.1M16 8h.1M12 12h.1M8 16h.1M16 16h.1\" fill=\"none\" stroke=\"#2a1a10\" stroke-width=\"3\"/>","⚖":"<path d=\"M12 3v17M5 6h14M8 21h8\" fill=\"none\" stroke=\"#e9b95b\" stroke-width=\"2.4\"/><path d=\"M5 6l-3 7M5 6l3 7M19 6l-3 7M19 6l3 7\" fill=\"none\" stroke=\"#c9ced8\" stroke-width=\"1.2\"/><path d=\"M1.500 13h7a3.500 3 0 0 1-7 0zM15.500 13h7a3.500 3 0 0 1-7 0z\" fill=\"#e9b95b\"/>","🛠":"<path d=\"M19 20 9 9\" fill=\"none\" stroke=\"#c9ced8\" stroke-width=\"3\"/><path d=\"M4 2l3 4 3-1 1-3q3 3 0 7t-7 1Q1 6 4 2z\" fill=\"#c9ced8\"/><path d=\"M5 20 15 10\" fill=\"none\" stroke=\"#a86a3c\" stroke-width=\"3\"/><path d=\"M13 5l3-3 6 6-3 3z\" fill=\"#8a909e\"/>","🗡":"<path d=\"M21 2l-1 5L10 17l-3-3L17 4z\" fill=\"#c9ced8\"/><path d=\"M5 12l7 7M8 16l-5 5\" fill=\"none\" stroke=\"#e9b95b\" stroke-width=\"3\"/>","🍀":"<path d=\"M12 12q0 6 4 10\" fill=\"none\" stroke=\"#3f7f46\" stroke-width=\"2\"/><circle cx=\"8\" cy=\"8\" r=\"4\" fill=\"#5fbf6a\"/><circle cx=\"16\" cy=\"8\" r=\"4\" fill=\"#5fbf6a\"/><circle cx=\"8\" cy=\"15\" r=\"4\" fill=\"#5fbf6a\"/><circle cx=\"16\" cy=\"15\" r=\"4\" fill=\"#5fbf6a\"/>","🪚":"<path d=\"M2 14L18 4l3 5L6 19l-1-2-1 1z\" fill=\"#c9ced8\"/><path d=\"M16 3l5-1 2 6-4 3z\" fill=\"#a86a3c\"/>","🔭":"<path d=\"M12 14l-5 8M12 14l5 8M12 14v7\" fill=\"none\" stroke=\"#a86a3c\" stroke-width=\"2\"/><path d=\"M2 11L19 3l3 6-17 7z\" fill=\"#e9b95b\"/><path d=\"M18 3l3-1 3 7-3 1z\" fill=\"#bfe8ff\"/>"};
+const i = (k) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true" stroke="#2a1a10" stroke-width="1" stroke-linejoin="round" stroke-linecap="round">${ICO[k] || ''}</svg>`;
+const $ = (id) => document.getElementById(id);
+/* Je Bereich gleich aufgebaut: Handel, Gebäude, Matrose, Angestellter, zwei Kniffe */
+const AREAS = [
+  { name: 'Militär', c: 'var(--mil)', icon: '⚔', center: 'Militärakademie', unit: 'Trophäen', per: 1, rule: '1 Ruf je Trophäe',
+    four: ['Erster Steuermann', 'ersetzt einen Matrosen, Grundwert 4, +2 Kampf'],
+    opts: [['💣', 'Kanone kaufen', 'öffnet den Handel'], ['🏰', 'Wachturm', 'neues Gebäude'], ['🗡', 'Raufbold', 'Matrose: +2 Kampf'], ['🪚', 'Handwerker', 'je Runde 1 Holz oder Stein'], ['🔮', 'Bessere Schicksalsmarken', 'dauerhaft'], ['🛡', 'Bonus oder Schutz', 'bei Korruption und Sabotage, 2 Wissen']] },
+  { name: 'Forschung', c: 'var(--for)', icon: '🔭', center: 'Forschungszentrum', unit: 'Ereignisse', per: 2, rule: '1 Ruf je 2 Ereignisse',
+    four: ['Schutz', '1× je Runde kein Schaden aus Ereignissen'],
+    opts: [['📘', 'Wissen eintauschen', 'öffnet den Handel'], ['🔬', 'Labor', 'neues Gebäude'], ['🍀', 'Glückspilz', 'Matrose: Wagnisse 2 leichter'], ['🔭', 'Wissenschaftler', 'je Runde 1 Wissen'], ['🎲', 'Neu würfeln', '2 Wissen je Anwendung'], ['⭐', 'Ruf verdoppeln', 'aus Ereignissen, 2 Wissen']] },
+  { name: 'Wirtschaft', c: 'var(--wir)', icon: '⚖', center: 'Wirtschaftszentrum', unit: 'Gebäude', per: 2, rule: '1 Ruf je 2 Gebäude im Viertel',
+    four: ['Größerer Frachtraum', '+4 Plätze'],
+    opts: [['🪙', 'Gold eintauschen', 'öffnet den Handel'], ['🛠', 'Werkstatt', 'neues Gebäude'], ['🪝', 'Enterspezialist', 'Matrose: +2 Entern'], ['💰', 'Bankier', 'je Runde 1 Gold'], ['👥', 'Angestellten verdoppeln', 'Grundwert, nur einer, 4 Gold'], ['⏳', 'Weitere Aktion', 'für einen Angestellten, 8 Gold']] },
+];
+/* Stadtaktionen: [Name, Kosten, Blaupause „Bereich.Möglichkeit“ oder nichts] */
+const CITY = [
+  ['Bauen', [['Wohnhaus', 'ab 2 Holz, 1 Stein'], ['Reparieren', '1 Holz oder Stein je Gebäude'], ['Zentrum errichten', 'aus dem Stadtlager'], ['Wachturm', '1 Holz, 2 Stein', '0.1'], ['Labor', '1 Holz, 2 Stein, 1 Wissen', '1.1'], ['Werkstatt', '1 Holz, 2 Stein', '2.1']]],
+  ['Arbeit', [['Tagwerk', 'kostenlos'], ['Stadtlieferung', 'bringt 1 Fähnchen'], ['Bitte eines Zentrums', 'bringt 1 Fähnchen'], ['Ressourcen abholen', '3 Gold, 1× je Runde']]],
+  ['Verbessern', [['Zum Raufbold', '4 Gold', '0.2'], ['Zum Glückspilz', '4 Gold', '1.2'], ['Zum Enterspezialisten', '4 Gold', '2.2'], ['Zum Handwerker', '4 Gold', '0.3'], ['Zum Wissenschaftler', '4 Gold', '1.3'], ['Zum Bankier', '4 Gold', '2.3']]],
+  ['Handel', [['Kanone', '3 Gold', '0.0'], ['1 Wissen', '3 Rohstoffe oder 3 Gold', '1.0'], ['2 Gold', '2 Rohstoffe oder 1 Wissen', '2.0']]],
+  ['Kniffe', [['Bessere Schicksalsmarken', 'wirkt immer', '0.4'], ['Bonus oder Schutz', '2 Wissen', '0.5'], ['Neu würfeln', '2 Wissen', '1.4'], ['Ruf verdoppeln', '2 Wissen', '1.5'], ['Angestellten verdoppeln', '4 Gold', '2.4'], ['Weitere Aktion', '8 Gold', '2.5']]],
+];
+const PRESETS = [
+  ['Jäger', '0.0 0.2 0.1 2.1 0.4 0.3 2.3 0.5 2.2 2.0 1.2 1.3', [6, 8, 4]],
+  ['Forscher', '1.3 1.2 1.1 1.4 1.5 2.3 1.0 2.0 2.1 2.2 0.0 0.1', [1, 11, 4]],
+  ['Baumeister', '2.3 2.1 0.3 2.4 2.0 1.3 2.5 1.1 2.2 0.1 1.2 1.4', [1, 7, 9]],
+  ['Gleichmäßig', '0.3 2.3 1.3 0.1 1.1 2.1 1.2 2.0 0.0 0.2 1.4 2.2', [3, 8, 6]],
+];
+const MAX = 12;
+let S = { picks: ['0.0', '0.2', '1.1', '0.1'], phase: 1, built: [true, false, false], n: [2, 4, 3] };
+let past = [];
+const copy = (x) => JSON.parse(JSON.stringify(x));
+const change = (f) => { past.push(copy(S)); f(); draw(); };
+const count = (a) => S.picks.filter((p) => +p[0] === a).length;
+const tier = (a) => Math.floor(count(a) / 2);
+const points = (a) => (S.built[a] ? tier(a) * Math.floor(S.n[a] / AREAS[a].per) : 0);
+const titleOf = (p) => AREAS[p[0]].opts[p[2]][1];
+
+function draw() {
+  const over = S.picks.length >= MAX && S.phase === 1, round = S.phase === 1 ? S.picks.length + 1 : S.picks.length;
+  const last = S.phase === 1 ? null : S.picks[S.picks.length - 1];
+  [...$('steps').children].forEach((li, k) => { const on = !over && k + 1 === S.phase; li.className = on ? 'now' : ''; on ? li.setAttribute('aria-current', 'step') : li.removeAttribute('aria-current'); });
+  const income = [['0.3', '1 Holz oder Stein'], ['1.3', '1 Wissen'], ['2.3', '1 Gold']].filter(([p]) => S.picks.includes(p)).map((x) => x[1]);
+  $('say').innerHTML = over ? `<b>Die Partie ist zu Ende.</b> 12 Blaupausen gewählt, 6 blieben offen.`
+    : S.phase === 1 ? `<b>Runde ${round}:</b> Wähle eine Blaupause.`
+    : S.phase === 2 ? `<b>Runde ${round}:</b> Du hast „${titleOf(last)}“. Jetzt ziehen alle reihum.`
+    : `<b>Runde ${round}:</b> Der Wind treibt die Inseln.${income.length ? ` Mit verbesserten Angestellten bekommst du danach ${income.join(', ')}.` : ''}`;
+  $('next').hidden = S.phase === 1; $('next').textContent = S.phase === 2 ? 'Der Wind weht' : S.picks.length >= MAX ? 'Partie beenden' : 'Nächste Runde';
+  $('undo').disabled = !past.length;
+
+  $('cols').innerHTML = AREAS.map((A, a) => {
+    const n = count(a), t = tier(a), ok = n >= 4 && S.built[a];
+    return `<div class="col" style="--c:${A.c}"><h3>${i(A.icon)}${A.name}</h3><div class="opts">${A.opts.map(([ic, name, d], o) => {
+      const id = `${a}.${o}`, has = S.picks.includes(id);
+      return `<button class="opt ${has ? 'has' : ''}" id="o${a}${o}" data-pick="${id}" ${has || S.phase !== 1 || over ? 'disabled' : ''}>${i(ic)}<div><b>${name}</b><span>${d}</span></div></button>`; }).join('')}</div>
+      <div class="rail" role="img" aria-label="${n} von 6 Balken">${[1, 2, 3, 4, 5, 6].map((k) => `<i class="${k <= n ? 'on' : ''}">${k === 4 ? '★' : ''}</i>`).join('')}</div>
+      <div class="foot"><button id="c${a}" data-built="${a}" aria-pressed="${S.built[a]}">${A.center} ${S.built[a] ? 'steht' : 'fehlt noch'} <small class="dim screen">(umschalten)</small></button>
+      <p class="${ok ? 'ok' : ''}"><b>★ ${A.four[0]}:</b> ${A.four[1]}${ok ? '' : n >= 4 ? '. Wartet auf das Zentrum' : `. Noch ${4 - n} Balken`}</p>
+      <p class="${t && S.built[a] ? 'ok' : ''}"><b>Am Ende:</b> ${A.rule} × ${t}${t && !S.built[a] ? ', sobald das Zentrum steht' : ''}</p></div></div>`;
+  }).join('');
+
+  $('city').innerHTML = CITY.map(([name, list]) => {
+    const open = list.some((x) => !x[2] || S.picks.includes(x[2]));
+    return `<div class="tab ${open ? '' : 'closed'}"><h3>${name}</h3>${open ? '' : '<p class="small dim">Noch geschlossen</p>'}<ul>${list.map(([t, cost, need]) => {
+      const has = !need || S.picks.includes(need);
+      return `<li class="${has ? 'open' : 'shut'} ${need && need === last ? 'new' : ''}" style="--c:${need ? AREAS[need[0]].c : '#9c7d46'}">${t}<span>${has ? cost + (need && need === last ? ' · neu' : '') : `Blaupause ${AREAS[need[0]].name}`}</span></li>`; }).join('')}</ul></div>`;
+  }).join('');
+
+  $('score').innerHTML = AREAS.map((A, a) => {
+    const p = points(a), units = Math.floor(S.n[a] / A.per);
+    return `<div class="row" style="--c:${A.c}"><b>${i(A.icon)}<span>${A.unit}${a === 2 ? ' im Viertel' : ''}</span></b>
+      <div class="count"><button id="m${a}" data-n="${a}" data-d="-1" aria-label="${A.unit} weniger">−</button><output>${S.n[a]}</output><button id="p${a}" data-n="${a}" data-d="1" aria-label="${A.unit} mehr">+</button></div>
+      <div class="meter"><div><i style="width:${Math.min(60, p * 2)}%"></i><strong>${p} Ruf</strong></div><span class="small dim">${S.built[a] ? `${units}${A.per > 1 ? (units === 1 ? ' Paar' : ' Paare') : ''} × Stufe ${tier(a)}` : 'Zentrum fehlt'}</span></div></div>`;
+  }).join('');
+  $('sum').innerHTML = `Zusammen <b>${[0, 1, 2].reduce((s, a) => s + points(a), 0)} Ruf</b> aus Balken. Dazu kommen gesammelter Ruf, 2 je heiles Wohnhaus und 3 je Fähnchen.`;
+}
+
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b || b.disabled) return;
+  const id = b.id, d = b.dataset;
+  if (d.pick) change(() => { S.picks.push(d.pick); S.phase = 2; });
+  else if (d.built) change(() => { S.built[d.built] = !S.built[d.built]; });
+  else if (d.n) change(() => { S.n[d.n] = Math.max(0, Math.min(15, S.n[d.n] + +d.d)); });
+  else if (d.pre) change(() => { const P = PRESETS[d.pre]; S = { picks: P[1].split(' '), phase: 1, built: [true, true, true], n: [...P[2]] }; });
+  else if (id === 'next') change(() => { S.phase = S.phase === 2 ? 3 : 1; });
+  else if (id === 'fresh') change(() => { S = { picks: [], phase: 1, built: [false, false, false], n: [0, 0, 0] }; });
+  else if (id === 'undo') { S = past.pop(); draw(); }
+  const again = id && $(id); if (again && !again.disabled && !again.hidden) again.focus({ preventScroll: true }); else if (d.pick) $('next').focus({ preventScroll: true });
+});
+
+$('pre').innerHTML = PRESETS.map((p, k) => `<button id="pre${k}" data-pre="${k}">${p[0]}</button>`).join('');
+/* Nur im PDF: die Beispielpartien als Tabelle, dort kann man nichts anklicken */
+$('games').innerHTML = `<h3 style="margin-top:26px">Vier Beispielpartien mit 12 Blaupausen, alle Zentren stehen</h3><table><thead><tr><th></th><th>Balken Militär / Forschung / Wirtschaft</th><th>Trophäen / Ereignisse / Gebäude</th><th>Ruf aus Balken</th></tr></thead><tbody>${PRESETS.map(([name, picks, n]) => {
+  const bars = [0, 1, 2].map((a) => picks.split(' ').filter((x) => +x[0] === a).length);
+  const got = bars.map((b, a) => Math.floor(b / 2) * Math.floor(n[a] / AREAS[a].per));
+  return `<tr><th>${name}</th><td>${bars.join(' / ')}</td><td>${n.join(' / ')}</td><td>${got.join(' + ')} = <b>${got.reduce((x, y) => x + y)}</b></td></tr>`; }).join('')}</tbody></table>`;
+const way = (c, ic, t, d) => `<div class="way" style="--c:${c}"><span>${i(ic)}</span><p><b>${t}</b><br>${d}</p></div>`;
+$('folk').innerHTML = `<div><h3>Matrose, Grundwert 2</h3>${way('var(--mil)', '🗡', 'Raufbold', '+2 Kampf gegen Monster')}${way('var(--for)', '🍀', 'Glückspilz', 'Wagnisse beim Ernten gelingen 2 Augen früher')}${way('var(--wir)', '🪝', 'Enterspezialist', '+2 Entern')}${way('var(--mil)', '⚓', 'Erster Steuermann', 'Grundwert 4 und +2 Kampf. Kommt mit dem vierten roten Balken, wenn die Militärakademie steht')}</div>
+  <div><h3>Angestellter</h3>${way('var(--mil)', '🪚', 'Handwerker', 'jede Runde 1 Holz oder 1 Stein, immer neu wählbar')}${way('var(--for)', '🔭', 'Wissenschaftler', 'jede Runde 1 Wissen')}${way('var(--wir)', '💰', 'Bankier', 'jede Runde 1 Gold')}<p class="small dim">Alle drei arbeiten weiter wie zuvor, das Einkommen kommt dazu. Jeden gibt es je Spieler einmal.</p></div>`;
+
+const start = (d) => { if (d && d.S) { S = d.S; past = d.past || []; } draw(); };
+const hot = window.claude?.hot;
+hot?.snapshot?.(() => ({ S, past: past.slice(-30) }));
+hot?.ready ? hot.ready(start) : start(hot?.data);
+}
+</script>
+</body>
+</html>
